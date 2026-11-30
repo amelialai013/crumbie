@@ -50,6 +50,8 @@ type Order = {
   paymentStatus?: string;
   notes?: string;
   completedAt?: string | null;
+  amountTotal?: number | null;
+  deliveryFee?: number | null;
   stopOrder?: number | null;
   pickedUpAt?: string | null;
   deliveredAt?: string | null;
@@ -66,6 +68,10 @@ type Order = {
     fulfilment?: "pickup" | "delivery";
     status?: string;
   }>;
+};
+const orderTotalLabel = (order: Order) => {
+  const cents = typeof order.amountTotal === "number" ? order.amountTotal : Math.round(((order.lines || []).reduce((sum, line) => sum + (line.unitPrice ?? 0) * (line.quantity ?? 1), 0) + (order.card?.price ?? 0) * (order.card?.quantity ?? 0) + (order.deliveryFee ?? 0)) * 100);
+  return `$${(cents / 100).toFixed(2)}`;
 };
 const isPickupLine = (order: Order, line: NonNullable<Order["lines"]>[number]) => (line.fulfilment ?? order.fulfilment) !== "delivery";
 const orderModes = (order: Order) => {
@@ -2311,6 +2317,10 @@ export default function AdminDashboard() {
     useState<PickupDate | null>(null);
   const [viewOrderId, setViewOrderId] = useState<string | null>(null);
   const [orderMenuId, setOrderMenuId] = useState<string | null>(null);
+  const [noteOrderId, setNoteOrderId] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [noteSaving, setNoteSaving] = useState(false);
+  const [noteError, setNoteError] = useState("");
   const [emailingOrderId, setEmailingOrderId] = useState<string | null>(null);
   const [orderEmailSubject, setOrderEmailSubject] = useState("");
   const [orderEmailMessage, setOrderEmailMessage] = useState("");
@@ -2801,6 +2811,36 @@ export default function AdminDashboard() {
       document.removeEventListener("keydown", closeMenu);
     };
   }, [orderMenuId]);
+
+  function openOrderNote(order: Order) {
+    setOrderMenuId(null);
+    setNoteOrderId(order.id ?? null);
+    setNoteDraft(order.notes ?? "");
+    setNoteError("");
+  }
+
+  function closeOrderNote() {
+    if (noteSaving) return;
+    setNoteOrderId(null);
+  }
+
+  async function saveOrderNote(event: React.FormEvent) {
+    event.preventDefault();
+    if (!noteOrderId || noteSaving) return;
+    setNoteSaving(true);
+    setNoteError("");
+    const response = await fetch("/api/admin/orders/notes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: noteOrderId, notes: noteDraft }),
+    }).catch(() => null);
+    const result = response?.ok ? ((await response.json().catch(() => null)) as { notes: string } | null) : null;
+    setNoteSaving(false);
+    if (!result) return setNoteError("Unable to save note");
+    setData((current) => (current ? { ...current, orders: (current.orders as Order[]).map((item) => (item.id === noteOrderId ? { ...item, notes: result.notes } : item)) } : current));
+    setNoteOrderId(null);
+    finishAdminAction(result.notes ? "Note saved" : "Note removed");
+  }
 
   function openOrderEmail(order: Order) {
     setOrderMenuId(null);
@@ -3932,6 +3972,27 @@ export default function AdminDashboard() {
             </div>
           );
         })()}
+        {noteOrderId && (() => {
+          const order = orders.find((item) => item.id === noteOrderId);
+          if (!order) return null;
+          return (
+            <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeOrderNote(); }}>
+              <form aria-labelledby="order-note-title" aria-modal="true" className="admin-confirm-modal admin-reply-modal" role="dialog" onSubmit={saveOrderNote} noValidate>
+                <h2 id="order-note-title">{order.notes ? "Edit note" : "Add note"}</h2>
+                <p>Order <strong>{order.id ? order.id.slice(0, 8).toUpperCase() : "—"}</strong> · {order.customer?.name || "Customer"}</p>
+                <label className="field">
+                  <span>Note</span>
+                  <textarea value={noteDraft} rows={6} maxLength={1000} onChange={(event) => { setNoteDraft(event.target.value); setNoteError(""); }} disabled={noteSaving} autoFocus />
+                </label>
+                {noteError && <p className="admin-reply-error" role="alert">{noteError}</p>}
+                <div className="admin-confirm-actions">
+                  <button className="btn btn-light" type="button" onClick={closeOrderNote} disabled={noteSaving}>Cancel</button>
+                  <button className={`btn btn-dark${noteSaving ? " btn-loading" : ""}`} type="submit" disabled={noteSaving}>{noteSaving && <span className="btn-spinner" aria-hidden="true" />}Save note</button>
+                </div>
+              </form>
+            </div>
+          );
+        })()}
         {viewOrderId && (() => {
           const order = orders.find((item) => item.id === viewOrderId);
           if (!order) return null;
@@ -3959,6 +4020,7 @@ export default function AdminDashboard() {
                     </>
                   ) : null}
                   {order.notes ? <div><dt>Notes</dt><dd style={{ whiteSpace: "pre-wrap" }}>{order.notes}</dd></div> : null}
+                  <div><dt>Total</dt><dd>{orderTotalLabel(order)}</dd></div>
                   <div><dt>Payment</dt><dd>{order.paymentStatus ? order.paymentStatus.charAt(0).toUpperCase() + order.paymentStatus.slice(1) : "—"}</dd></div>
                   <div><dt>Created</dt><dd>{order.createdAt?.slice(0, 10)}</dd></div>
                   <div>
@@ -4264,6 +4326,7 @@ export default function AdminDashboard() {
                             <div className="admin-kebab-menu" role="menu">
 <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
 <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as not completed" : "Mark as completed"}</button>
+<button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                             </div>
@@ -4353,6 +4416,7 @@ export default function AdminDashboard() {
                                     <div className="admin-kebab-menu" role="menu">
                               <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
 <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as not completed" : "Mark as completed"}</button>
+<button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                                     </div>
@@ -4480,6 +4544,7 @@ export default function AdminDashboard() {
                                     <div className="admin-kebab-menu" role="menu">
                                       <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
                                       <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as not completed" : "Mark as completed"}</button>
+<button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                                     </div>
