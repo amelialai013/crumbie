@@ -9518,3 +9518,15 @@ td.admin-order-items, td.admin-order-customer { vertical-align: middle; }
   .newsletter-form input[type="email"][aria-invalid="true"]:hover,
   .newsletter-form input[type="email"][aria-invalid="true"]:focus { border-color: #ff8f8f; }
 }
+
+.admin-schedule-group > h2 { margin-bottom: 18px; }
+
+@media (min-width: 641px) {
+  .admin-stack-table:not(.admin-enquiries-table) { width: 100%; table-layout: auto; }
+  .admin-stack-table:not(.admin-enquiries-table) th { white-space: nowrap; }
+  .admin-stack-table:not(.admin-enquiries-table) th,
+  .admin-stack-table:not(.admin-enquiries-table) td { padding-left: 10px; padding-right: 10px; }
+  .admin-stack-table .admin-order-customer { white-space: nowrap; }
+  .admin-stack-table .admin-items-col { width: 200px; min-width: 170px; max-width: none; }
+  .admin-stack-table .admin-address-col { white-space: normal; min-width: 190px; }
+}

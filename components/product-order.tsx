@@ -7,7 +7,7 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { isDateClosed, productCardImage, type PickupDate, type Product } from "@/lib/catalog";
 import { formatPickupDate } from "@/lib/format-date";
-import { deliveryFeeFor, postcodeAllowed, type DeliveryOption } from "@/lib/delivery";
+import { postcodeAllowed, type DeliveryOption } from "@/lib/delivery";
 import type { CardOption } from "@/lib/card";
 import { cardCountFor, useCart, type CardChoice } from "./cart-context";
 import PremiumSelect from "./premium-select";
@@ -73,7 +73,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
   const boxes = quantity || 1;
   const cardCount = card.enabled ? cardCountFor(cardSelected, boxes) : 0;
   const subtotal = selectedVariant.price * boxes + cardCount * card.price;
-  const orderTotal = subtotal + (delivering ? deliveryFeeFor(delivery, subtotal) : delivery.pickupFee);
+  const orderTotal = subtotal + (delivering ? 0 : delivery.pickupFee);
   const updateMessage = (index: number, value: string) => {
     const next = Array.from({ length: Math.max(cardMessages.length, index + 1) }, (_, i) => cardMessages[i] ?? "");
     next[index] = value;

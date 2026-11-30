@@ -4468,8 +4468,8 @@ export default function AdminDashboard() {
 <th>Stop</th>
                           <th>Order</th>
                           <th>Customer</th>
-                          <th>Items</th>
-                          <th>Delivery address</th>
+                          <th className="admin-items-col">Items</th>
+                          <th className="admin-address-col">Delivery address</th>
                           <th aria-label="Actions" />
                         </tr>
                       </thead>
@@ -4518,11 +4518,11 @@ export default function AdminDashboard() {
                             <td data-label="Customer" className="admin-order-customer">
                               <strong>{order.delivery?.name || order.customer?.name}</strong>
                             </td>
-                            <td data-label="Items">
+                            <td data-label="Items" className="admin-items-col">
                               {(order.lines || []).filter((line) => !isPickupLine(order, line)).map((line) => `${line.quantity ?? 1} × ${line.productName}`).join(", ")}
                               {order.card ? `${order.lines?.some((line) => !isPickupLine(order, line)) ? " + " : ""}${order.card.quantity ?? 1} × ${order.card.label || "Club Crumbie Card"}` : ""}
                             </td>
-                            <td data-label="Delivery address">{`${order.delivery?.street}, ${order.delivery?.suburb} VIC ${order.delivery?.postcode}`}</td>
+                            <td data-label="Delivery address" className="admin-address-col">{`${order.delivery?.street}, ${order.delivery?.suburb} VIC ${order.delivery?.postcode}`}</td>
                             <td className="admin-table-action">
                               {order.id && (
                                 <div className="admin-kebab">
