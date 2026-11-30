@@ -20,6 +20,7 @@ export default function SubscribersAdmin() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [dateFilter, setDateFilter] = useState("all");
   const [cutoff, setCutoff] = useState(0);
+  const [sort, setSort] = useState("newest");
   const [menuId, setMenuId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -78,7 +79,12 @@ export default function SubscribersAdmin() {
       (!term || s.email.toLowerCase().includes(term)) &&
       (statusFilter === "all" || statusOf(s) === statusFilter) &&
       (!cutoff || new Date(s.subscribedAt).getTime() >= cutoff),
-  );
+  ).sort((a, b) => {
+    if (sort === "az") return a.email.localeCompare(b.email);
+    if (sort === "za") return b.email.localeCompare(a.email);
+    const diff = new Date(a.subscribedAt).getTime() - new Date(b.subscribedAt).getTime();
+    return sort === "oldest" ? diff : -diff;
+  });
 
   return (
     <div className="admin-subscribers">
@@ -91,6 +97,21 @@ export default function SubscribersAdmin() {
       )}
       {subscribers && subscribers.length > 0 && (
         <div className="admin-enquiry-filters">
+          <div className="admin-enquiry-filter">
+            <span id="subscriber-sort-label">Sort by</span>
+            <PremiumSelect
+              labelId="subscriber-sort-label"
+              value={sort}
+              options={[
+                { value: "newest", label: "Newest subscribed" },
+                { value: "oldest", label: "Oldest subscribed" },
+                { value: "az", label: "Email A–Z" },
+                { value: "za", label: "Email Z–A" },
+              ]}
+              placeholder="Newest subscribed"
+              onChange={setSort}
+            />
+          </div>
           <div className="admin-enquiry-filter">
             <span id="subscriber-status-filter-label">Status</span>
             <PremiumSelect

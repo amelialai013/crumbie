@@ -9530,3 +9530,18 @@ td.admin-order-items, td.admin-order-customer { vertical-align: middle; }
   .admin-stack-table .admin-items-col { width: 200px; min-width: 170px; max-width: none; }
   .admin-stack-table .admin-address-col { white-space: normal; min-width: 190px; }
 }
+
+/* Subscribers list on mobile: kebab sits level with the Status value. */
+@media (max-width: 640px) {
+  .admin-subscribers > table.admin-stack-table:not(.admin-enquiries-table) tr:has(td.admin-table-action) { padding-bottom: 16px; }
+  .admin-subscribers > table.admin-stack-table:not(.admin-enquiries-table) td.admin-table-action { bottom: 20px; }
+}
+
+/* Filter dropdowns must layer above the animated table below them. */
+.admin-enquiry-filters { position: relative; z-index: 30; }
+
+/* Subscribers: Total sits inline after the last filter instead of wrapping to its own row. */
+.admin-subscribers .admin-enquiry-filters .admin-subscribers-total { flex-basis: auto; margin-left: 0; align-self: center; white-space: nowrap; }
+@media (min-width: 1100px) {
+  .admin-subscribers .admin-enquiry-filters .admin-subscribers-total { margin-left: auto; }
+}

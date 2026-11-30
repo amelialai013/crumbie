@@ -30,6 +30,8 @@ export async function GET() {
 		await Promise.all(
 			subscribers.map(async (s) => {
 				const email = s.email.toLowerCase();
+				const confirmedAt = await getRecord<string>("newsletter-subscribed-at", email).catch(() => null);
+				if (confirmedAt) s.subscribedAt = confirmedAt;
 				if (!s.unsubscribed) {
 					if (!(await getRecord("newsletter-confirmed", email).catch(() => true))) await setRecord("newsletter-confirmed", email, true).catch(() => null);
 					return;
@@ -61,6 +63,9 @@ export async function DELETE(request: Request) {
 	if (!id) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
 	const { error } = await newsletterClient().contacts.remove({ id });
 	if (error) return NextResponse.json({ error: "Unable to delete subscriber." }, { status: 502 });
-	if (email) await deleteRecord("newsletter-confirmed", email.toLowerCase()).catch(() => null);
+	if (email) {
+		await deleteRecord("newsletter-confirmed", email.toLowerCase()).catch(() => null);
+		await deleteRecord("newsletter-subscribed-at", email.toLowerCase()).catch(() => null);
+	}
 	return NextResponse.json({ ok: true });
 }

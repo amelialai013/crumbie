@@ -16,6 +16,7 @@ export async function GET(req: Request) {
 		const { error } = await resend.contacts.update({ email, unsubscribed: false });
 		if (error) throw new Error(error.message);
 		await setRecord("newsletter-confirmed", email, true).catch(() => null);
+		await setRecord("newsletter-subscribed-at", email, new Date().toISOString()).catch(() => null);
 		const segmentId = await newsletterSegmentId(resend);
 		await resend.contacts.segments.add({ email, segmentId }).catch(() => null);
 		if (!alreadyConfirmed) await sendWelcomeEmail(email).catch((error) => console.error("Unable to send welcome email", error));
