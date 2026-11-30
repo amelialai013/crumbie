@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const STORAGE_KEY = "crumbie-subscribe-popup";
 const DELAY_MS = 5000;
+const REPEAT_MS = 3 * 24 * 60 * 60 * 1000;
 const HIDDEN_ON = ["/admin", "/checkout", "/order-confirmation", "/newsletter"];
 
 type Props = { image: string; heading: string; body: string; placeholder: string; button: string; dismiss: string; doneTitle: string; doneBody: string };
@@ -21,7 +22,9 @@ export default function SubscribePopup({ image, heading, body, placeholder, butt
   useEffect(() => {
     if (hidden) return;
     try {
-      if (localStorage.getItem(STORAGE_KEY)) return;
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored === "subscribed") return;
+      if (stored && Date.now() - (Number(stored) || 0) < REPEAT_MS) return;
     } catch {
       return;
     }
@@ -29,7 +32,7 @@ export default function SubscribePopup({ image, heading, body, placeholder, butt
     const timer = window.setTimeout(() => {
       setOpen(true);
       try {
-        localStorage.setItem(STORAGE_KEY, "seen");
+        localStorage.setItem(STORAGE_KEY, String(Date.now()));
       } catch {}
     }, DELAY_MS);
     return () => window.clearTimeout(timer);
@@ -80,6 +83,9 @@ export default function SubscribePopup({ image, heading, body, placeholder, butt
         throw new Error(json?.error || "Something went wrong. Please try again.");
       }
       setStatus("done");
+      try {
+        localStorage.setItem(STORAGE_KEY, "subscribed");
+      } catch {}
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Something went wrong. Please try again.");
       setStatus("error");
