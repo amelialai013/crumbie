@@ -222,7 +222,22 @@ export async function POST(req: Request) {
 		const orderCents = lineItems.reduce((sum, item) => sum + (item.price_data?.unit_amount ?? 0) * (item.quantity ?? 1), 0);
 		const giftCents = giftCard ? Math.min(giftCard.balanceCents, orderCents) : 0;
 		await setRecord("pending-checkout", pendingId, { id: pendingId, lines: clean, card, fulfilment, delivery, deliveryFee, deliverySlot, giftCard: giftCard ? { id: giftCard.id, code: giftCard.code, cents: giftCents } : null, createdAt: new Date().toISOString() });
-		const giftCoupon = giftCents > 0 ? await stripe.coupons.create({ amount_off: giftCents, currency: "aud", duration: "once", max_redemptions: 1, name: "Gift card" }) : null;
+		// Applied by lowering line prices, so no Stripe coupon (and no extra key permission) is needed.
+		let giftLeft = giftCents;
+		const discounted: Stripe.Checkout.SessionCreateParams.LineItem[] = [];
+		for (const item of lineItems) {
+			const unit = item.price_data?.unit_amount ?? 0;
+			const qty = item.quantity ?? 1;
+			if (giftLeft <= 0 || unit <= 0 || !item.price_data) { discounted.push(item); continue; }
+			const total = unit * qty;
+			if (giftLeft >= total) { discounted.push({ ...item, price_data: { ...item.price_data, unit_amount: 0 } }); giftLeft -= total; continue; }
+			const free = Math.floor(giftLeft / unit);
+			const rem = giftLeft - free * unit;
+			if (free > 0) discounted.push({ ...item, quantity: free, price_data: { ...item.price_data, unit_amount: 0 } });
+			if (rem > 0) discounted.push({ ...item, quantity: 1, price_data: { ...item.price_data, unit_amount: unit - rem } });
+			if (qty - free - (rem > 0 ? 1 : 0) > 0) discounted.push({ ...item, quantity: qty - free - (rem > 0 ? 1 : 0) });
+			giftLeft = 0;
+		}
 		// Return to the origin the customer is on; the cart lives in that origin's localStorage.
 		const origin = new URL(req.url).origin;
 		const session = await stripe.checkout.sessions.create({
@@ -230,8 +245,8 @@ export async function POST(req: Request) {
 			currency: "aud",
 			integration_identifier: integrationIdentifier,
 			automatic_tax: { enabled: tax.enabled },
-			line_items: lineItems,
-			...(giftCoupon ? { discounts: [{ coupon: giftCoupon.id }] } : { allow_promotion_codes: true }),
+			line_items: discounted,
+			allow_promotion_codes: !giftCard,
 			customer_creation: "always",
 			phone_number_collection: { enabled: true },
 			success_url: `${origin}/order-success?session_id={CHECKOUT_SESSION_ID}`,
