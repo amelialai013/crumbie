@@ -1,6 +1,6 @@
 import "server-only";
 import { products as catalogProducts, pickupDates as catalogPickupDates, productSlugFromName, type PickupDate, type Product } from "@/lib/catalog";
-import { cardOptionFrom, countdownFrom, customOrderCopyFrom, exploreCopyFrom, galleryCopyFrom, galleryImagesFrom, landingFrom, promoFrom, unavailableMessageFrom, giftInvalidMessageFrom, type CardOption } from "@/lib/card";
+import { cardOptionFrom, countdownFrom, customOrderCopyFrom, exploreCopyFrom, galleryCopyFrom, galleryImagesFrom, landingFrom, promoFrom, unavailableMessageFrom, type CardOption } from "@/lib/card";
 import { deliveryFrom, type DeliveryOption } from "@/lib/delivery";
 import { getRecord, listRecords } from "@/lib/store";
 
@@ -113,11 +113,6 @@ export async function getExploreCopy() {
 export async function getCustomOrderCopy() {
   const settings = await getRecord<{ fields?: Record<string, string> }>("content", "settings");
   return customOrderCopyFrom(settings?.fields);
-}
-
-export async function getGiftInvalidMessage() {
-  const settings = await getRecord<{ fields?: Record<string, string> }>("content", "settings");
-  return giftInvalidMessageFrom(settings?.fields);
 }
 
 export async function getUnavailableMessage() {

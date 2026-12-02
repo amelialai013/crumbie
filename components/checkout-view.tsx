@@ -21,10 +21,6 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [giftInput, setGiftInput] = useState("");
-  const [gift, setGift] = useState<{ code: string; balance: number } | null>(null);
-  const [giftMessage, setGiftMessage] = useState("");
-  const [giftBusy, setGiftBusy] = useState(false);
   const [addressFailure, setAddressFailure] = useState<{ message: string; key: string } | null>(null);
   const [removingLast, setRemovingLast] = useState(false);
   const [removingKey, setRemovingKey] = useState<string | null>(null);
@@ -165,24 +161,6 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
   const missing = hasDelivery && Object.values(form).some((value) => !value.trim());
   const shapeOk = manual ? manualAddressOk(form.street, form.suburb) : addressShapeOk(form.street, form.suburb);
   const blocked = hasDelivery && (missing || !postcodeOk || !shapeOk);
-  const preGiftTotal = subtotal + pickupFee + deliveryFee;
-  const giftApplied = gift ? Math.min(gift.balance, preGiftTotal) : 0;
-  const total = preGiftTotal - giftApplied;
-  async function applyGift() {
-    if (!giftInput.trim() || giftBusy) return;
-    setGiftBusy(true);
-    setGiftMessage("");
-    const response = await fetch("/api/gift-cards/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: giftInput }) }).catch(() => null);
-    const data = await response?.json().catch(() => ({}));
-    setGiftBusy(false);
-    if (!response?.ok) {
-      setGift(null);
-      setGiftMessage(data?.error || "Unable to check that code");
-      return;
-    }
-    setGift({ code: data.code, balance: data.balance });
-    setGiftInput("");
-  }
   const set = (key: keyof typeof empty) => (event: React.ChangeEvent<HTMLInputElement>) => { const value = event.target.value; setForm((current) => ({ ...current, [key]: value })); };
   const money = (value: number) => (value === 0 ? "Free" : `$${value.toFixed(2)}`);
   const optionTitle = (option: Mode) => (option === "pickup" ? delivery.pickupTitle : delivery.deliveryTitle);
@@ -215,7 +193,6 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
           fulfilment: hasDelivery ? "delivery" : "pickup",
           ...(hasDelivery && slot ? { deliverySlot: slot } : {}),
           ...(hasDelivery ? { delivery: { ...form, source: manual ? "manual" : "autofill" } } : {}),
-          ...(gift ? { giftCode: gift.code } : {}),
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -383,23 +360,10 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
       {groups.pickup.lines.length > 0 && pickupFee > 0 && <p><span>Pickup fee</span><span>{money(pickupFee)}</span></p>}
       {hasDelivery && <p><span>Delivery fee</span><span>{money(deliveryFee)}</span></p>}
       {hasDelivery && deliveryAddress && (manual || pickedText) && <p className="co-totals-note">{deliveryAddress}</p>}
-      {gift ? (
-        <p className="co-gift-applied">
-          <span>Gift card {gift.code} <button type="button" className="co-link" onClick={() => setGift(null)}>Remove</button></span>
-          <span>−${giftApplied.toFixed(2)}</span>
-        </p>
-      ) : (
-        <form className="co-gift" onSubmit={(event) => { event.preventDefault(); void applyGift(); }}>
-          <label htmlFor="gift-code">Gift card code</label>
-          <div>
-            <input id="gift-code" value={giftInput} autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={(event) => { setGiftInput(event.target.value); setGiftMessage(""); }} />
-            <button type="submit" className="btn btn-light" disabled={giftBusy || !giftInput.trim()}>Apply</button>
-          </div>
-          {giftMessage && <small role="alert">{giftMessage}</small>}
-        </form>
-      )}
     </div>
   );
+
+  const total = subtotal + pickupFee + deliveryFee;
 
   const payRow = (
     <div className="co-pay-row">
