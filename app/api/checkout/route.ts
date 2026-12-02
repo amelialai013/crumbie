@@ -4,7 +4,8 @@ import { z } from "zod";
 import { isDateClosed } from "@/lib/catalog";
 import { addressExists, addressShapeOk, manualAddressOk } from "@/lib/address";
 import { deliveryFeeFor, postcodeAllowed } from "@/lib/delivery";
-import { getCardOption, getDelivery, getProducts, getPickupDates, getPromo, getUnavailableMessage } from "@/lib/catalog-store";
+import { getCardOption, getDelivery, getProducts, getPickupDates, getGiftInvalidMessage, getPromo, getUnavailableMessage } from "@/lib/catalog-store";
+import { usableGiftCard } from "@/lib/gift-cards";
 import { setRecord } from "@/lib/store";
 
 const lineSchema = z.object({
@@ -29,6 +30,7 @@ const schema = z.object({
 	fulfilment: z.enum(["pickup", "delivery"]).optional(),
 	delivery: deliverySchema.optional(),
 	deliverySlot: z.object({ date: z.string(), window: z.string() }).optional(),
+	giftCode: z.string().max(40).optional(),
 });
 
 type TaxConfig =
@@ -162,6 +164,8 @@ export async function POST(req: Request) {
 	}
 
 	const pendingId = crypto.randomUUID();
+	const giftCard = parsed.data.giftCode?.trim() ? await usableGiftCard(parsed.data.giftCode) : null;
+	if (parsed.data.giftCode?.trim() && !giftCard) return NextResponse.json({ error: await getGiftInvalidMessage() }, { status: 400 });
 	try {
 		const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 		const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = clean.map((line) => ({
@@ -214,7 +218,11 @@ export async function POST(req: Request) {
 				},
 			});
 		}
-		await setRecord("pending-checkout", pendingId, { id: pendingId, lines: clean, card, fulfilment, delivery, deliveryFee, deliverySlot, createdAt: new Date().toISOString() });
+		// A gift card becomes a one-off Stripe discount capped at the order total; the balance is spent once payment completes.
+		const orderCents = lineItems.reduce((sum, item) => sum + (item.price_data?.unit_amount ?? 0) * (item.quantity ?? 1), 0);
+		const giftCents = giftCard ? Math.min(giftCard.balanceCents, orderCents) : 0;
+		await setRecord("pending-checkout", pendingId, { id: pendingId, lines: clean, card, fulfilment, delivery, deliveryFee, deliverySlot, giftCard: giftCard ? { id: giftCard.id, code: giftCard.code, cents: giftCents } : null, createdAt: new Date().toISOString() });
+		const giftCoupon = giftCents > 0 ? await stripe.coupons.create({ amount_off: giftCents, currency: "aud", duration: "once", max_redemptions: 1, name: "Gift card" }) : null;
 		// Return to the origin the customer is on; the cart lives in that origin's localStorage.
 		const origin = new URL(req.url).origin;
 		const session = await stripe.checkout.sessions.create({
@@ -223,7 +231,7 @@ export async function POST(req: Request) {
 			integration_identifier: integrationIdentifier,
 			automatic_tax: { enabled: tax.enabled },
 			line_items: lineItems,
-			allow_promotion_codes: true,
+			...(giftCoupon ? { discounts: [{ coupon: giftCoupon.id }] } : { allow_promotion_codes: true }),
 			customer_creation: "always",
 			phone_number_collection: { enabled: true },
 			success_url: `${origin}/order-success?session_id={CHECKOUT_SESSION_ID}`,

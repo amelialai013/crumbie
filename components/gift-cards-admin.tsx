@@ -128,8 +128,9 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
           <tbody>
             {cards.length ? cards.map((c) => (
               <tr key={c.id}>
-                <td data-label="Code"><button type="button" className="co-link" onClick={() => void copy(c)}>{c.code}</button>{copied === c.id && " · Copied"}</td>
-                <td data-label="Balance">{money(c.balanceCents)} <small>of {money(c.initialCents)}</small></td>
+                <td data-label="Code" style={{ whiteSpace: "nowrap" }}><button type="button" className="co-link" style={{ display: "inline", width: "auto" }} onClick={() => void copy(c)}>{c.code}</button>
+                  <svg role="img" aria-label={copied === c.id ? "Copied" : undefined} aria-hidden={copied === c.id ? undefined : true} viewBox="0 0 20 20" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ display: "inline-block", marginLeft: 8, verticalAlign: "middle", visibility: copied === c.id ? "visible" : "hidden" }}><rect x="7" y="7" width="9" height="9" rx="1.5" /><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7" /></svg></td>
+                <td data-label="Balance">{money(c.balanceCents)} of {money(c.initialCents)}</td>
                 <td data-label="Note">{c.note || "—"}</td>
                 <td data-label="Status">{c.disabled ? "Disabled" : c.balanceCents <= 0 ? "Used" : "Active"}</td>
                 <td className="admin-table-action">

@@ -129,6 +129,12 @@ export function customOrderCopyFrom(fields: Record<string, string> | undefined) 
 
 export const defaultUnavailableMessage = "This product or box size is no longer available. Please remove it and choose another box.";
 
+export const defaultGiftInvalidMessage = "That gift card code isn't valid or has no balance left.";
+
+export function giftInvalidMessageFrom(fields: Record<string, string> | undefined) {
+	return fields?.giftInvalidMessage?.trim() || defaultGiftInvalidMessage;
+}
+
 // Shown in the checkout alert when a cart item can no longer be ordered.
 export function unavailableMessageFrom(fields: Record<string, string> | undefined) {
 	return fields?.unavailableMessage?.trim() || defaultUnavailableMessage;

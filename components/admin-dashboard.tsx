@@ -19,7 +19,7 @@ import switchStyles from "@/components/admin-switch.module.css";
 import { policyBodyMaxChars } from "@/lib/text-limits";
 import { privacyBodyMaxChars, privacyDefaultTitle, privacyDefaults } from "@/lib/privacy";
 import { termsBodyMaxChars, termsDefaultTitle, termsDefaults, termsDisplayOrder } from "@/lib/terms";
-import { defaultCardOption, defaultUnavailableMessage } from "@/lib/card";
+import { defaultCardOption, defaultGiftInvalidMessage, defaultUnavailableMessage } from "@/lib/card";
 import { defaultAddressErrorMessage, defaultDeliverableMessage, defaultDeliveryInfo, defaultUndeliverableMessage } from "@/lib/delivery";
 import { subscribeConfirmDefaults, welcomeDefaults, defaultEnquiryTypes, enquiryTypeLabels, enquiryTypeMaxLength, pickupAddressToken, withEnquiryType, withPickupAddress } from "@/lib/email-templates";
 
@@ -1666,6 +1666,7 @@ function MessageSettings({
     undeliverableMessage: source.undeliverableMessage ?? "",
     addressErrorMessage: source.addressErrorMessage ?? "",
     unavailableMessage: source.unavailableMessage ?? "",
+    giftInvalidMessage: source.giftInvalidMessage ?? "",
   });
   const [fields, setFields] = useState(() => pick(initial));
   const [saved, setSaved] = useState(() => JSON.stringify(pick(initial)));
@@ -1716,6 +1717,11 @@ function MessageSettings({
           <label htmlFor="unavailable-message">Product or box size unavailable</label>
           <textarea id="unavailable-message" className="admin-textarea-lines" style={{ "--lines": 2 } as React.CSSProperties} maxLength={200} placeholder={defaultUnavailableMessage} value={fields.unavailableMessage ?? ""} onChange={(event) => setFields({ ...fields, unavailableMessage: event.target.value })} />
           <small className="admin-editor-count">{(fields.unavailableMessage ?? "").length} / 200</small>
+        </div>
+        <div className="field">
+          <label htmlFor="gift-invalid-message">Gift card code not valid</label>
+          <textarea id="gift-invalid-message" className="admin-textarea-lines" style={{ "--lines": 2 } as React.CSSProperties} maxLength={200} placeholder={defaultGiftInvalidMessage} value={fields.giftInvalidMessage ?? ""} onChange={(event) => setFields({ ...fields, giftInvalidMessage: event.target.value })} />
+          <small className="admin-editor-count">{(fields.giftInvalidMessage ?? "").length} / 200</small>
         </div>
       </div>
       <div className="admin-editor-actions">
