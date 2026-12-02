@@ -17,13 +17,13 @@ export async function POST(req: Request) {
 	if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
 	const parsed = schema.safeParse(await req.json().catch(() => null));
-	if (!parsed.success) return NextResponse.json({ error: "Add a subject and message." }, { status: 400 });
+	if (!parsed.success) return NextResponse.json({ error: "Add a subject and message" }, { status: 400 });
 
 	const { id, message } = parsed.data;
 	const subject = parsed.data.subject.replace(/[\r\n]+/g, " ");
 	const order = await getRecord<Order>("order", id);
-	if (!order) return NextResponse.json({ error: "Order not found." }, { status: 404 });
-	if (!order.customer?.email) return NextResponse.json({ error: "This order has no email address." }, { status: 400 });
+	if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+	if (!order.customer?.email) return NextResponse.json({ error: "This order has no email address" }, { status: 400 });
 
 	try {
 		await sendOrderEmail({ to: order.customer.email, subject, message });

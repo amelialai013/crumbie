@@ -10,7 +10,7 @@ export async function POST(request: Request) {
 	const apiKey = process.env.OPENAI_API_KEY;
 	if (!apiKey) {
 		return NextResponse.json(
-			{ error: "OpenAI description generation is not configured." },
+			{ error: "OpenAI description generation is not configured" },
 			{ status: 503 },
 		);
 	}
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
 	const body = await request.json().catch(() => null);
 	const name = String(body?.name || "").trim();
 	if (!name) {
-		return NextResponse.json({ error: "Product name is required." }, { status: 400 });
+		return NextResponse.json({ error: "Product name is required" }, { status: 400 });
 	}
 
 	const products = await getProducts();
@@ -52,13 +52,13 @@ export async function POST(request: Request) {
 		} | null;
 		const description = result?.choices?.[0]?.message?.content?.trim().replace(/^"|"$/g, "");
 		if (!response.ok || !description) {
-			throw new Error(result?.error?.message || "OpenAI did not return a description.");
+			throw new Error(result?.error?.message || "OpenAI did not return a description");
 		}
 		return NextResponse.json({ description }, { status: 201 });
 	} catch (error) {
 		console.error("OpenAI description generation failed", error);
 		return NextResponse.json(
-			{ error: error instanceof Error ? error.message : "The description could not be generated." },
+			{ error: error instanceof Error ? error.message : "The description could not be generated" },
 			{ status: 503 },
 		);
 	}

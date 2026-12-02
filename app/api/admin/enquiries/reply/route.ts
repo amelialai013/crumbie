@@ -21,13 +21,13 @@ export async function POST(req: Request) {
 
 
 	const parsed = schema.safeParse(await req.json().catch(() => null));
-	if (!parsed.success) return NextResponse.json({ error: "Add a subject and message." }, { status: 400 });
+	if (!parsed.success) return NextResponse.json({ error: "Add a subject and message" }, { status: 400 });
 
 	const { id, message } = parsed.data;
 	const subject = enquiryReplySubject(parsed.data.subject);
 	const enquiry = await getRecord<Enquiry>("custom-order", id);
-	if (!enquiry) return NextResponse.json({ error: "Enquiry not found." }, { status: 404 });
-	if (!enquiry.email) return NextResponse.json({ error: "This enquiry has no email address." }, { status: 400 });
+	if (!enquiry) return NextResponse.json({ error: "Enquiry not found" }, { status: 404 });
+	if (!enquiry.email) return NextResponse.json({ error: "This enquiry has no email address" }, { status: 400 });
 
  let delivered: Awaited<ReturnType<typeof sendEnquiryReply>>;
  try {
@@ -39,6 +39,6 @@ export async function POST(req: Request) {
 
 	const sentAt = delivered?.sentAt || new Date().toISOString();
 	const updated = await appendEnquiryReply(id, { subject: delivered?.subject || subject, message, sentAt, ...(delivered ? { source: "gmail" as const, externalId: `gmail:${delivered.messageId}` } : {}) });
-	if (!updated) return NextResponse.json({ error: "Enquiry no longer exists." }, { status: 404 });
+	if (!updated) return NextResponse.json({ error: "Enquiry no longer exists" }, { status: 404 });
 	return NextResponse.json({ ...updated, ...(delivered ? { gmailThreaded: true, gmailSubject: delivered.subject } : {}) });
 }

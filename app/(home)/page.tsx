@@ -1,20 +1,21 @@
-import { productCardImage, productCardIsPhoto } from "@/lib/catalog";
+import { dateCloseTime, productCardImage, productCardIsPhoto } from "@/lib/catalog";
 import Link from "next/link";
 import { getImageProps } from "next/image";
 import NewsletterSignup from "@/components/newsletter-signup";
 import PromoBanner from "@/components/promo-banner";
-import { getCountdown, getHeroImage, getLanding, getProducts, getPromo } from "@/lib/catalog-store";
+import { getCountdown, getHeroImage, getLanding, getPickupDates, getProducts, getPromo } from "@/lib/catalog-store";
 import whiteLogo from "@/brand/latest-logos/new-text-logo/text-white.png";
 import whiteVerticalLogo from "@/brand/latest-logos/new-text-logo/white-vertical-logo.png";
 import FeatureHeroGate from "@/components/feature-hero-gate";
 import HeroMedia from "@/components/hero-media";
 import HeroCountdown from "@/components/hero-countdown";
+import FeatureHeroTimer from "@/components/feature-hero-timer";
 import ProductCookieImage from "@/components/product-cookie-image";
 import SectionReveal from "@/components/section-reveal";
 import { getRecord } from "@/lib/store";
 
 export default async function Home() {
-  const [allProducts, promo, heroImage, landingSettings, countdown] = await Promise.all([getProducts(), getPromo(), getHeroImage(), getLanding(), getCountdown()]);
+  const [allProducts, promo, heroImage, landingSettings, countdown, pickupDates] = await Promise.all([getProducts(), getPromo(), getHeroImage(), getLanding(), getCountdown(), getPickupDates()]);
   const featured = promo ? allProducts.find((product) => product.id === promo.productId) : undefined;
   const products = featured ? allProducts.filter((product) => product.id !== featured.id) : allProducts;
   const content = await getRecord<{ fields?: Record<string, string> }>("content", "homepage").catch(() => null);
@@ -41,6 +42,16 @@ export default async function Home() {
     items: landingSettings.items,
   };
   const landing = (landingSettings.enabled || countdownEnded) && landingProduct && mainPhoto ? { promo: landingCopy, product: landingProduct, mainPhoto, cardPhoto } : null;
+  // Next ordering cutoff among the featured product's open pickup dates.
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
+  const nextClose = landingSettings.timer && landingProduct && !landingProduct.soldOut
+    ? pickupDates
+        .filter((date) => !date.soldOut && !landingProduct.soldOutDates?.includes(date.id))
+        .map(dateCloseTime)
+        .filter((time) => time > now)
+        .sort((a, b) => a - b)[0]
+    : undefined;
   const arrow = (
     <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
       <path d="m7 4.5 5.5 5.5L7 15.5" />
@@ -136,6 +147,7 @@ export default async function Home() {
                 </Link>
                 <Link className="btn btn-light" href="/crumbs">{f.heroPrimaryLabel || "Explore all crumbs"}</Link>
               </div>
+              {nextClose && <FeatureHeroTimer target={nextClose} />}
             </div>
             <div className={`feature-hero-collage${landing.cardPhoto ? "" : " is-single"}`}>
               <Link className="feature-hero-photo feature-hero-main" href={`/crumbs/${landing.product.slug}`} aria-label={landing.product.name}>

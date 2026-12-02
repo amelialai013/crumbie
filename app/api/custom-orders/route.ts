@@ -14,11 +14,11 @@ const schema = z.object({
 
 export async function POST(req: Request) {
 	const parsed = schema.safeParse(await req.json().catch(() => null));
-	if (!parsed.success) return NextResponse.json({ error: "Please check the form." }, { status: 400 });
+	if (!parsed.success) return NextResponse.json({ error: "Please check the form" }, { status: 400 });
 	const content = await getRecord<{ fields?: Record<string, string> }>("content", "contact us").catch(() => null);
 	const allowedTypes = parseEnquiryTypes(content?.fields?.enquiryTypes);
 	if (!allowedTypes.includes(parsed.data.enquiryType) && !(parsed.data.enquiryType in enquiryTypeLabels)) {
-		return NextResponse.json({ error: "Please choose an enquiry type." }, { status: 400 });
+		return NextResponse.json({ error: "Please choose an enquiry type" }, { status: 400 });
 	}
 
 	const record = {
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
 	try {
 		await saveRecord("custom-order", record);
 	} catch {
-		return NextResponse.json({ error: "Service is not configured." }, { status: 503 });
+		return NextResponse.json({ error: "Service is not configured" }, { status: 503 });
 	}
 
 	try {

@@ -37,16 +37,16 @@ export async function POST(req: Request) {
 	if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
 	const parsed = schema.safeParse(await req.json().catch(() => null));
-	if (!parsed.success) return NextResponse.json({ error: "Check the order details and try again." }, { status: 400 });
+	if (!parsed.success) return NextResponse.json({ error: "Check the order details and try again" }, { status: 400 });
 	const input = parsed.data;
 
 	const [products, pickupDates, deliveryDates] = await Promise.all([getProducts(), getPickupDates(), getDeliveryDates()]);
 
 	let deliverySlot: { date: string; window: string } | null = null;
 	if (input.fulfilment === "delivery") {
-		if (!input.delivery) return NextResponse.json({ error: "Add a delivery address." }, { status: 400 });
+		if (!input.delivery) return NextResponse.json({ error: "Add a delivery address" }, { status: 400 });
 		const slot = deliveryDates.find((item) => item.id === input.deliveryDateId);
-		if (!slot) return NextResponse.json({ error: "Choose a delivery date." }, { status: 400 });
+		if (!slot) return NextResponse.json({ error: "Choose a delivery date" }, { status: 400 });
 		deliverySlot = { date: slot.date, window: slot.window };
 	}
 
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
 	for (const line of input.lines) {
 		const product = products.find((item) => item.id === line.productId);
 		const variant = product?.variants.find((item) => item.id === line.variantId);
-		if (!product || !variant) return NextResponse.json({ error: "One of the products is no longer available." }, { status: 400 });
+		if (!product || !variant) return NextResponse.json({ error: "One of the products is no longer available" }, { status: 400 });
 		const base = {
 			productId: product.id,
 			productName: product.name,
@@ -98,7 +98,7 @@ export async function POST(req: Request) {
 	try {
 		await saveRecord("order", order);
 	} catch {
-		return NextResponse.json({ error: "Unable to save the order." }, { status: 503 });
+		return NextResponse.json({ error: "Unable to save the order" }, { status: 503 });
 	}
 	return NextResponse.json(order, { status: 201 });
 }

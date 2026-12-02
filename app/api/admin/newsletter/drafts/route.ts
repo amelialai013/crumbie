@@ -18,14 +18,14 @@ export async function GET() {
 		drafts.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 		return NextResponse.json({ drafts });
 	} catch {
-		return NextResponse.json({ error: "Unable to load drafts." }, { status: 503 });
+		return NextResponse.json({ error: "Unable to load drafts" }, { status: 503 });
 	}
 }
 
 export async function POST(req: Request) {
 	if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	const payload = await req.json().catch(() => null);
-	if (!payload || typeof payload !== "object") return NextResponse.json({ error: "Invalid draft." }, { status: 400 });
+	if (!payload || typeof payload !== "object") return NextResponse.json({ error: "Invalid draft" }, { status: 400 });
 	const existingId = typeof payload.id === "string" && /^[\w-]{1,64}$/.test(payload.id) ? payload.id : "";
 	const draft: Draft = {
 		id: existingId || randomUUID(),
@@ -37,24 +37,24 @@ export async function POST(req: Request) {
 		scheduledAt: text(payload.scheduledAt, 40),
 		updatedAt: new Date().toISOString(),
 	};
-	if (!draft.subject.trim() && !draft.body.trim()) return NextResponse.json({ error: "Add a subject or message to save a draft." }, { status: 400 });
+	if (!draft.subject.trim() && !draft.body.trim()) return NextResponse.json({ error: "Add a subject or message to save a draft" }, { status: 400 });
 	try {
 		if (existingId && (await getRecord<Draft>("newsletter-draft", existingId))) await setRecord("newsletter-draft", existingId, draft);
 		else await saveRecord("newsletter-draft", draft);
 		return NextResponse.json({ draft });
 	} catch {
-		return NextResponse.json({ error: "Unable to save draft." }, { status: 503 });
+		return NextResponse.json({ error: "Unable to save draft" }, { status: 503 });
 	}
 }
 
 export async function DELETE(req: Request) {
 	if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	const id = new URL(req.url).searchParams.get("id") || "";
-	if (!/^[\w-]{1,64}$/.test(id)) return NextResponse.json({ error: "Invalid draft." }, { status: 400 });
+	if (!/^[\w-]{1,64}$/.test(id)) return NextResponse.json({ error: "Invalid draft" }, { status: 400 });
 	try {
 		await deleteRecord("newsletter-draft", id);
 		return NextResponse.json({ ok: true });
 	} catch {
-		return NextResponse.json({ error: "Unable to delete draft." }, { status: 503 });
+		return NextResponse.json({ error: "Unable to delete draft" }, { status: 503 });
 	}
 }

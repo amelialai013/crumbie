@@ -5,6 +5,7 @@ import { isDateClosed } from "@/lib/catalog";
 import { addressExists, addressShapeOk, manualAddressOk } from "@/lib/address";
 import { deliveryFeeFor, postcodeAllowed } from "@/lib/delivery";
 import { getCardOption, getDelivery, getProducts, getPickupDates, getPromo, getUnavailableMessage } from "@/lib/catalog-store";
+import { usableGiftCard } from "@/lib/gift-cards";
 import { setRecord } from "@/lib/store";
 
 const lineSchema = z.object({
@@ -29,6 +30,7 @@ const schema = z.object({
 	fulfilment: z.enum(["pickup", "delivery"]).optional(),
 	delivery: deliverySchema.optional(),
 	deliverySlot: z.object({ date: z.string(), window: z.string() }).optional(),
+	giftCode: z.string().max(40).optional(),
 });
 
 type TaxConfig =
@@ -60,7 +62,7 @@ function prettyDate(iso: string) {
 export async function POST(req: Request) {
 	const [products, pickupDates, cardOption, promo, deliveryOption, unavailableMessage] = await Promise.all([getProducts(), getPickupDates(), getCardOption(), getPromo(), getDelivery(), getUnavailableMessage()]);
 	const parsed = schema.safeParse(await req.json().catch(() => null));
-	if (!parsed.success) return NextResponse.json({ error: "Your cart is invalid." }, { status: 400 });
+	if (!parsed.success) return NextResponse.json({ error: "Your cart is invalid" }, { status: 400 });
 
 	// Price comes from settings, never from the client; a card requested after it was disabled is dropped.
 	const clean = [];
@@ -89,7 +91,7 @@ export async function POST(req: Request) {
 			for (const [index, message] of lineMessages.entries()) {
 				const name = (line.cardNames?.[index] ?? "").trim().slice(0, cardOption.nameMaxLength);
 				if (!name) {
-					return NextResponse.json({ error: `${product.name}: please add a name for each Club Crumbie Card.` }, { status: 400 });
+					return NextResponse.json({ error: `${product.name}: please add a name for each Club Crumbie Card` }, { status: 400 });
 				}
 				cardNames.push(name);
 				cardMessages.push(message.trim().slice(0, cardOption.messageMaxLength));
@@ -130,7 +132,7 @@ export async function POST(req: Request) {
 	const openSlots = deliveryOption.slots.filter((slot) => !isDateClosed(slot));
 	const lineSlots = new Map<(typeof clean)[number], { date: string; window: string } | null>();
 	if (deliveryLines.length > 0) {
-		if (!parsed.data.delivery) return NextResponse.json({ error: "Please enter your delivery address." }, { status: 400 });
+		if (!parsed.data.delivery) return NextResponse.json({ error: "Please enter your delivery address" }, { status: 400 });
 		delivery = parsed.data.delivery;
 		if (!postcodeAllowed(delivery.postcode, deliveryOption.postcodes)) {
 			return NextResponse.json({ error: "Sorry, we don't deliver to that postcode. Choose pickup or try another address." }, { status: 400 });
@@ -158,12 +160,13 @@ export async function POST(req: Request) {
 	}
 	const tax = getTaxConfig();
 	if (!tax) {
-		return NextResponse.json({ error: "Online checkout tax settings are incomplete." }, { status: 503 });
+		return NextResponse.json({ error: "Online checkout tax settings are incomplete" }, { status: 503 });
 	}
 
 	const pendingId = crypto.randomUUID();
+	const giftCard = parsed.data.giftCode?.trim() ? await usableGiftCard(parsed.data.giftCode) : null;
+	if (parsed.data.giftCode?.trim() && !giftCard) return NextResponse.json({ error: "That gift card code isn't valid or has no balance left" }, { status: 400 });
 	try {
-		await setRecord("pending-checkout", pendingId, { id: pendingId, lines: clean, card, fulfilment, delivery, deliveryFee, deliverySlot, createdAt: new Date().toISOString() });
 		const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 		const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = clean.map((line) => ({
 			quantity: line.quantity,
@@ -215,6 +218,11 @@ export async function POST(req: Request) {
 				},
 			});
 		}
+		// A gift card becomes a one-off Stripe discount capped at the order total; the balance is spent once payment completes.
+		const orderCents = lineItems.reduce((sum, item) => sum + (item.price_data?.unit_amount ?? 0) * (item.quantity ?? 1), 0);
+		const giftCents = giftCard ? Math.min(giftCard.balanceCents, orderCents) : 0;
+		await setRecord("pending-checkout", pendingId, { id: pendingId, lines: clean, card, fulfilment, delivery, deliveryFee, deliverySlot, giftCard: giftCard ? { id: giftCard.id, code: giftCard.code, cents: giftCents } : null, createdAt: new Date().toISOString() });
+		const giftCoupon = giftCents > 0 ? await stripe.coupons.create({ amount_off: giftCents, currency: "aud", duration: "once", max_redemptions: 1, name: "Gift card" }) : null;
 		// Return to the origin the customer is on; the cart lives in that origin's localStorage.
 		const origin = new URL(req.url).origin;
 		const session = await stripe.checkout.sessions.create({
@@ -223,7 +231,7 @@ export async function POST(req: Request) {
 			integration_identifier: integrationIdentifier,
 			automatic_tax: { enabled: tax.enabled },
 			line_items: lineItems,
-			allow_promotion_codes: true,
+			...(giftCoupon ? { discounts: [{ coupon: giftCoupon.id }] } : { allow_promotion_codes: true }),
 			customer_creation: "always",
 			phone_number_collection: { enabled: true },
 			success_url: `${origin}/order-success?session_id={CHECKOUT_SESSION_ID}`,

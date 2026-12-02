@@ -32,6 +32,6 @@ export async function GET(req: Request) {
 		return NextResponse.json({ newsletters: items });
 	} catch (error) {
 		console.error("Unable to load newsletters", error);
-		return NextResponse.json({ error: "Unable to load newsletters." }, { status: 502 });
+		return NextResponse.json({ error: "Unable to load newsletters" }, { status: 502 });
 	}
 }

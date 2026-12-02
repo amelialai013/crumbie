@@ -30,14 +30,14 @@ export async function POST(req: Request) {
 
 	if (!valid) {
 		await Promise.all(buckets.map((bucket) => recordFailure(bucket, WINDOW_SECONDS))).catch(() => undefined);
-		return NextResponse.json({ error: "Incorrect password." }, { status: 401 });
+		return NextResponse.json({ error: "Incorrect password" }, { status: 401 });
 	}
 	try {
 		await createAdminSession();
 	} catch (error) {
 		console.error("Admin session setup failed", error);
 		return NextResponse.json(
-			{ error: "Admin session is not configured." },
+			{ error: "Admin session is not configured" },
 			{ status: 503 },
 		);
 	}

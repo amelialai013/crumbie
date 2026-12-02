@@ -65,10 +65,10 @@ export default function NewsletterAdmin({ onSuccess, composing, onClose, onOpen 
     fetch("/api/admin/newsletter/history")
       .then(async (res) => {
         const data = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(data?.error || "Unable to load newsletters.");
+        if (!res.ok) throw new Error(data?.error || "Unable to load newsletters");
         setHistory(data.newsletters);
       })
-      .catch((e) => setHistoryError(e instanceof Error ? e.message : "Unable to load newsletters."));
+      .catch((e) => setHistoryError(e instanceof Error ? e.message : "Unable to load newsletters"));
   }
 
   useEffect(loadHistory, []);
@@ -135,7 +135,7 @@ export default function NewsletterAdmin({ onSuccess, composing, onClose, onOpen 
     }).catch(() => null);
     setBusy("");
     const data = await res?.json().catch(() => null);
-    if (!res?.ok) return setNotice(data?.error || "Unable to save draft.");
+    if (!res?.ok) return setNotice(data?.error || "Unable to save draft");
     onSuccess?.("Draft saved.");
     onClose();
     resetForm();
@@ -248,7 +248,7 @@ export default function NewsletterAdmin({ onSuccess, composing, onClose, onOpen 
     }).catch(() => null);
     setBusy("");
     const data = await res?.json().catch(() => null);
-    if (!res?.ok) return setNotice(data?.error || "Unable to send.");
+    if (!res?.ok) return setNotice(data?.error || "Unable to send");
     onSuccess?.(mode === "test" ? "Test sent to the admin inbox." : scheduledAt ? "Newsletter scheduled." : "Newsletter sent.");
     if (mode === "send") {
       if (draftId) {

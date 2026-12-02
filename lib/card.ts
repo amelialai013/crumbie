@@ -80,6 +80,7 @@ export function landingFrom(fields: Record<string, string> | undefined) {
 		enabled: fields?.promoLanding !== "false",
 		layout: fields?.promoLayout === "split" || fields?.promoLayout === "triptych" ? fields.promoLayout : ("collage" as Promo["layout"]),
 		pill: fields?.promoPill?.trim() ?? "Pickup in Ivanhoe",
+		timer: fields?.heroTimer !== "false",
 		items: (fields?.promoList ?? "").split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 12),
 		promo,
 	};

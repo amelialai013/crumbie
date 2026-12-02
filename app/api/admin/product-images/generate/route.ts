@@ -23,7 +23,7 @@ export async function POST(request: Request) {
 	const apiKey = process.env.OPENAI_API_KEY;
 	if (!apiKey) {
 		return NextResponse.json(
-			{ error: "OpenAI image generation is not configured." },
+			{ error: "OpenAI image generation is not configured" },
 			{ status: 503 },
 		);
 	}
@@ -35,17 +35,17 @@ export async function POST(request: Request) {
 	const frameIndex = Number(form.get("frameIndex") || 0);
 	const references = form.getAll("references").filter(imageFile);
 	if (!name) {
-		return NextResponse.json({ error: "Product name is required." }, { status: 400 });
+		return NextResponse.json({ error: "Product name is required" }, { status: 400 });
 	}
 	if (!references.length) {
 		return NextResponse.json(
-			{ error: "Add at least one reference photo before generating." },
+			{ error: "Add at least one reference photo before generating" },
 			{ status: 400 },
 		);
 	}
 	if (!Number.isInteger(count) || count !== 1 || !Number.isInteger(frameIndex) || frameIndex < 0 || frameIndex >= MAX_GENERATED_IMAGES) {
 		return NextResponse.json(
-			{ error: "Request one frame at a time, with frameIndex between zero and eight." },
+			{ error: "Request one frame at a time, with frameIndex between zero and eight" },
 			{ status: 400 },
 		);
 	}
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
 		)
 	) {
 		return NextResponse.json(
-			{ error: "Use up to five image files, each under 10MB." },
+			{ error: "Use up to five image files, each under 10MB" },
 			{ status: 400 },
 		);
 	}
@@ -78,10 +78,10 @@ export async function POST(request: Request) {
 			const shotDirection = rotationViews[index].prompt;
 			const framing = "Show one whole intact cookie. Leave at least 12% transparent margin on ALL four sides; no part of the cookie may touch or cross the image boundary.";
 			const previousImages = JSON.parse(String(form.get("previousImages") || "[]")) as unknown;
-			if (!Array.isArray(previousImages) || previousImages.length > 8 || previousImages.some((url) => typeof url !== "string")) throw new Error("Invalid previous frames.");
+			if (!Array.isArray(previousImages) || previousImages.length > 8 || previousImages.some((url) => typeof url !== "string")) throw new Error("Invalid previous frames");
 			const publicBase = process.env.R2_PUBLIC_URL?.replace(/\/$/, "");
 			const previous = await Promise.all(previousImages.map(async (url: string) => {
-				if (!publicBase || !url.startsWith(`${publicBase}/crumbie/products/`)) throw new Error("Previous frames must be stored in the product image bucket.");
+				if (!publicBase || !url.startsWith(`${publicBase}/crumbie/products/`)) throw new Error("Previous frames must be stored in the product image bucket");
 				let response: Response | undefined;
 				for (let attempt = 0; attempt < 3 && !response; attempt++) {
 					try {
@@ -90,10 +90,10 @@ export async function POST(request: Request) {
 						if (attempt === 2) throw new Error("Couldn't load the previous frame from storage. Please try again.", { cause: error });
 					}
 				}
-				if (!response) throw new Error("Previous frame unavailable.");
-				if (!response.ok || Number(response.headers.get("content-length")) > MAX_IMAGE_BYTES) throw new Error("Previous frame unavailable.");
+				if (!response) throw new Error("Previous frame unavailable");
+				if (!response.ok || Number(response.headers.get("content-length")) > MAX_IMAGE_BYTES) throw new Error("Previous frame unavailable");
 				const bytes = new Uint8Array(await response.arrayBuffer());
-				if (bytes.length > MAX_IMAGE_BYTES) throw new Error("Previous frame too large.");
+				if (bytes.length > MAX_IMAGE_BYTES) throw new Error("Previous frame too large");
 				return bytes;
 			}));
 			const deadline = Date.now() + 250_000;
@@ -127,7 +127,7 @@ export async function POST(request: Request) {
 					const seconds = Number(response.headers.get("retry-after")) || Number(result?.error?.message?.match(/try again in ([\d.]+)s/i)?.[1]) || 20;
 					await new Promise((resolve) => setTimeout(resolve, Math.min(60, Math.max(1, seconds)) * 1000)); continue;
 				}
-				if (!response.ok || !result?.data?.[0]?.b64_json) throw new Error(result?.error?.message || "OpenAI did not return an image.");
+				if (!response.ok || !result?.data?.[0]?.b64_json) throw new Error(result?.error?.message || "OpenAI did not return an image");
 				normalized = await normalizeProductImage(Buffer.from(result.data[0].b64_json, "base64"), index === 0 ? "cover" : "rotation");
 				const issue = await rotationFrameIssue(normalized, index, index > 1 ? previous.slice(1) : []);
 				if (!issue) break;
@@ -145,7 +145,7 @@ export async function POST(request: Request) {
 	} catch (error) {
 		console.error("OpenAI image generation failed", error);
 		return NextResponse.json(
-			{ error: error instanceof Error ? error.message : "The generated image could not be saved." },
+			{ error: error instanceof Error ? error.message : "The generated image could not be saved" },
 			{ status: 503 },
 		);
 	}

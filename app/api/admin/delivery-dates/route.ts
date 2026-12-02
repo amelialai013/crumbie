@@ -51,7 +51,7 @@ export async function POST(request: Request) {
 	}
 	const existing = await getDeliveryDates();
 	if (existing.some((date) => date.date === payload.date)) {
-		return NextResponse.json({ error: "That delivery window already exists." }, { status: 409 });
+		return NextResponse.json({ error: "That delivery window already exists" }, { status: 409 });
 	}
 	const record: PickupDate = { id: `delivery-${payload.date}`, date: payload.date, window: payload.window.trim() };
 	try {

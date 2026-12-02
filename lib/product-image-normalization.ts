@@ -14,7 +14,7 @@ export async function normalizeProductImage(bytes: Uint8Array, view: "cover" | "
       top = Math.min(top, y); bottom = Math.max(bottom, y);
     }
   }
-  if (right < left) throw new Error("The generated image has no visible cookie.");
+  if (right < left) throw new Error("The generated image has no visible cookie");
   const width = view === "cover" ? 1536 : 1024;
   const height = 1024;
   const marginX = Math.round(width * .05), marginY = Math.round(height * .05);

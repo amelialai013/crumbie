@@ -43,16 +43,16 @@ export async function GET() {
 		return NextResponse.json({ subscribers });
 	} catch (error) {
 		console.error("Unable to load subscribers", error);
-		return NextResponse.json({ error: "Unable to load subscribers." }, { status: 502 });
+		return NextResponse.json({ error: "Unable to load subscribers" }, { status: 502 });
 	}
 }
 
 export async function PATCH(request: Request) {
 	if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	const { id, unsubscribed, email } = (await request.json().catch(() => ({}))) as { id?: string; unsubscribed?: boolean; email?: string };
-	if (!id || typeof unsubscribed !== "boolean") return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+	if (!id || typeof unsubscribed !== "boolean") return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 	const { error } = await newsletterClient().contacts.update({ id, unsubscribed });
-	if (error) return NextResponse.json({ error: "Unable to update subscriber." }, { status: 502 });
+	if (error) return NextResponse.json({ error: "Unable to update subscriber" }, { status: 502 });
 	if (email) await setRecord("newsletter-confirmed", email.toLowerCase(), true).catch(() => null);
 	return NextResponse.json({ ok: true });
 }
@@ -60,9 +60,9 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
 	if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	const { id, email } = (await request.json().catch(() => ({}))) as { id?: string; email?: string };
-	if (!id) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+	if (!id) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 	const { error } = await newsletterClient().contacts.remove({ id });
-	if (error) return NextResponse.json({ error: "Unable to delete subscriber." }, { status: 502 });
+	if (error) return NextResponse.json({ error: "Unable to delete subscriber" }, { status: 502 });
 	if (email) {
 		await deleteRecord("newsletter-confirmed", email.toLowerCase()).catch(() => null);
 		await deleteRecord("newsletter-subscribed-at", email.toLowerCase()).catch(() => null);

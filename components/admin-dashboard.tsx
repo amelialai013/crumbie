@@ -2,6 +2,7 @@
 
 import NewsletterAdmin from "./newsletter-admin";
 import SubscribersAdmin from "./subscribers-admin";
+import GiftCardsAdmin from "./gift-cards-admin";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { TimePicker } from "./time-picker";
@@ -356,6 +357,7 @@ const adminTabs = [
   "email templates",
   "newsletter",
   "subscribers",
+  "gift cards",
   "settings",
 ];
 const pageContentModules: [string, string][] = [
@@ -1462,6 +1464,7 @@ function LandingHeroSettings({
     promoPill: source.promoPill ?? "Pickup in Ivanhoe",
     promoLayout: source.promoLayout === "split" || source.promoLayout === "triptych" || source.promoLayout === "countdown" ? source.promoLayout : "collage",
     promoList: source.promoList ?? "",
+    heroTimer: source.heroTimer === "false" ? "false" : "true",
     heroImage: source.heroImage ?? "",
     countdownEnabled: source.countdownEnabled === "true" ? "true" : "false",
     countdownDate: source.countdownDate ?? "",
@@ -1546,6 +1549,13 @@ function LandingHeroSettings({
                     onChange={(layout) => setValues((current) => layout === "video" ? { ...current, promoLanding: "false", promoLayout: "collage" } : layout === "countdown" ? { ...current, promoLanding: "false", promoLayout: "countdown" } : { ...current, promoLanding: "true", promoLayout: layout })}
                   />
                 </div>
+                {values.promoLanding === "true" && values.promoLayout === "collage" && (
+                  <AdminSwitch
+                    checked={values.heroTimer !== "false"}
+                    onChange={(checked) => set("heroTimer", checked ? "true" : "false")}
+                    label="Show countdown"
+                  />
+                )}
                 {values.promoLanding === "false" && values.promoLayout === "countdown" && (
                 <>
                 {(
@@ -2437,6 +2447,7 @@ export default function AdminDashboard() {
   }
 
   const [composingNewsletter, setComposingNewsletter] = useState(false);
+  const [composingGift, setComposingGift] = useState(false);
 
   async function fetchProductsWithRetry() {
     let response = await fetch("/api/admin/products", { cache: "no-store" });
@@ -2625,7 +2636,7 @@ export default function AdminDashboard() {
     event.preventDefault();
     if (!replyingEnquiry?.id) return;
     if (!replySubject.trim() || !replyMessage.trim()) {
-      setReplyError("Add a subject and message.");
+      setReplyError("Add a subject and message");
       return;
     }
     setSendingReply(true);
@@ -2860,7 +2871,7 @@ export default function AdminDashboard() {
     event.preventDefault();
     if (!emailingOrderId) return;
     if (!orderEmailSubject.trim() || !orderEmailMessage.trim()) {
-      setOrderEmailError("Add a subject and message.");
+      setOrderEmailError("Add a subject and message");
       return;
     }
     setSendingOrderEmail(true);
@@ -2944,7 +2955,7 @@ export default function AdminDashboard() {
   async function login(event: React.FormEvent) {
     event.preventDefault();
     if (!password.trim()) {
-      setError("Enter your password.");
+      setError("Enter your password");
       return;
     }
     setError("");
@@ -2994,13 +3005,13 @@ export default function AdminDashboard() {
   async function addPickupDate(event: React.FormEvent) {
     event.preventDefault();
     const fieldErrors: Record<string, string> = {};
-    if (!newPickupDate.trim()) fieldErrors.date = `Choose a ${dateNoun} window.`;
+    if (!newPickupDate.trim()) fieldErrors.date = `Choose a ${dateNoun} window`;
     if (!TIME_PATTERN.test(newPickupStart))
-      fieldErrors.start = "Enter a valid start time.";
+      fieldErrors.start = "Enter a valid start time";
     if (!TIME_PATTERN.test(newPickupEnd))
-      fieldErrors.end = "Enter a valid end time.";
+      fieldErrors.end = "Enter a valid end time";
     else if (!fieldErrors.start && newPickupEnd <= newPickupStart)
-      fieldErrors.end = "End time must be after the start time.";
+      fieldErrors.end = "End time must be after the start time";
     setPickupFieldErrors(fieldErrors);
     if (Object.keys(fieldErrors).length > 0) return;
     setPickupDateStatus("Saving...");
@@ -3089,17 +3100,17 @@ export default function AdminDashboard() {
   async function addProduct(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fieldErrors: Record<string, string> = {};
-    if (!newProduct.name.trim()) fieldErrors.name = "Enter a product name.";
+    if (!newProduct.name.trim()) fieldErrors.name = "Enter a product name";
     if (!newProduct.description.trim())
-      fieldErrors.description = "Enter a description.";
+      fieldErrors.description = "Enter a description";
     if (!newProduct.ingredients.trim())
-      fieldErrors.ingredients = "Enter order information.";
+      fieldErrors.ingredients = "Enter order information";
     if (!newProduct.allergens.trim())
-      fieldErrors.allergens = "Enter allergen information.";
+      fieldErrors.allergens = "Enter allergen information";
     // A box size with no price isn't offered on the storefront.
     const hasPrice = (value: string) => value.trim() !== "" && Number(value) > 0;
     if (!hasPrice(newProduct.price4) && !hasPrice(newProduct.price6) && !hasPrice(newProduct.price12))
-      fieldErrors.price4 = "Enter a price for at least one box size.";
+      fieldErrors.price4 = "Enter a price for at least one box size";
     setProductFieldErrors(fieldErrors);
     if (Object.keys(fieldErrors).length > 0) return;
     const wasEditing = Boolean(editingProductId);
@@ -3389,14 +3400,14 @@ export default function AdminDashboard() {
             setGenerationStatus(`Connection lost. Retrying image ${step + 1} of ${framePlan.length}...`);
           }
         }
-        if (!response) throw new Error("Unable to generate an image.");
+        if (!response) throw new Error("Unable to generate an image");
         const result = await response.json().catch(() => null);
         if (!response.ok || !Array.isArray(result?.images)) {
           throw new Error(
             result?.error ||
               (response.status === 413
                 ? "Reference photos are too large. Try fewer or smaller photos."
-                : "Unable to generate an image."),
+                : "Unable to generate an image"),
           );
         }
         images.push(...result.images);
@@ -3405,7 +3416,7 @@ export default function AdminDashboard() {
       setProductImages(images);
       setGenerationStatus("");
     } catch (error) {
-      setGenerationStatus(error instanceof Error ? error.message : "Unable to generate images.");
+      setGenerationStatus(error instanceof Error ? error.message : "Unable to generate images");
     }
   }
 
@@ -3423,7 +3434,7 @@ export default function AdminDashboard() {
     });
     const result = await response.json().catch(() => null);
     if (!response.ok || !result?.description) {
-      setDescriptionStatus(result?.error || "Unable to generate a description.");
+      setDescriptionStatus(result?.error || "Unable to generate a description");
       return;
     }
     setNewProduct({ ...newProduct, description: result.description });
@@ -4161,6 +4172,19 @@ export default function AdminDashboard() {
             {tab === "newsletter" && (
               <button className="btn btn-dark admin-pickup-open" type="button" onClick={() => setComposingNewsletter(true)}>
                 Create newsletter
+              </button>
+            )}
+            {tab === "page content" && (
+              <button className="btn btn-light admin-pickup-open" type="button" onClick={toggleAccordions}>
+                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" width="16" height="16" style={{ marginRight: 8 }}>
+                  <path d={accordionsAllOpen ? "m4 10 4-4 4 4" : "m4 6 4 4 4-4"} />
+                </svg>
+                {accordionsAllOpen ? "Collapse all" : "Expand all"}
+              </button>
+            )}
+            {tab === "gift cards" && (
+              <button className="btn btn-dark admin-pickup-open" type="button" onClick={() => setComposingGift(true)}>
+                Create gift card
               </button>
             )}
           </div>
@@ -5827,14 +5851,6 @@ export default function AdminDashboard() {
         })()}
         {tab === "page content" && (
           <div ref={pageContentRef}>
-            <div className="admin-accordion-controls">
-              <button type="button" onClick={toggleAccordions}>
-                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none">
-                  <path d={accordionsAllOpen ? "m4 10 4-4 4 4" : "m4 6 4 4 4-4"} />
-                </svg>
-                {accordionsAllOpen ? "Collapse all" : "Expand all"}
-              </button>
-            </div>
             {[
               ...(cardSettings
                 ? [
@@ -5874,6 +5890,7 @@ export default function AdminDashboard() {
         )}
         {tab === "newsletter" && <NewsletterAdmin composing={composingNewsletter} onClose={() => setComposingNewsletter(false)} onOpen={() => setComposingNewsletter(true)} onSuccess={(message) => finishAdminAction(message)} />}
         {tab === "subscribers" && <SubscribersAdmin />}
+        {tab === "gift cards" && <GiftCardsAdmin open={composingGift} onClose={() => setComposingGift(false)} />}
         {tab === "settings" && config && (
           <div className="admin-config-grid">
             {Object.entries(config).map(([name, ready]) => (

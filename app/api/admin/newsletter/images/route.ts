@@ -11,13 +11,13 @@ export async function POST(request: Request) {
 		for (const entry of form.getAll("files")) {
 			if (!(entry instanceof File) || entry.size === 0) continue;
 			if (!/^image\/(jpeg|png|gif|webp)$/.test(entry.type) || entry.size > 8 * 1024 * 1024) {
-				return NextResponse.json({ error: "Use JPG, PNG, GIF or WebP images under 8MB." }, { status: 400 });
+				return NextResponse.json({ error: "Use JPG, PNG, GIF or WebP images under 8MB" }, { status: 400 });
 			}
 			const url = await uploadMedia(`newsletter/${Date.now()}-${urls.length}-${entry.name}`, new Uint8Array(await entry.arrayBuffer()), entry.type);
 			urls.push(url.startsWith("/") ? `${siteUrl}${url}` : url);
 		}
 		return NextResponse.json({ urls });
 	} catch (error) {
-		return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to upload images." }, { status: 503 });
+		return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to upload images" }, { status: 503 });
 	}
 }

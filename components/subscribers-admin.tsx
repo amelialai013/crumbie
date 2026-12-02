@@ -43,7 +43,7 @@ export default function SubscribersAdmin() {
       body: JSON.stringify({ id: subscriber.id, email: subscriber.email }),
     }).catch(() => null);
     setBusyId(null);
-    if (!res?.ok) return setError("Unable to delete subscriber.");
+    if (!res?.ok) return setError("Unable to delete subscriber");
     setSubscribers((list) => list && list.filter((s) => s.id !== subscriber.id));
   }
 
@@ -58,7 +58,7 @@ export default function SubscribersAdmin() {
       body: JSON.stringify({ id: subscriber.id, email: subscriber.email, unsubscribed }),
     }).catch(() => null);
     setBusyId(null);
-    if (!res?.ok) return setError("Unable to update subscriber.");
+    if (!res?.ok) return setError("Unable to update subscriber");
     setSubscribers((list) => list && list.map((s) => (s.id === subscriber.id ? { ...s, unsubscribed, pending: false } : s)));
   }
 
@@ -66,10 +66,10 @@ export default function SubscribersAdmin() {
     fetch("/api/admin/subscribers")
       .then(async (res) => {
         const data = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(data?.error || "Unable to load subscribers.");
+        if (!res.ok) throw new Error(data?.error || "Unable to load subscribers");
         setSubscribers(data.subscribers);
       })
-      .catch((e) => setError(e instanceof Error ? e.message : "Unable to load subscribers."));
+      .catch((e) => setError(e instanceof Error ? e.message : "Unable to load subscribers"));
   }, []);
 
   const term = query.trim().toLowerCase();

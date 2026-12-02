@@ -21,20 +21,20 @@ const schema = z.object({
 
 export async function POST(req: Request) {
  const secret = process.env.GMAIL_REPLY_SYNC_SECRET?.trim();
- if (!secret || secret.length < 32) return NextResponse.json({ error: "Gmail sync is not configured." }, { status: 503 });
+ if (!secret || secret.length < 32) return NextResponse.json({ error: "Gmail sync is not configured" }, { status: 503 });
  const auth = Buffer.from(req.headers.get("authorization") || "");
  const expected = Buffer.from(`Bearer ${secret}`);
  if (auth.length !== expected.length || !timingSafeEqual(auth, expected)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
  const body = await req.text();
- if (Buffer.byteLength(body) > 100000) return NextResponse.json({ error: "Message too large." }, { status: 413 });
+ if (Buffer.byteLength(body) > 100000) return NextResponse.json({ error: "Message too large" }, { status: 413 });
  let json: unknown;
- try { json = JSON.parse(body); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
+ try { json = JSON.parse(body); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
  if (json && typeof json === "object" && "capability" in json && json.capability === "message-headers-v2") {
   await setRecord("integration", "gmail-headers", { version: 2, enabledAt: new Date().toISOString() });
   return NextResponse.json({ ok: true });
  }
  const parsed = schema.safeParse(json);
- if (!parsed.success) return NextResponse.json({ error: "Invalid reply." }, { status: 400 });
+ if (!parsed.success) return NextResponse.json({ error: "Invalid reply" }, { status: 400 });
  const reply = parsed.data;
  const signedId = reply.threadToken ? enquiryFromToken(reply.threadToken) : null;
  const references = messageIds(reply.references || "");
@@ -46,9 +46,9 @@ export async function POST(req: Request) {
    if (id) break;
   }
  }
- if (!id) return NextResponse.json({ error: "Reply does not match the enquiry mailbox." }, { status: 400 });
+ if (!id) return NextResponse.json({ error: "Reply does not match the enquiry mailbox" }, { status: 400 });
  const enquiry = await getRecord<{ email?: string; createdAt?: string }>("custom-order", id);
- if (!enquiry) return NextResponse.json({ error: "Enquiry not found." }, { status: 404 });
+ if (!enquiry) return NextResponse.json({ error: "Enquiry not found" }, { status: 404 });
  const senders = emailAddresses(reply.from);
  const recipients = emailAddresses(reply.to + "," + (reply.cc || ""));
  const customer = enquiry.email?.trim().toLowerCase();
@@ -60,7 +60,7 @@ export async function POST(req: Request) {
       (!recipients.includes(enquiryMailbox) && (!customer || !recipients.includes(customer))) ||
       (enquiry.createdAt && Date.parse(reply.sentAt) < Math.floor(Date.parse(enquiry.createdAt) / 1000) * 1000) ||
       Date.parse(reply.sentAt) > Date.now() + 300000) {
-   return NextResponse.json({ error: "Invalid thread anchor." }, { status: 400 });
+   return NextResponse.json({ error: "Invalid thread anchor" }, { status: 400 });
   }
   for (const messageId of messageIds(reply.rfcMessageId || "")) {
    await setRecord("enquiry-message", messageKey(messageId), id);
@@ -73,11 +73,11 @@ export async function POST(req: Request) {
  const outgoing = senders.length === 1 && senders[0] === enquiryMailbox && !!customer && recipients.includes(customer);
  const incoming = senders.length === 1 && senders[0] === customer && recipients.includes(enquiryMailbox);
  if ((!outgoing && !incoming) || (enquiry.createdAt && Date.parse(reply.sentAt) < Math.floor(Date.parse(enquiry.createdAt) / 1000) * 1000) || Date.parse(reply.sentAt) > Date.now() + 300000) {
-  return NextResponse.json({ error: "Reply recipient or date does not match." }, { status: 400 });
+  return NextResponse.json({ error: "Reply recipient or date does not match" }, { status: 400 });
  }
  for (const messageId of messageIds(reply.rfcMessageId || "")) {
   await setRecord("enquiry-message", messageKey(messageId), id);
  }
  const updated = await appendEnquiryReply(id, { subject: reply.subject, message: reply.message, sentAt: reply.sentAt, source: "gmail", direction: incoming ? "incoming" : "outgoing", externalId: `gmail:${reply.messageId}` });
- return updated ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Enquiry not found." }, { status: 404 });
+ return updated ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Enquiry not found" }, { status: 404 });
 }

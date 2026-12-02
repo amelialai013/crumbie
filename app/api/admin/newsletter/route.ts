@@ -31,7 +31,7 @@ export async function GET() {
 		return NextResponse.json({ subscribers: count });
 	} catch (error) {
 		console.error("Unable to load subscribers", error);
-		return NextResponse.json({ error: "Unable to load subscribers." }, { status: 502 });
+		return NextResponse.json({ error: "Unable to load subscribers" }, { status: 502 });
 	}
 }
 
@@ -50,7 +50,7 @@ export async function POST(req: Request) {
 			buttonUrl: "Enter a valid button link, e.g. https://clubcrumbie.com.",
 			scheduledAt: "Enter a valid schedule date.",
 		};
-		return NextResponse.json({ error: messages[String(field)] || "Check the newsletter details and try again." }, { status: 400 });
+		return NextResponse.json({ error: messages[String(field)] || "Check the newsletter details and try again" }, { status: 400 });
 	}
 	const { mode, subject, body, buttonLabel, buttonUrl, scheduledAt, images = [] } = parsed.data;
 	const button = buttonLabel && buttonUrl ? { label: buttonLabel, url: buttonUrl } : undefined;
@@ -86,6 +86,6 @@ export async function POST(req: Request) {
 		return NextResponse.json({ ok: true });
 	} catch (error) {
 		console.error("Unable to send newsletter", error);
-		return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to send." }, { status: 502 });
+		return NextResponse.json({ error: error instanceof Error ? error.message : "Unable to send" }, { status: 502 });
 	}
 }

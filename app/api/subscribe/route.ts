@@ -7,7 +7,7 @@ const schema = z.object({ email: z.string().trim().toLowerCase().email().max(200
 
 export async function POST(req: Request) {
 	const parsed = schema.safeParse(await req.json().catch(() => null));
-	if (!parsed.success) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+	if (!parsed.success) return NextResponse.json({ error: "Enter a valid email address" }, { status: 400 });
 	// Honeypot: bots fill the hidden field, so pretend it worked.
 	if (parsed.data.website) return NextResponse.json({ ok: true });
 
