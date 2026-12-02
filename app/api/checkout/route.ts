@@ -4,7 +4,7 @@ import { z } from "zod";
 import { isDateClosed } from "@/lib/catalog";
 import { addressExists, addressShapeOk, manualAddressOk } from "@/lib/address";
 import { deliveryFeeFor, postcodeAllowed } from "@/lib/delivery";
-import { getCardOption, getDelivery, getProducts, getPickupDates, getPromo, getUnavailableMessage } from "@/lib/catalog-store";
+import { getCardOption, getDelivery, getProducts, getPickupDates, getGiftInvalidMessage, getPromo, getUnavailableMessage } from "@/lib/catalog-store";
 import { usableGiftCard } from "@/lib/gift-cards";
 import { setRecord } from "@/lib/store";
 
@@ -165,7 +165,7 @@ export async function POST(req: Request) {
 
 	const pendingId = crypto.randomUUID();
 	const giftCard = parsed.data.giftCode?.trim() ? await usableGiftCard(parsed.data.giftCode) : null;
-	if (parsed.data.giftCode?.trim() && !giftCard) return NextResponse.json({ error: "That gift card code isn't valid or has no balance left" }, { status: 400 });
+	if (parsed.data.giftCode?.trim() && !giftCard) return NextResponse.json({ error: await getGiftInvalidMessage() }, { status: 400 });
 	try {
 		const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 		const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = clean.map((line) => ({
