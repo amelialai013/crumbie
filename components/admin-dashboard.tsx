@@ -43,8 +43,9 @@ type Data = {
 };
 type Order = {
   id?: string;
+  manual?: boolean;
   createdAt?: string;
-  customer?: { name?: string; email?: string };
+  customer?: { name?: string; email?: string; phone?: string };
   fulfilment?: "pickup" | "delivery";
   deliverySlot?: { date?: string; window?: string };
   delivery?: { name?: string; street?: string; suburb?: string; postcode?: string; source?: "autofill" | "manual" };
@@ -2366,6 +2367,7 @@ export default function AdminDashboard() {
   const [deletingEnquiryId, setDeletingEnquiryId] = useState<string | null>(null);
   const [orderQuery, setOrderQuery] = useState("");
   const [creatingOrder, setCreatingOrder] = useState(false);
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [orderPendingDeletion, setOrderPendingDeletion] = useState<Order | null>(null);
   const [deletingOrder, setDeletingOrder] = useState(false);
   const [pickupFilter, setPickupFilter] = useState<PickupFilter>("all");
@@ -3824,16 +3826,23 @@ export default function AdminDashboard() {
             </form>
           </div>
         )}
-        {creatingOrder && (
+        {(creatingOrder || editingOrder) && (
           <AdminCreateOrder
             products={managedProducts}
             pickupDates={managedPickupDates}
             deliveryDates={managedDeliveryDates}
-            onClose={() => setCreatingOrder(false)}
+            order={editingOrder as unknown as Record<string, unknown> | null}
+            onClose={() => { setCreatingOrder(false); setEditingOrder(null); }}
             onCreated={(order) => {
+              const editing = Boolean(editingOrder);
               setCreatingOrder(false);
-              setData((current) => (current ? { ...current, orders: [order, ...(current.orders as Order[])] } : current));
-              finishAdminAction("Order created");
+              setEditingOrder(null);
+              setData((current) =>
+                current
+                  ? { ...current, orders: editing ? (current.orders as Order[]).map((item) => (item.id === order.id ? (order as Order) : item)) : [order, ...(current.orders as Order[])] }
+                  : current,
+              );
+              finishAdminAction(editing ? "Order updated" : "Order created");
             }}
           />
         )}
@@ -4036,7 +4045,6 @@ export default function AdminDashboard() {
                       <div><dt>Address entry</dt><dd>{order.delivery.source === "manual" ? "Entered manually" : order.delivery.source === "autofill" ? "Autofilled" : "—"}</dd></div>
                     </>
                   ) : null}
-                  {order.notes ? <div><dt>Notes</dt><dd style={{ whiteSpace: "pre-wrap" }}>{order.notes}</dd></div> : null}
                   <div><dt>Total</dt><dd>{orderTotalLabel(order)}</dd></div>
                   <div><dt>Payment</dt><dd>{order.paymentStatus ? order.paymentStatus.charAt(0).toUpperCase() + order.paymentStatus.slice(1) : "—"}</dd></div>
                   <div><dt>Created</dt><dd>{order.createdAt?.slice(0, 10)}</dd></div>
@@ -4061,6 +4069,7 @@ export default function AdminDashboard() {
                       )}
                     </dd>
                   </div>
+                  {order.notes ? <div><dt>Notes</dt><dd style={{ whiteSpace: "pre-wrap" }}>{order.notes}</dd></div> : null}
                 </dl>
                 {order.emails?.length ? (
                   <div className="admin-order-emails">
@@ -4356,7 +4365,8 @@ export default function AdminDashboard() {
                             <div className="admin-kebab-menu" role="menu">
 <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
 <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as not completed" : "Mark as completed"}</button>
-<button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>
+{order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
+{!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                             </div>
@@ -4446,7 +4456,8 @@ export default function AdminDashboard() {
                                     <div className="admin-kebab-menu" role="menu">
                               <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
 <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as not completed" : "Mark as completed"}</button>
-<button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>
+{order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
+{!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                                     </div>
@@ -4574,7 +4585,8 @@ export default function AdminDashboard() {
                                     <div className="admin-kebab-menu" role="menu">
                                       <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
                                       <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as not completed" : "Mark as completed"}</button>
-<button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>
+{order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
+{!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                                     </div>

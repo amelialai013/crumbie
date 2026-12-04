@@ -8916,7 +8916,7 @@ section.hero::before, section.hero::after { mix-blend-mode: normal; }
 .admin-status-col { width: 44px; text-align: center; }
 .admin-status-tick { color: #c9ad94; vertical-align: middle; }
 .admin-status-dash { color: #7a6d5f; font-size: 20px; line-height: 1; }
-@media (max-width: 900px) { td.admin-status-col, th.admin-status-col { text-align: left; width: auto; } th.admin-status-col { display: none; } }
+@media (max-width: 900px) { td.admin-status-col, th.admin-status-col { text-align: center; width: 44px; } }
 
 .admin-card-settings .field > small.admin-card-hint {
   display: block;
@@ -9745,3 +9745,29 @@ main > .section.admin-section > .shell { min-width: 0; }
   .co-gift > div { grid-template-columns: minmax(0, 1fr); }
   .co-gift .btn { width: 100%; }
 }
+.admin-create-order .field.has-error .premium-select-trigger,
+.admin-create-order .field.has-error .date-picker { border-color: #ff8f8f; }
+.admin-create-order .field.has-error > label { color: #ff8f8f; }
+.admin-create-order .field.has-error > input,
+.admin-create-order .field.has-error > input:focus,
+.admin-create-order .field.has-error .premium-select-trigger,
+.admin-create-order .field.has-error .date-picker { border-color: #ff8f8f !important; }
+.admin-create-order .field.has-error > input:focus { box-shadow: 0 0 0 4px rgba(255, 143, 143, .14); }
+.admin-create-order .field-error { margin: 0; font-size: .82rem; }
+.admin-create-order .field .field-error { color: #ff8f8f !important; }
+.admin-create-order .field.has-error .premium-select-trigger:disabled { opacity: 1; border-color: #ff8f8f !important; }
+.admin-create-order .field.has-error .premium-select-trigger:disabled > * { opacity: .55; }
+.premium-select-menu { overflow-x: hidden; }
+.premium-select-menu li { white-space: normal; overflow-wrap: anywhere; }
+.premium-select-menu li .premium-select-option-copy { min-width: 0; }
+.admin-create-order-line { align-items: start; }
+.admin-create-order-line > .field { align-self: start; }
+.premium-select { min-width: 0; }
+.premium-select-trigger { min-width: 0; max-width: 100%; }
+.premium-select-trigger > span { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.premium-select-trigger > svg { flex: 0 0 auto; }
+.admin-create-order-line > .field { min-width: 0; }
+.premium-select-option-copy > span,
+.premium-select-option-copy > small { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+.premium-select-menu li { grid-template-columns: minmax(0, 1fr) auto; }
+.field input.date-picker-native { right: 0; left: auto; width: min(280px, calc(100vw - 32px)); height: 1px; }
