@@ -17,7 +17,6 @@ export async function POST(req: Request) {
 	const order = await getRecord<Record<string, unknown>>("order", parsed.data.id);
 	if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
 	const customer = order.customer as { name?: string; email?: string; phone?: string } | undefined;
-	if (order.invoice) return NextResponse.json({ error: "An invoice has already been sent for this order" }, { status: 409 });
 
 	const items = ((order.lines as Line[] | undefined) ?? []).map((line) => ({
 		name: line.variantLabel && line.variantLabel !== "Custom" ? `${line.productName} — ${line.variantLabel}` : line.productName,
@@ -45,7 +44,9 @@ export async function POST(req: Request) {
 			due: due.toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Sydney" }),
 			pdf,
 		});
-		const updated = { ...order, invoice: { number, to: parsed.data.email, sentAt: issued.toISOString() } };
+		const sent = { number, to: parsed.data.email, sentAt: issued.toISOString() };
+		const prior = (order as { invoices?: typeof sent[] }).invoices ?? (order.invoice ? [order.invoice] : []);
+		const updated = { ...order, invoice: sent, invoices: [...prior, sent] };
 		await setRecord("order", parsed.data.id, updated);
 		return NextResponse.json(updated);
 	} catch (error) {

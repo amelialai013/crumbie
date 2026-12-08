@@ -41,6 +41,8 @@ const defaultTemplates = {
 
 Thanks for your order with Club Crumbie. Your invoice for {{orderTotal}} is attached. Payment is due by {{dueDate}} by bank transfer, with the details and reference on the invoice.
 
+After you've transferred the payment, please reply with a screenshot or receipt so we can match it to your order.
+
 If you have any questions, just reply to this email.`,
 	confirmationSubject: "Your Club Crumbie order is confirmed",
 	confirmationBody: `Hi {{customerName}},

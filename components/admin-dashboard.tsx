@@ -58,6 +58,7 @@ type Order = {
   pickedUpAt?: string | null;
   deliveredAt?: string | null;
   invoice?: { number: string; to: string; sentAt: string };
+  invoices?: { number: string; to: string; sentAt: string }[];
   emails?: Array<{ subject: string; message: string; sentAt: string }>;
   card?: { label?: string; price?: number; quantity?: number; names?: string[]; messages?: string[]; products?: string[] } | null;
   lines?: Array<{
@@ -2846,7 +2847,7 @@ export default function AdminDashboard() {
 
   function openInvoice(order: Order) {
     setOrderMenuId(null);
-    setInvoiceEmail(order.customer?.email ?? "");
+    setInvoiceEmail(order.invoice?.to || order.customer?.email || "");
     setInvoiceError("");
     setInvoiceOrder(order);
   }
@@ -2875,7 +2876,7 @@ export default function AdminDashboard() {
     setInvoiceOrder(null);
     const updated = (await response.json()) as Order;
     setData((current) => (current ? { ...current, orders: (current.orders as Order[]).map((item) => (item.id === updated.id ? updated : item)) } : current));
-    finishAdminAction(`Invoice sent to ${email}`);
+    finishAdminAction(`Invoice ${order.invoice ? "resent" : "sent"} to ${email}`);
   }
 
   async function completeOrder(order: Order, done: boolean) {
@@ -3968,10 +3969,10 @@ export default function AdminDashboard() {
         {invoiceOrder && (
           <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !invoicingOrderId) setInvoiceOrder(null); }}>
             <form aria-labelledby="invoice-title" aria-modal="true" className="admin-confirm-modal" role="dialog" onSubmit={sendInvoice} noValidate>
-              <h2 id="invoice-title">Send invoice</h2>
+              <h2 id="invoice-title">{invoiceOrder.invoice ? "Resend invoice" : "Send invoice"}</h2>
               <p>A PDF invoice with your bank details will be emailed to the address below.</p>
               <label className="field">
-                <span>Email to send the invoice to</span>
+                <span>Email to send the invoice</span>
                 <input type="email" autoFocus autoComplete="off" placeholder="name@example.com" maxLength={200} value={invoiceEmail} onChange={(event) => setInvoiceEmail(event.target.value)} disabled={!!invoicingOrderId} />
               </label>
               {invoiceError && <p className="admin-reply-error" role="alert">{invoiceError}</p>}
@@ -3979,7 +3980,7 @@ export default function AdminDashboard() {
                 <button className="btn btn-light" type="button" onClick={() => setInvoiceOrder(null)} disabled={!!invoicingOrderId}>Cancel</button>
                 <button className={`btn btn-dark admin-confirm-danger${invoicingOrderId ? " btn-loading" : ""}`} type="submit" disabled={!!invoicingOrderId}>
                   {invoicingOrderId && <span className="btn-spinner" aria-hidden="true" />}
-                  Send invoice
+                  {invoiceOrder.invoice ? "Resend invoice" : "Send invoice"}
                 </button>
               </div>
             </form>
@@ -4230,6 +4231,19 @@ export default function AdminDashboard() {
                   </div>
                   {order.notes ? <div><dt>Notes</dt><dd style={{ whiteSpace: "pre-wrap" }}>{order.notes}</dd></div> : null}
                 </dl>
+                {order.invoice ? (
+                  <div className="admin-order-emails">
+                    <h3>Invoice sent</h3>
+                    <ol>
+                      {(order.invoices?.length ? order.invoices : [order.invoice]).map((sent, index) => (
+                        <li key={index}>
+                          <div><strong>Invoice {sent.number}</strong><time dateTime={sent.sentAt}>{new Date(sent.sentAt).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" })}</time></div>
+                          <p>Sent to {sent.to}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                ) : null}
                 {order.emails?.length ? (
                   <div className="admin-order-emails">
                     <h3>Emails sent</h3>
@@ -4527,7 +4541,7 @@ export default function AdminDashboard() {
 {order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
-{order.manual && <button role="menuitem" type="button" disabled={!!order.invoice || invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Invoice sent" : "Send invoice"}</button>}
+{order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                             </div>
                           )}
@@ -4619,7 +4633,7 @@ export default function AdminDashboard() {
 {order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
-{order.manual && <button role="menuitem" type="button" disabled={!!order.invoice || invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Invoice sent" : "Send invoice"}</button>}
+{order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                                     </div>
                                   )}
@@ -4749,7 +4763,7 @@ export default function AdminDashboard() {
 {order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
-{order.manual && <button role="menuitem" type="button" disabled={!!order.invoice || invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Invoice sent" : "Send invoice"}</button>}
+{order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                                     </div>
                                   )}
