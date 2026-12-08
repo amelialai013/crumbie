@@ -2920,7 +2920,7 @@ export default function AdminDashboard() {
     setData((current) =>
       current ? { ...current, orders: (current.orders as Order[]).map((item) => (item.id === order.id ? { ...item, completedAt: result.value, pickedUpAt: null, deliveredAt: null } : item)) } : current,
     );
-    finishAdminAction(done ? "Marked as completed" : "Marked as not completed");
+    finishAdminAction(done ? "Marked as completed" : "Marked as uncompleted");
   }
 
   async function dropStop(orderedIds: string[], dragged: string, target: string) {
@@ -4537,9 +4537,11 @@ export default function AdminDashboard() {
             <tbody>
               {visibleOrders.length ? (
                 visibleOrders.map((order) => (
-                  <tr key={order.id} className={[isOrderDone(order) ? "is-completed" : "", awaitingPayment(order) ? "is-awaiting-payment" : ""].filter(Boolean).join(" ") || undefined}>
+                  <tr key={order.id} className={isOrderDone(order) ? "is-completed" : undefined}>
                     <td data-label="Completed" className="admin-status-col">
-                      {isOrderDone(order) ? (
+                      {awaitingPayment(order) ? (
+<span className="admin-unpaid-dot" aria-label="Awaiting payment" title="Awaiting payment" role="img" />
+) : isOrderDone(order) ? (
                         <svg className="admin-status-tick" aria-label="Completed" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
                       ) : (
                         <span className="admin-status-dash" aria-label="Not completed" role="img">–</span>
@@ -4579,7 +4581,7 @@ export default function AdminDashboard() {
                           {orderMenuId === order.id && (
                             <div className="admin-kebab-menu" role="menu">
 <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
-<button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as not completed" : "Mark as completed"}</button>
+<button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as uncompleted" : "Mark as completed"}</button>
 {order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
@@ -4635,9 +4637,11 @@ export default function AdminDashboard() {
                       {pickups.map((order) => {
                         const lines = (order.lines || []).filter((line) => line.pickupDate === date && isPickupLine(order, line));
                         return (
-                          <tr key={order.id} className={[isOrderDone(order) ? "is-completed" : "", awaitingPayment(order) ? "is-awaiting-payment" : ""].filter(Boolean).join(" ") || undefined}>
+                          <tr key={order.id} className={isOrderDone(order) ? "is-completed" : undefined}>
                             <td data-label="Completed" className="admin-status-col">
-{isOrderDone(order) ? (
+{awaitingPayment(order) ? (
+<span className="admin-unpaid-dot" aria-label="Awaiting payment" title="Awaiting payment" role="img" />
+) : isOrderDone(order) ? (
 <svg className="admin-status-tick" aria-label="Completed" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 ) : (
 <span className="admin-status-dash" aria-label="Not completed" role="img">–</span>
@@ -4672,7 +4676,7 @@ export default function AdminDashboard() {
                                   {orderMenuId === order.id && (
                                     <div className="admin-kebab-menu" role="menu">
                               <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
-<button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as not completed" : "Mark as completed"}</button>
+<button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as uncompleted" : "Mark as completed"}</button>
 {order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
@@ -4737,7 +4741,7 @@ export default function AdminDashboard() {
                         {route.map(({ order, stop }, index) => (
                           <tr
                             key={order.id ?? index}
-                            className={[isOrderDone(order) ? "is-completed" : "", awaitingPayment(order) ? "is-awaiting-payment" : "", dragStopId === order.id ? "is-dragging" : "", dragOverStopId === order.id && dragStopId !== order.id ? "is-drop-target" : ""].filter(Boolean).join(" ") || undefined}
+                            className={[isOrderDone(order) ? "is-completed" : "", dragStopId === order.id ? "is-dragging" : "", dragOverStopId === order.id && dragStopId !== order.id ? "is-drop-target" : ""].filter(Boolean).join(" ") || undefined}
                             draggable={!!dragStopId && dragStopId === order.id}
                             onDragStart={(event) => event.dataTransfer.setData("text/plain", order.id ?? "")}
                             onDragOver={(event) => {
@@ -4767,7 +4771,9 @@ export default function AdminDashboard() {
                               )}
                             </td>
                             <td data-label="Completed" className="admin-status-col">
-{isOrderDone(order) ? (
+{awaitingPayment(order) ? (
+<span className="admin-unpaid-dot" aria-label="Awaiting payment" title="Awaiting payment" role="img" />
+) : isOrderDone(order) ? (
 <svg className="admin-status-tick" aria-label="Completed" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 ) : (
 <span className="admin-status-dash" aria-label="Not completed" role="img">–</span>
@@ -4803,7 +4809,7 @@ export default function AdminDashboard() {
                                   {orderMenuId === order.id && (
                                     <div className="admin-kebab-menu" role="menu">
                                       <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
-                                      <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as not completed" : "Mark as completed"}</button>
+                                      <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as uncompleted" : "Mark as completed"}</button>
 {order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}

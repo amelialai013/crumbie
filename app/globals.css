@@ -9984,4 +9984,4 @@ main > .section.admin-section > .shell { min-width: 0; }
 .gift-address { position: relative; z-index: 30; }
 .gift-address .premium-select.open { z-index: 50; }
 
-.admin-stack-table tr.is-awaiting-payment td { background: rgba(201, 173, 148, .09); }
+.admin-unpaid-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #d6a046; vertical-align: middle; }
