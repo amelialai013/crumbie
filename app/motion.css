@@ -175,6 +175,7 @@ html { scrollbar-gutter: stable; }
   .product-order-fields,
   .product-order .card-addon,
   .product-order-total,
+  .gift-form,
   .cookie-explorer,
   .product-gallery
 ) {
