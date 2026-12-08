@@ -9985,3 +9985,38 @@ main > .section.admin-section > .shell { min-width: 0; }
 .gift-address .premium-select.open { z-index: 50; }
 
 .admin-unpaid-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #d6a046; vertical-align: middle; }
+
+.admin-dmy { display: flex; align-items: center; gap: 6px; height: 50px; padding: 0 16px; border: 1px solid #4a433a; border-radius: 12px; font-size: 15.2px; color: #efcdaa; }
+.admin-dmy:focus-within { border-color: #c9ad94; box-shadow: 0 0 0 3px rgba(201, 173, 148, .18); }
+.admin-dmy-part { display: inline-flex; align-items: center; gap: 6px; }
+.admin-dmy-part i { font-style: normal; color: #8a7d6e; }
+.admin-dmy input { all: unset; box-sizing: content-box; text-align: center; color: #efcdaa; font: inherit; cursor: text; }
+.admin-dmy input::placeholder { color: #8a7d6e; }
+.admin-dmy { position: relative; }
+.admin-dmy-picker { all: unset; margin-left: auto; display: inline-flex; padding: 6px; border-radius: 8px; color: #c9ad94; cursor: pointer; }
+.admin-dmy-picker:hover { color: #efcdaa; }
+.admin-dmy .admin-dmy-native { position: absolute; right: 12px; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.admin-dmy input, .admin-dmy input:focus, .admin-dmy input:focus-visible { outline: 0 !important; box-shadow: none !important; border: 0 !important; background: transparent !important; border-radius: 4px; }
+.admin-dmy input::selection { background: rgba(201, 173, 148, .35); color: #efcdaa; }
+@media (max-width: 640px) {
+  .admin-confirm-modal .admin-confirm-actions { flex-direction: column; align-items: stretch; }
+  .admin-confirm-modal .admin-confirm-actions .btn { width: 100%; justify-content: center; }
+}
+.admin-confirm-modal label.field + label.field { margin-top: 22px; }
+.admin-dmy-cal { position: absolute; top: calc(100% + 8px); right: 10px; z-index: 30; width: 276px; padding: 12px; border: 1px solid #4a433a; border-radius: 14px; background: #1f1a15; box-shadow: 0 18px 40px rgba(0, 0, 0, .5); }
+.admin-dmy-cal-head { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.admin-dmy-cal-head strong { flex: 1; color: #efcdaa; font-size: 14px; font-weight: 600; }
+.admin-dmy-cal-head button { all: unset; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: #c9ad94; cursor: pointer; font-size: 18px; }
+.admin-dmy-cal-head button:hover { background: rgba(201, 173, 148, .14); }
+.admin-dmy-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.admin-dmy-cal-dow { color: #8a7d6e; font-size: 12px; padding: 4px 0; }
+.admin-dmy-cal-grid button { all: unset; height: 32px; display: grid; place-items: center; border-radius: 8px; color: #efcdaa; font-size: 14px; cursor: pointer; }
+.admin-dmy-cal-grid button:hover { background: rgba(201, 173, 148, .14); }
+.admin-dmy-cal-grid button.is-selected { background: #efcdaa; color: #1a140d; font-weight: 600; }
+.admin-dmy-cal { width: 212px; padding: 8px; border-radius: 12px; top: calc(100% + 6px); right: 8px; }
+.admin-dmy-cal-head { margin-bottom: 4px; }
+.admin-dmy-cal-head strong { font-size: 12px; }
+.admin-dmy-cal-head button { width: 22px; height: 22px; font-size: 15px; }
+.admin-dmy-cal-grid { gap: 1px; }
+.admin-dmy-cal-dow { font-size: 10px; padding: 2px 0; }
+.admin-dmy-cal-grid button { height: 26px; font-size: 12px; border-radius: 6px; }

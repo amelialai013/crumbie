@@ -5,7 +5,7 @@ import { sendInvoiceEmail } from "@/lib/email";
 import { renderInvoicePdf } from "@/lib/invoice-pdf";
 import { getRecord, setRecord } from "@/lib/store";
 
-const schema = z.object({ id: z.string().trim().min(1).max(100), email: z.string().trim().email().max(200) });
+const schema = z.object({ id: z.string().trim().min(1).max(100), email: z.string().trim().email().max(200), due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() });
 
 type Line = { productName: string; variantLabel?: string; unitPrice: number; quantity: number; pickupDate?: string; pickupWindow?: string };
 
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
 		const reference = parsed.data.id.slice(0, 8).toUpperCase();
 		const number = reference;
 		const issued = new Date();
-		const due = new Date(issued.getTime() + 7 * 86400000);
+		const due = parsed.data.due ? new Date(`${parsed.data.due}T12:00:00+10:00`) : new Date(issued.getTime() + 7 * 86400000);
 		const total = items.reduce((sum, item) => sum + item.cents * item.quantity, 0);
 		const pdf = await renderInvoicePdf({ number, name: customer?.name || parsed.data.email, email: parsed.data.email, reference, issued, due, items });
 		await sendInvoiceEmail({
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
 			due: due.toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Sydney" }),
 			pdf,
 		});
-		const sent = { number, to: parsed.data.email, sentAt: issued.toISOString() };
+		const sent = { number, to: parsed.data.email, sentAt: issued.toISOString(), due: parsed.data.due };
 		const prior = (order as { invoices?: typeof sent[] }).invoices ?? (order.invoice ? [order.invoice] : []);
 		const updated = { ...order, paidAt: null, invoice: sent, invoices: [...prior, sent] };
 		await setRecord("order", parsed.data.id, updated);

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { CalendarPopover } from "./calendar-popover";
 
 type Parts = { day: string; month: string; year: string };
 
@@ -32,28 +33,7 @@ export function DatePicker({
   const dayRef = useRef<HTMLInputElement>(null);
   const monthRef = useRef<HTMLInputElement>(null);
   const yearRef = useRef<HTMLInputElement>(null);
-  const nativeRef = useRef<HTMLInputElement>(null);
-  const [nativeKey, setNativeKey] = useState(0);
-
-  useEffect(() => {
-    const close = (event: Event) => {
-      if (event.target instanceof Node && nativeRef.current?.parentElement?.contains(event.target)) return;
-      setNativeKey((k) => k + 1);
-    };
-    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") setNativeKey((k) => k + 1);
-    };
-    document.addEventListener("pointerdown", close, true);
-    document.addEventListener("scroll", close, true);
-    document.addEventListener("keydown", closeOnEscape);
-    window.addEventListener("blur", close);
-    return () => {
-      document.removeEventListener("pointerdown", close, true);
-      document.removeEventListener("scroll", close, true);
-      document.removeEventListener("keydown", closeOnEscape);
-      window.removeEventListener("blur", close);
-    };
-  }, []);
+  const [open, setOpen] = useState(false);
 
   function update(next: Parts) {
     setParts(next);
@@ -118,38 +98,28 @@ export function DatePicker({
           }}
         />
       </div>
-      <input
-        key={nativeKey}
-        ref={nativeRef}
-        className="date-picker-native"
-        type="date"
-        tabIndex={-1}
-        aria-hidden="true"
-        value={toIso(parts)}
-        onChange={(event) => {
-          update(toParts(event.target.value));
-          event.target.blur();
-          // Safari ignores blur(); remounting the input forces its popup closed
-          setNativeKey((k) => k + 1);
-        }}
-      />
       <button
         type="button"
         className="time-picker-trigger"
         aria-label="Choose date"
-        onClick={() => {
-          try {
-            nativeRef.current?.showPicker?.();
-          } catch {
-            dayRef.current?.focus();
-          }
-        }}
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <rect x="4" y="5" width="16" height="15" rx="2" />
           <path d="M4 10h16M8 3v4M16 3v4" />
         </svg>
       </button>
+      {open && (
+        <CalendarPopover
+          value={toIso(parts)}
+          onClose={() => setOpen(false)}
+          onSelect={(iso) => {
+            update(toParts(iso));
+            setOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

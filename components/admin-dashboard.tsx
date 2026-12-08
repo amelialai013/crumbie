@@ -7,6 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { TimePicker } from "./time-picker";
 import { DatePicker } from "./date-picker";
+import { CalendarPopover } from "./calendar-popover";
 import CrumbLoader from "./crumb-loader";
 import AdminCreateOrder from "./admin-create-order";
 import PremiumSelect from "./premium-select";
@@ -58,7 +59,7 @@ type Order = {
   stopOrder?: number | null;
   pickedUpAt?: string | null;
   deliveredAt?: string | null;
-  invoice?: { number: string; to: string; sentAt: string };
+  invoice?: { number: string; to: string; sentAt: string; due?: string };
   invoices?: { number: string; to: string; sentAt: string }[];
   emails?: Array<{ subject: string; message: string; sentAt: string }>;
   card?: { label?: string; price?: number; quantity?: number; names?: string[]; messages?: string[]; products?: string[] } | null;
@@ -2440,6 +2441,8 @@ export default function AdminDashboard() {
   const [invoicingOrderId, setInvoicingOrderId] = useState<string | null>(null);
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
   const [invoiceEmail, setInvoiceEmail] = useState("");
+  const [invoiceDue, setInvoiceDue] = useState("");
+  const [dueCalOpen, setDueCalOpen] = useState(false);
   const [invoiceError, setInvoiceError] = useState("");
   const [noteOrderId, setNoteOrderId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
@@ -2850,6 +2853,8 @@ export default function AdminDashboard() {
   function openInvoice(order: Order) {
     setOrderMenuId(null);
     setInvoiceEmail(order.invoice?.to || order.customer?.email || "");
+    setDueCalOpen(false);
+    setInvoiceDue(order.invoice?.due || new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(Date.now() + 7 * 86400000)));
     setInvoiceError("");
     setInvoiceOrder(order);
   }
@@ -2863,12 +2868,19 @@ export default function AdminDashboard() {
       setInvoiceError("Enter a valid email address to send the invoice to.");
       return;
     }
+    const [dueYear = "", dueMonth = "", dueDay = ""] = invoiceDue.split("-");
+    const dueIso = `${dueYear}-${dueMonth.padStart(2, "0")}-${dueDay.padStart(2, "0")}`;
+    const dueCheck = new Date(`${dueIso}T00:00:00Z`);
+    if (dueYear.length !== 4 || !dueMonth || !dueDay || Number.isNaN(dueCheck.getTime()) || dueCheck.toISOString().slice(0, 10) !== dueIso) {
+      setInvoiceError("Enter a valid due date.");
+      return;
+    }
     setInvoiceError("");
     setInvoicingOrderId(order.id);
     const response = await fetch("/api/admin/orders/invoice", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: order.id, email }),
+      body: JSON.stringify({ id: order.id, email, due: dueIso }),
     }).catch(() => null);
     setInvoicingOrderId(null);
     if (!response?.ok) {
@@ -3999,6 +4011,57 @@ export default function AdminDashboard() {
               <label className="field">
                 <span>Email to send the invoice</span>
                 <input type="email" autoFocus autoComplete="off" placeholder="name@example.com" maxLength={200} value={invoiceEmail} onChange={(event) => setInvoiceEmail(event.target.value)} disabled={!!invoicingOrderId} />
+              </label>
+              <label className="field">
+                <span>Payment due date</span>
+                <div className="admin-dmy" role="group" aria-label="Payment due date">
+                  {([["DD", 2, 2], ["MM", 2, 1], ["YYYY", 4, 0]] as const).map(([label, length, part], index) => {
+                    const parts = (invoiceDue || "--").split("-");
+                    const value = parts[part] ?? "";
+                    return (
+                      <span key={label} className="admin-dmy-part">
+                        {index > 0 && <i aria-hidden="true">/</i>}
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          placeholder={label}
+                          aria-label={label}
+                          maxLength={length}
+                          value={value}
+                          disabled={!!invoicingOrderId}
+                          style={{ width: `${length + 1.2}ch` }}
+                          onChange={(event) => {
+                            const next = [parts[0] ?? "", parts[1] ?? "", parts[2] ?? ""];
+                            next[part] = event.target.value.replace(/\D/g, "").slice(0, length);
+                            setInvoiceDue(next.join("-"));
+                            if (next[part].length === length && index < 2) {
+                              const inputs = event.currentTarget.closest(".admin-dmy")?.querySelectorAll("input");
+                              inputs?.[index + 1]?.focus();
+                            }
+                          }}
+                        />
+                      </span>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    className="admin-dmy-picker"
+                    aria-label="Choose date from calendar"
+                    aria-expanded={dueCalOpen}
+                    disabled={!!invoicingOrderId}
+                    onClick={() => setDueCalOpen((open) => !open)}
+                  >
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
+                  </button>
+                  {dueCalOpen && (
+                    <CalendarPopover
+                      value={invoiceDue}
+                      onClose={() => setDueCalOpen(false)}
+                      onSelect={(iso) => { setInvoiceDue(iso); setDueCalOpen(false); }}
+                    />
+                  )}
+                </div>
               </label>
               {invoiceError && <p className="admin-reply-error" role="alert">{invoiceError}</p>}
               <div className="admin-confirm-actions">
