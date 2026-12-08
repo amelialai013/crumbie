@@ -21,6 +21,21 @@ export type CartLine = {
 	cardNames?: string[];
 };
 
+export type GiftLine = {
+	key: string;
+	amount: number;
+	physical: boolean;
+	fee: number;
+	forSelf: boolean;
+	recipientName: string;
+	recipientEmail: string;
+	address: { street: string; suburb: string; state: string; postcode: string } | null;
+	message: string;
+	senderName: string;
+};
+
+export const giftLineTotal = (gift: GiftLine) => gift.amount + (gift.physical ? gift.fee : 0);
+
 export type CardChoice = number | "all";
 
 export function cardCountFor(card: CardChoice, boxes: number) {
@@ -29,6 +44,9 @@ export function cardCountFor(card: CardChoice, boxes: number) {
 
 type CartValue = {
 	lines: CartLine[];
+	gifts: GiftLine[];
+	addGift: (gift: Omit<GiftLine, "key">) => void;
+	removeGift: (key: string) => void;
 	count: number;
 	total: number;
 	ready: boolean;
@@ -62,6 +80,7 @@ function isCartLine(value: unknown): value is CartLine {
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
 	const [lines, setLines] = useState<CartLine[]>([]);
+	const [gifts, setGifts] = useState<GiftLine[]>([]);
 	const [ready, setReady] = useState(false);
 
 	useEffect(() => {
@@ -82,6 +101,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 							}))
 						: [],
 				);
+				const storedGifts: unknown = JSON.parse(localStorage.getItem("crumbie-cart-gifts") || "[]");
+				setGifts(
+					Array.isArray(storedGifts)
+						? storedGifts.filter((item): item is GiftLine => !!item && typeof item === "object" && typeof (item as GiftLine).key === "string" && Number.isFinite((item as GiftLine).amount))
+						: [],
+				);
 				localStorage.removeItem("crumbie-cart-card");
 				localStorage.removeItem("crumbie-cart-card-messages");
 			} catch {
@@ -94,13 +119,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 	useEffect(() => {
 		if (!ready) return;
 		localStorage.setItem("crumbie-cart", JSON.stringify(lines));
-	}, [lines, ready]);
+		localStorage.setItem("crumbie-cart-gifts", JSON.stringify(gifts));
+	}, [lines, gifts, ready]);
 
 	const value = useMemo<CartValue>(
 		() => ({
 			lines,
-			count: lines.reduce((total, line) => total + line.quantity, 0),
-			total: lines.reduce((total, line) => total + line.quantity * line.unitPrice, 0),
+			gifts,
+			addGift: (gift) => setGifts((current) => [...current, { ...gift, key: crypto.randomUUID() }].slice(0, 20)),
+			removeGift: (key) => setGifts((current) => current.filter((gift) => gift.key !== key)),
+			count: lines.reduce((total, line) => total + line.quantity, 0) + gifts.length,
+			total: lines.reduce((total, line) => total + line.quantity * line.unitPrice, 0) + gifts.reduce((total, gift) => total + giftLineTotal(gift), 0),
 			ready,
 			setLineCard: (key, messages, names = []) =>
 				setLines((current) =>
@@ -138,9 +167,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 				),
 			clear: () => {
 				setLines([]);
+				setGifts([]);
 			},
 		}),
-		[lines, ready],
+		[lines, gifts, ready],
 	);
 
 	return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

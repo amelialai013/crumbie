@@ -10020,3 +10020,37 @@ main > .section.admin-section > .shell { min-width: 0; }
 .admin-dmy-cal-grid { gap: 1px; }
 .admin-dmy-cal-dow { font-size: 10px; padding: 2px 0; }
 .admin-dmy-cal-grid button { height: 26px; font-size: 12px; border-radius: 6px; }
+
+/* Create-order modal: tighter vertical rhythm between rows. */
+.admin-confirm-modal.admin-create-order .admin-create-order-grid { gap: 12px 16px !important; margin-top: 14px !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-items { gap: 12px !important; margin-top: 14px !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-line { gap: 12px 16px !important; padding-top: 12px !important; }
+.admin-confirm-modal.admin-create-order .field { margin: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; gap: 6px !important; min-height: 0 !important; }
+
+/* Gift card thumbnail in the cart. */
+.co-item .gift-art-compact { width: 88px; height: auto; flex: none; padding: 8px; border-radius: 10px; }
+.co-item .gift-art-compact .gift-art-logo, .co-item .gift-art-compact .gift-art-row { display: none; }
+.co-item .gift-art-compact .gift-art-amount { font-size: 1.1rem; }
+
+/* Gift cards group: the tag sits on the same line as the first item's title. */
+.co-gift-group .co-date { position: relative; }
+.co-gift-group .co-group-head { position: absolute; top: 0; right: 0; margin: 0; padding: 0; z-index: 1; }
+
+.co-totals p { align-items: center; line-height: 1.3; }
+
+@media (max-width: 640px) {
+  .co-gift-group .co-item { row-gap: 18px; }
+  .co-gift-group .co-item-body { margin-top: 6px; }
+}
+
+.co-gift-group .co-group-head { top: 48px; }
+
+.co-gift-group .co-item { position: relative; }
+.co-gift-group .co-group-head.co-gift-tag { top: 0; right: 0; }
+.co-gift-group .co-gift-tag .co-title h2 { margin: 0; }
+
+.co-gift-group .co-item .checkout-thumb, .co-gift-group .co-item .gift-art-compact { margin-top: 8px; }
+@media (max-width: 640px) {
+  .co-gift-group .co-item .checkout-thumb { width: 88px; height: 88px; }
+  .co-gift-group .co-item-body { margin-top: 0; }
+}

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { motionDuration } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
-import { useCart, type CartLine } from "@/components/cart-context";
+import { GiftCardArt } from "@/components/gift-card-buy";
+import { giftLineTotal, useCart, type CartLine, type GiftLine } from "@/components/cart-context";
 import QuantityControl from "@/components/quantity-control";
 import { cardForProduct, type CardOption, type Promo } from "@/lib/card";
 import { isDateClosed, productSlugFromName } from "@/lib/catalog";
@@ -15,8 +16,9 @@ type Mode = "pickup" | "delivery";
 type Suggestion = { placeId: string; text: string; street: string; suburb: string; postcode: string };
 const empty = { name: "", street: "", suburb: "", postcode: "" };
 
-export default function CheckoutView({ delivery, card, promo, images }: { delivery: DeliveryOption; card: CardOption; promo: Promo | null; images: Record<string, string> }) {
-  const { lines, ready, remove, clear, setQuantity, setLineCard } = useCart();
+export default function CheckoutView({ delivery, card, promo, images, giftImage }: { delivery: DeliveryOption; card: CardOption; promo: Promo | null; images: Record<string, string>; giftImage?: string }) {
+  const { lines, gifts, removeGift, ready, remove, clear, setQuantity, setLineCard } = useCart();
+  const itemCount = lines.length + gifts.length;
   const [form, setForm] = useState(empty);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,9 +39,9 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
   }, []);
 
   useEffect(() => {
-    if (!emptyAppearing || lines.length > 0) return;
+    if (!emptyAppearing || itemCount > 0) return;
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }, [emptyAppearing, lines.length]);
+  }, [emptyAppearing, itemCount]);
 
   const [pendingRemoval, setPendingRemoval] = useState<CartLine | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -57,8 +59,8 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
 
   function removeLine(key: string | null) {
     if (removeTimeout.current !== null) return;
-    const last = key === null || lines.length === 1;
-    const drop = () => (key === null ? clear() : remove(key));
+    const last = key === null || itemCount === 1;
+    const drop = () => (key === null ? clear() : (remove(key), removeGift(key)));
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced) {
       if (last) {
@@ -155,6 +157,7 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
     return { option, lines: group, sum, whens };
   };
   const groups = { pickup: groupOf("pickup"), delivery: groupOf("delivery") };
+  const giftsSum = gifts.reduce((acc, item) => acc + giftLineTotal(item), 0);
   const subtotal = groups.pickup.sum + groups.delivery.sum;
   const hasDelivery = groups.delivery.lines.length > 0;
   const pickupFee = groups.pickup.lines.length ? delivery.pickupFee : 0;
@@ -167,7 +170,7 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
   const blocked = hasDelivery && (missing || !postcodeOk || !shapeOk);
   const preGiftTotal = subtotal + pickupFee + deliveryFee;
   const giftApplied = gift ? Math.min(gift.balance, preGiftTotal) : 0;
-  const total = preGiftTotal - giftApplied;
+  const total = preGiftTotal - giftApplied + giftsSum;
   async function applyGift() {
     if (!giftInput.trim() || giftBusy) return;
     setGiftBusy(true);
@@ -211,6 +214,7 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          gifts: gifts.map(({ key, fee, ...item }) => { void key; void fee; return item; }),
           lines: lines.map((line) => ({ ...line, fulfilment: modeOf(line), ...(modeOf(line) === "delivery" ? { deliverySlot: whenOf(line, "delivery") } : {}) })),
           fulfilment: hasDelivery ? "delivery" : "pickup",
           ...(hasDelivery && slot ? { deliverySlot: slot } : {}),
@@ -251,7 +255,7 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
     </div>
   );
 
-  if (!ready || lines.length === 0) {
+  if (!ready || itemCount === 0) {
     return (
       <>
         <section className="page-hero"><div className="shell"><h1 className="page-title">Your order</h1></div></section>
@@ -371,6 +375,27 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
     );
   };
 
+  const giftItem = (item: GiftLine, first = false) => (
+    <li key={item.key} className={`co-item-wrap${removingKey === item.key ? " is-removing" : ""}`}>
+      <div className="co-item">
+        {first && <div className="co-group-head co-gift-tag"><div className="co-title"><h2>Gift cards</h2></div></div>}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <Link href="/crumbs/gift-card" aria-label="View gift card">{giftImage ? <img className="checkout-thumb" src={giftImage} alt="" /> : <GiftCardArt amount={item.amount} compact />}</Link>
+        <div className="co-item-body">
+          <strong><Link href="/crumbs/gift-card">Gift card</Link></strong>
+          <p className="co-price">${giftLineTotal(item).toFixed(2)} AUD</p>
+          <small>Gift card type: {item.physical ? "Physical" : "Email"}</small>
+          {!item.forSelf && item.recipientName && <small>Recipient name: {item.recipientName}</small>}
+          {!item.forSelf && item.recipientEmail && <small>Recipient email: {item.recipientEmail}</small>}
+          {item.message && <small>Message: {item.message}</small>}
+          {!item.forSelf && item.senderName && <small>From: {item.senderName}</small>}
+          {item.physical && item.address && <small>{item.forSelf ? "Your address" : "Recipient address"}: {[item.address.street, item.address.suburb, item.address.state, item.address.postcode].filter(Boolean).join(", ")}</small>}
+          <button type="button" className="co-link co-remove" aria-label="Remove gift card" disabled={removingLast} onClick={() => removeLine(item.key)}>Remove</button>
+        </div>
+      </div>
+    </li>
+  );
+
   const deliveryAddress = [form.name.trim(), form.street.trim(), [form.suburb.trim(), form.suburb.trim() || form.postcode ? "VIC" : "", form.postcode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
   const totals = (
@@ -381,6 +406,7 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
         ) : null,
       )}
       {groups.pickup.lines.length > 0 && pickupFee > 0 && <p><span>Pickup fee</span><span>{money(pickupFee)}</span></p>}
+      {gifts.length > 0 && <p><span>Gift cards · {gifts.length}</span><span>${giftsSum.toFixed(2)}</span></p>}
       {hasDelivery && <p><span>Delivery fee</span><span>{money(deliveryFee)}</span></p>}
       {hasDelivery && deliveryAddress && (manual || pickedText) && <p className="co-totals-note">{deliveryAddress}</p>}
       {gift ? (
@@ -449,6 +475,15 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
             </section>
           ) : null,
         )}
+        {gifts.length > 0 && (
+          <section className="co-group co-gift-group">
+            <div className="co-dates">
+              <div className="co-date">
+                <ul className="co-items">{gifts.map((item, index) => giftItem(item, index === 0))}</ul>
+              </div>
+            </div>
+          </section>
+        )}
         {deliverPanel}
       </div>
       <aside className="checkout-aside">
@@ -474,7 +509,7 @@ export default function CheckoutView({ delivery, card, promo, images }: { delive
       <section className="page-hero"><div className="shell"><h1 className="page-title">Your order</h1></div></section>
       <section className="section cart-section">
         <div className="shell">
-          {!ready ? null : lines.length === 0 ? (
+          {!ready ? null : itemCount === 0 ? (
             <div className={`cart-empty${emptyAppearing ? " is-appearing" : ""}`}>
               <h2>No crumbs left</h2>
               <Link className="btn btn-dark btn-arrow" href="/crumbs">

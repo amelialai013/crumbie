@@ -11,7 +11,7 @@ export default async function Success({ searchParams }: { searchParams: Promise<
 	const f = content?.fields || {};
 	return (
 		<section className="section" style={{ background: "#2a2017" }}>
-			{session_id && !gift && <ClearCartOnSuccess />}
+			{session_id && <ClearCartOnSuccess />}
 			<div className="shell" style={{ maxWidth: 760, textAlign: "center" }}>
 				<h1 className="page-title">{gift ? "Your gift card is on its way." : f.pageTitle || "Your cookie order is received."}</h1>
 				<p className="lede" style={{ margin: "24px auto" }}>

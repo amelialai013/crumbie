@@ -2,7 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useCart } from "./cart-context";
 const STATES = ["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"];
 import { manualAddressOk, streetOk, suburbOk } from "@/lib/address";
 import ProductCookieImage from "./product-cookie-image";
@@ -65,9 +67,21 @@ export default function GiftCardBuy({ intro, physicalFee }: { intro: string; phy
 	const placesOff = useRef(false);
 	const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const searchSeq = useRef(0);
-	const [error, setError] = useState("");
 	const [touched, setTouched] = useState(false);
-	const [busy, setBusy] = useState(false);
+	const { addGift, total: cartTotal, count: cartCount } = useCart();
+	const [added, setAdded] = useState<{ amount: number; detail: string } | null>(null);
+	const [addedClosing, setAddedClosing] = useState(false);
+
+	useEffect(() => {
+		if (!added) return;
+		const timeout = window.setTimeout(() => setAddedClosing(true), 5000);
+		return () => window.clearTimeout(timeout);
+	}, [added]);
+	useEffect(() => {
+		if (!addedClosing) return;
+		const timeout = window.setTimeout(() => { setAdded(null); setAddedClosing(false); }, 260);
+		return () => window.clearTimeout(timeout);
+	}, [addedClosing]);
 
 	const value = isOther ? Number(custom) : amount;
 	const valid = Number.isInteger(value) && value >= 10 && value <= 500;
@@ -109,7 +123,6 @@ export default function GiftCardBuy({ intro, physicalFee }: { intro: string; phy
 
 	async function submit(event: React.FormEvent) {
 		event.preventDefault();
-		setError("");
 		setTouched(true);
 		if (!valid || emailBad || addressBad) {
 			const form = event.currentTarget as HTMLElement;
@@ -122,16 +135,24 @@ export default function GiftCardBuy({ intro, physicalFee }: { intro: string; phy
 			});
 			return;
 		}
-		setBusy(true);
-		const res = await fetch("/api/gift-cards/purchase", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ amount: value, physical, forSelf, recipientName, recipientEmail: forSelf ? undefined : recipientEmail, address: physical ? addr : undefined, message, senderName }),
-		}).catch(() => null);
-		const data = (await res?.json().catch(() => null)) as { url?: string; error?: string } | null;
-		if (res?.ok && data?.url) return window.location.assign(data.url);
-		setBusy(false);
-		setError(data?.error || "Something went wrong. Please try again.");
+		addGift({
+			amount: value,
+			physical,
+			fee: physicalFee,
+			forSelf,
+			recipientName: forSelf ? "" : recipientName.trim(),
+			recipientEmail: forSelf ? "" : recipientEmail.trim(),
+			address: physical ? { ...addr, street: addr.street.trim(), suburb: addr.suburb.trim(), postcode: addr.postcode.trim() } : null,
+			message: forSelf ? "" : message.trim(),
+			senderName: forSelf ? "" : senderName.trim(),
+		});
+		setAddedClosing(false);
+		setAdded({ amount: value, detail: `${physical ? "Physical" : "Email"} gift card · ${forSelf ? "For you" : recipientName.trim() || recipientEmail.trim()}` });
+		setTouched(false);
+		setRecipientName("");
+		setRecipientEmail("");
+		setSenderName("");
+		setMessage("");
 	}
 
 	return (
@@ -291,15 +312,49 @@ export default function GiftCardBuy({ intro, physicalFee }: { intro: string; phy
 						</label>
 					</>
 				)}
-				{error && <p className="gift-error" role="alert">{error}</p>}
 				<div className="product-order-total" aria-live="polite">
 					<strong>${(Number.isFinite(value) ? value : 0) + (physical && value > 0 ? physicalFee : 0)} <span>AUD</span></strong>
-					<button className="btn btn-dark" type="submit" disabled={busy}>
-						{busy ? "Redirecting…" : "Buy gift card"}
-					</button>
+					<button className="btn btn-dark" type="submit">Add to cart</button>
 				</div>
 				</form>
 			</div>
+			{added && typeof document !== "undefined" && createPortal(
+				<div className="cart-toast-layer">
+					<div className={`cart-drawer-scrim${addedClosing ? " is-closing" : ""}`} onClick={() => setAddedClosing(true)} />
+					<aside className={`cart-card${addedClosing ? " is-closing" : ""}`} role="dialog" aria-live="polite" aria-label="Added to your cart">
+						<div className="cart-card-head">
+							<span className="cart-card-title">
+								<span className="cart-card-check" aria-hidden="true">
+									<svg viewBox="0 0 20 20"><path d="m5 10.5 3.2 3.2L15 6.8" pathLength="1" /></svg>
+								</span>
+								Added to your cart
+							</span>
+							<button className="cart-card-close" type="button" onClick={() => setAddedClosing(true)} aria-label="Close">
+								<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9" /></svg>
+							</button>
+						</div>
+						<div className="cart-card-item">
+							<div>
+								<strong>Gift card</strong>
+								<p>${added.amount} · Qty 1</p>
+								<p>{added.detail}</p>
+							</div>
+						</div>
+						<div className="cart-card-total">
+							<span>Cart subtotal ({cartCount} {cartCount === 1 ? "item" : "items"})</span>
+							<strong>${Number.isInteger(cartTotal) ? cartTotal : cartTotal.toFixed(2)}</strong>
+						</div>
+						<div className="cart-card-actions">
+							<Link className="cart-card-view" href="/cart">
+								View cart
+								<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4.5 5.5 5.5L7 15.5" /></svg>
+							</Link>
+							<button className="cart-card-keep" type="button" onClick={() => setAddedClosing(true)}>Keep shopping</button>
+						</div>
+					</aside>
+				</div>,
+				document.body,
+			)}
 		</>
 	);
 }

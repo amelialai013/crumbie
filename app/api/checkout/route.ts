@@ -4,7 +4,7 @@ import { z } from "zod";
 import { isDateClosed } from "@/lib/catalog";
 import { addressExists, addressShapeOk, manualAddressOk } from "@/lib/address";
 import { deliveryFeeFor, postcodeAllowed } from "@/lib/delivery";
-import { getCardOption, getDelivery, getProducts, getPickupDates, getGiftInvalidMessage, getPromo, getUnavailableMessage } from "@/lib/catalog-store";
+import { getCardOption, getDelivery, getProducts, getPickupDates, getGiftInvalidMessage, getPromo, getUnavailableMessage, getGiftPage } from "@/lib/catalog-store";
 import { usableGiftCard } from "@/lib/gift-cards";
 import { setRecord } from "@/lib/store";
 
@@ -25,8 +25,19 @@ const deliverySchema = z.object({
 	postcode: z.string().trim(),
 	source: z.enum(["autofill", "manual"]).default("autofill"),
 });
+const giftSchema = z.object({
+	amount: z.number().int().min(10).max(500),
+	physical: z.boolean().optional(),
+	address: z.object({ street: z.string().trim().max(120), suburb: z.string().trim().max(60), state: z.enum(["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"]), postcode: z.string().trim().max(4) }).nullable().optional(),
+	forSelf: z.boolean().optional(),
+	recipientName: z.string().trim().max(60).optional(),
+	recipientEmail: z.string().trim().max(120).optional(),
+	message: z.string().trim().max(400).optional(),
+	senderName: z.string().trim().max(60).optional(),
+});
 const schema = z.object({
-	lines: z.array(lineSchema).min(1).max(30),
+	lines: z.array(lineSchema).max(30),
+	gifts: z.array(giftSchema).max(20).optional(),
 	fulfilment: z.enum(["pickup", "delivery"]).optional(),
 	delivery: deliverySchema.optional(),
 	deliverySlot: z.object({ date: z.string(), window: z.string() }).optional(),
@@ -62,7 +73,16 @@ function prettyDate(iso: string) {
 export async function POST(req: Request) {
 	const [products, pickupDates, cardOption, promo, deliveryOption, unavailableMessage] = await Promise.all([getProducts(), getPickupDates(), getCardOption(), getPromo(), getDelivery(), getUnavailableMessage()]);
 	const parsed = schema.safeParse(await req.json().catch(() => null));
-	if (!parsed.success) return NextResponse.json({ error: "Your cart is invalid" }, { status: 400 });
+	if (!parsed.success || (parsed.data.lines.length === 0 && !parsed.data.gifts?.length)) return NextResponse.json({ error: "Your cart is invalid" }, { status: 400 });
+
+	const { physicalFee } = await getGiftPage();
+	const giftPurchases = [];
+	for (const gift of parsed.data.gifts ?? []) {
+		const a = gift.address;
+		if (gift.physical && (!a || !manualAddressOk(a.street, a.suburb) || !/^\d{4}$/.test(a.postcode))) return NextResponse.json({ error: "Please check the address on your gift card" }, { status: 400 });
+		if (!gift.forSelf && !z.string().email().safeParse(gift.recipientEmail).success) return NextResponse.json({ error: "Please check the recipient's email on your gift card" }, { status: 400 });
+		giftPurchases.push({ cents: gift.amount * 100, physical: !!gift.physical, address: gift.physical && a ? `${a.street}, ${a.suburb} ${a.state} ${a.postcode}` : "", forSelf: !!gift.forSelf, recipientName: gift.recipientName ?? "", recipientEmail: gift.recipientEmail ?? "", message: gift.message ?? "", senderName: gift.senderName ?? "" });
+	}
 
 	// Price comes from settings, never from the client; a card requested after it was disabled is dropped.
 	const clean = [];
@@ -221,7 +241,7 @@ export async function POST(req: Request) {
 		// A gift card becomes a one-off Stripe discount capped at the order total; the balance is spent once payment completes.
 		const orderCents = lineItems.reduce((sum, item) => sum + (item.price_data?.unit_amount ?? 0) * (item.quantity ?? 1), 0);
 		const giftCents = giftCard ? Math.min(giftCard.balanceCents, orderCents) : 0;
-		await setRecord("pending-checkout", pendingId, { id: pendingId, lines: clean, card, fulfilment, delivery, deliveryFee, deliverySlot, giftCard: giftCard ? { id: giftCard.id, code: giftCard.code, cents: giftCents } : null, createdAt: new Date().toISOString() });
+		await setRecord("pending-checkout", pendingId, { id: pendingId, lines: clean, gifts: giftPurchases, card, fulfilment, delivery, deliveryFee, deliverySlot, giftCard: giftCard ? { id: giftCard.id, code: giftCard.code, cents: giftCents } : null, createdAt: new Date().toISOString() });
 		// Applied by lowering line prices, so no Stripe coupon (and no extra key permission) is needed.
 		let giftLeft = giftCents;
 		const discounted: Stripe.Checkout.SessionCreateParams.LineItem[] = [];
@@ -238,6 +258,11 @@ export async function POST(req: Request) {
 			if (qty - free - (rem > 0 ? 1 : 0) > 0) discounted.push({ ...item, quantity: qty - free - (rem > 0 ? 1 : 0) });
 			giftLeft = 0;
 		}
+		// Gift cards are added after the discount so a gift code never pays for another gift card.
+		for (const gift of giftPurchases) {
+			discounted.push({ quantity: 1, price_data: { currency: "aud", unit_amount: gift.cents, product_data: { name: `Club Crumbie gift card — $${gift.cents / 100}` } } });
+			if (gift.physical) discounted.push({ quantity: 1, price_data: { currency: "aud", unit_amount: Math.round(physicalFee * 100), product_data: { name: "Physical gift card" } } });
+		}
 		// Return to the origin the customer is on; the cart lives in that origin's localStorage.
 		const origin = new URL(req.url).origin;
 		const session = await stripe.checkout.sessions.create({
@@ -249,7 +274,7 @@ export async function POST(req: Request) {
 			allow_promotion_codes: !giftCard,
 			customer_creation: "always",
 			phone_number_collection: { enabled: true },
-			success_url: `${origin}/order-success?session_id={CHECKOUT_SESSION_ID}`,
+			success_url: `${origin}/order-success?session_id={CHECKOUT_SESSION_ID}${clean.length === 0 ? "&gift=1" : ""}`,
 			cancel_url: `${origin}/cart`,
 			metadata: { pendingId },
 			payment_intent_data: {
