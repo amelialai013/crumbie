@@ -57,6 +57,17 @@ export const subscribeConfirmDefaults = {
 	subscribeFooter: "Didn't sign up? No worries, just ignore this email and we'll leave you be.",
 };
 
+export const giftDefaults = {
+	giftSubject: "{{senderName}} sent you a Club Crumbie gift card",
+	giftHeadline: "A little something sweet, from {{senderName}}",
+	giftBody: "{{greeting}} you've been given a **{{amount}} Club Crumbie gift card**.",
+	giftSelfSubject: "Your Club Crumbie gift card ({{amount}})",
+	giftSelfHeadline: "Your {{amount}} gift card",
+	giftSelfBody: "{{greeting}} thanks for your purchase. It's ready to give or use.",
+	giftSteps: "Choose your crumbs at clubcrumbie.com\nEnter the code at checkout\nAny balance stays on the card",
+	giftButtonLabel: "Choose your crumbs",
+};
+
 export const welcomeDefaults = {
 	welcomeSubject: "Well, well, well… look who's joined the club 👀",
 	welcomeBody: `Hey Crumbie,

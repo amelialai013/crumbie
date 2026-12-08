@@ -19,9 +19,9 @@ import switchStyles from "@/components/admin-switch.module.css";
 import { policyBodyMaxChars } from "@/lib/text-limits";
 import { privacyBodyMaxChars, privacyDefaultTitle, privacyDefaults } from "@/lib/privacy";
 import { termsBodyMaxChars, termsDefaultTitle, termsDefaults, termsDisplayOrder } from "@/lib/terms";
-import { defaultCardOption, defaultGiftInvalidMessage, defaultUnavailableMessage } from "@/lib/card";
+import { defaultCardOption, defaultGiftFeature, defaultGiftImages, defaultGiftIntro, defaultGiftInvalidMessage, defaultUnavailableMessage } from "@/lib/card";
 import { defaultAddressErrorMessage, defaultDeliverableMessage, defaultDeliveryInfo, defaultUndeliverableMessage } from "@/lib/delivery";
-import { subscribeConfirmDefaults, welcomeDefaults, defaultEnquiryTypes, enquiryTypeLabels, enquiryTypeMaxLength, pickupAddressToken, withEnquiryType, withPickupAddress } from "@/lib/email-templates";
+import { subscribeConfirmDefaults, welcomeDefaults, giftDefaults, defaultEnquiryTypes, enquiryTypeLabels, enquiryTypeMaxLength, pickupAddressToken, withEnquiryType, withPickupAddress } from "@/lib/email-templates";
 
 const usesPickupAddress = (field: string) => field === "confirmationBody" || field === "pickupReminderBody";
 import {
@@ -57,6 +57,7 @@ type Order = {
   stopOrder?: number | null;
   pickedUpAt?: string | null;
   deliveredAt?: string | null;
+  invoice?: { number: string; to: string; sentAt: string };
   emails?: Array<{ subject: string; message: string; sentAt: string }>;
   card?: { label?: string; price?: number; quantity?: number; names?: string[]; messages?: string[]; products?: string[] } | null;
   lines?: Array<{
@@ -375,6 +376,8 @@ const emailTemplates: EmailTemplate[] = [
   { key: "confirmation", name: "Order confirmation", description: "Sent immediately after a successful order.", subjectField: "confirmationSubject", bodyField: "confirmationBody" },
   { key: "pickupReminder", name: "Pickup reminder", description: "Sent automatically 48 hours before the pickup window, with date, time, and collection information.", subjectField: "pickupReminderSubject", bodyField: "pickupReminderBody" },
   { key: "enquiryNotification", name: "Enquiry notification", description: "Sent when a customer submits the Contact Us form.", subjectField: "enquirySubject", bodyField: "enquiryBody" },
+  { key: "invoice", name: "Invoice email", description: "Sent with the PDF invoice when you send an invoice from an order. Use {{customerName}}, {{invoiceNumber}}, {{orderTotal}} and {{dueDate}}.", subjectField: "invoiceSubject", bodyField: "invoiceBody" },
+  { key: "gift", name: "Gift card email", description: "Sent when someone buys a gift card. Use {{senderName}}, {{recipientName}}, {{amount}} and {{greeting}}. The photo, code and message are added automatically.", subjectField: "giftSubject", bodyField: "giftBody" },
   { key: "subscribeConfirm", name: "Subscription confirmation", description: "Sent when someone signs up to the newsletter, asking them to confirm their email address.", subjectField: "subscribeSubject", bodyField: "subscribeBody" },
   { key: "welcome", name: "Welcome email", description: "Sent to a subscriber as soon as they confirm their email address.", subjectField: "welcomeSubject", bodyField: "welcomeBody" },
 ];
@@ -562,6 +565,16 @@ const contentModules: Record<string, ContentModule> = {
       { key: "pickupReminderBody", label: "Body copy", maxLength: 3000, multiline: true },
       { key: "enquirySubject", label: "Subject", maxLength: 140 },
       { key: "enquiryBody", label: "Body copy", maxLength: 3000, multiline: true },
+      { key: "invoiceSubject", label: "Subject", maxLength: 140 },
+      { key: "invoiceBody", label: "Body copy", maxLength: 3000, multiline: true },
+      { key: "giftSubject", label: "Subject", maxLength: 140 },
+      { key: "giftHeadline", label: "Headline", maxLength: 140 },
+      { key: "giftBody", label: "Body copy", maxLength: 400, multiline: true },
+      { key: "giftSelfSubject", label: "Subject", maxLength: 140 },
+      { key: "giftSelfHeadline", label: "Headline", maxLength: 140 },
+      { key: "giftSelfBody", label: "Body copy", maxLength: 400, multiline: true },
+      { key: "giftSteps", label: "Steps", maxLength: 400, multiline: true },
+      { key: "giftButtonLabel", label: "Button text", maxLength: 40 },
       { key: "subscribeSubject", label: "Subject", maxLength: 140 },
       { key: "subscribeHeading", label: "Heading", maxLength: 100 },
       { key: "subscribeBody", label: "Body copy", maxLength: 600, multiline: true },
@@ -619,8 +632,15 @@ Message:
 Please reply to the customer directly when you are ready to follow up.
 
 Club Crumbie`,
+        invoiceSubject: "Your Club Crumbie invoice {{invoiceNumber}}",
+        invoiceBody: `Hi {{customerName}},
+
+Thanks for your order with Club Crumbie. Your invoice for {{orderTotal}} is attached. Payment is due by {{dueDate}} by bank transfer, with the details and reference on the invoice.
+
+If you have any questions, just reply to this email.`,
         ...subscribeConfirmDefaults,
         ...welcomeDefaults,
+        ...giftDefaults,
       },
     },
   },
@@ -755,6 +775,7 @@ function normalizeCardSettings(data: { fields?: Record<string, string> } | null)
 
 const CARD_KEYS = ["cardEnabled", "cardPrice", "cardLabel", "cardDescription", "cardNamePlaceholder", "cardNameMaxLength", "cardMessagePlaceholder", "cardMessageMaxLength"];
 const PAGE_KEYS = ["galleryTitle", "galleryBody", "galleryImages"];
+const GIFT_KEYS = ["giftIntro", "giftPhysicalFee", "giftImages", "giftFeatureTitle", "giftFeatureBody", "giftFeatureTag", "giftFeatureButton", "giftFeatureImage", "giftFeatureAmount1", "giftFeatureAmount2", "giftFeatureAmount3", "giftFeatureNote1", "giftFeatureNote2", "giftFeatureNote3"];
 const BANNER_KEYS = ["exploreTitle", "exploreSubtext"];
 const CUSTOM_KEYS = ["customTitle", "customSubtext", "customButton", "customLink"];
 const SEARCH_KEYS = ["searchImage"];
@@ -765,12 +786,13 @@ function CardSettings({
   finish,
   initial,
 }: {
-  part: "card" | "page" | "banner" | "custom" | "search";
+  part: "card" | "page" | "banner" | "custom" | "search" | "gift";
   begin: (message: string) => void;
   finish: (message?: string) => void;
   initial: Record<string, string>;
 }) {
-  const keys = part === "card" ? CARD_KEYS : part === "banner" ? BANNER_KEYS : part === "custom" ? CUSTOM_KEYS : part === "search" ? SEARCH_KEYS : PAGE_KEYS;
+  const keys = part === "card" ? CARD_KEYS : part === "banner" ? BANNER_KEYS : part === "custom" ? CUSTOM_KEYS : part === "search" ? SEARCH_KEYS : part === "gift" ? GIFT_KEYS : PAGE_KEYS;
+  const imagesKey = part === "gift" ? "giftImages" : "galleryImages";
   const [fields, setFields] = useState<Record<string, string> | null>(initial);
   const [saved, setSaved] = useState(() => JSON.stringify(keys.map((key) => initial[key])));
   const [status, setStatus] = useState("");
@@ -784,13 +806,13 @@ function CardSettings({
   if (!fields) return null;
   const galleryImages: string[] = (() => {
     try {
-      const parsed = JSON.parse(fields.galleryImages || "[]");
+      const parsed = JSON.parse(fields[imagesKey] || "[]");
       return Array.isArray(parsed) ? parsed.filter((image): image is string => typeof image === "string") : [];
     } catch {
       return [];
     }
   })();
-  const setGalleryImages = (next: string[]) => setFields({ ...fields, galleryImages: JSON.stringify(next) });
+  const setGalleryImages = (next: string[]) => setFields({ ...fields, [imagesKey]: JSON.stringify(next) });
   const changed = JSON.stringify(keys.map((key) => fields[key])) !== saved || galleryFiles.length > 0 || searchFile !== null;
 
   async function save(event: React.FormEvent) {
@@ -808,7 +830,7 @@ function CardSettings({
         setStatus(result?.error || "Unable to upload photos");
         return;
       }
-      nextFields = { ...nextFields, galleryImages: JSON.stringify([...galleryImages, ...(result?.urls ?? [])]) };
+      nextFields = { ...nextFields, [imagesKey]: JSON.stringify([...galleryImages, ...(result?.urls ?? [])]) };
     }
     if (searchFile) {
       const upload = new FormData();
@@ -987,9 +1009,88 @@ function CardSettings({
           />
           <small className="admin-editor-count">{(fields.galleryBody ?? "").length} / 300</small>
         </div>
+        </>)}
+        {part === "gift" && (
+        <div className="field">
+          <label htmlFor="content-giftIntro">Copy under “Gift card”</label>
+          <textarea
+            id="content-giftIntro"
+            className="admin-textarea-lines"
+            style={{ "--lines": 3 } as React.CSSProperties}
+            maxLength={300}
+            placeholder={defaultGiftIntro}
+            value={fields.giftIntro ?? ""}
+            onChange={(event) => setFields({ ...fields, giftIntro: event.target.value })}
+          />
+          <small className="admin-editor-count">{(fields.giftIntro ?? "").length} / 300</small>
+        </div>
+        )}
+        {part === "gift" && (
+        <div className="field admin-card-price">
+          <label htmlFor="content-giftPhysicalFee">Physical gift card cost (AUD)</label>
+          <div className="admin-card-price-input">
+            {fields.giftPhysicalFee?.trim() && <span aria-hidden="true">$</span>}
+            <input
+              id="content-giftPhysicalFee"
+              inputMode="decimal"
+              maxLength={8}
+              placeholder="Blank uses $5.00"
+              value={fields.giftPhysicalFee ?? ""}
+              onChange={(event) => {
+                const [whole, ...rest] = event.target.value.replace(/[^0-9.]/g, "").split(".");
+                setFields({ ...fields, giftPhysicalFee: rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole });
+              }}
+              onBlur={() => {
+                const amount = Number(fields.giftPhysicalFee);
+                setFields({ ...fields, giftPhysicalFee: Number.isFinite(amount) && fields.giftPhysicalFee?.trim() ? amount.toFixed(2) : "" });
+              }}
+            />
+          </div>
+        </div>
+        )}
+        {part === "gift" && (<>
+        <hr className="admin-accordion-divider" />
+        <p className="admin-section-note">Feature shown on the Crumbs page, below the product list. Leave a field blank to use the default.</p>
+        {([["giftFeatureTitle", "Feature headline", 80, defaultGiftFeature.title], ["giftFeatureBody", "Feature copy", 160, defaultGiftFeature.body], ["giftFeatureTag", "Photo tag", 30, defaultGiftFeature.tag], ["giftFeatureButton", "Button label", 30, defaultGiftFeature.button]] as [string, string, number, string][]).map(([key, label, max, placeholder]) => (
+          <div className="field admin-gift-tight" key={key}>
+            <label htmlFor={`content-${key}`}>{label}</label>
+            <textarea id={`content-${key}`} className="admin-textarea-lines" style={{ "--lines": 1 } as React.CSSProperties} maxLength={max} placeholder={placeholder} value={fields[key] ?? ""} onChange={(event) => setFields({ ...fields, [key]: event.target.value.replace(/\n/g, " ") })} />
+            <small className="admin-editor-count">{(fields[key] ?? "").length} / {max}</small>
+          </div>
+        ))}
+        {[1, 2, 3].map((n) => (
+          <div className="admin-card-pair admin-gift-amounts" key={n}>
+            <div className="field admin-gift-tight">
+              <label htmlFor={`content-giftFeatureAmount${n}`}>Amount {n}</label>
+              <textarea id={`content-giftFeatureAmount${n}`} className="admin-textarea-lines" style={{ "--lines": 1 } as React.CSSProperties} maxLength={12} placeholder={defaultGiftFeature.amounts[n - 1][0]} value={fields[`giftFeatureAmount${n}`] ?? ""} onChange={(event) => setFields({ ...fields, [`giftFeatureAmount${n}`]: event.target.value.replace(/\n/g, " ") })} />
+            </div>
+            <div className="field admin-gift-tight">
+              <label htmlFor={`content-giftFeatureNote${n}`}>Amount {n} note</label>
+              <textarea id={`content-giftFeatureNote${n}`} className="admin-textarea-lines" style={{ "--lines": 1 } as React.CSSProperties} maxLength={40} placeholder={defaultGiftFeature.amounts[n - 1][1]} value={fields[`giftFeatureNote${n}`] ?? ""} onChange={(event) => setFields({ ...fields, [`giftFeatureNote${n}`]: event.target.value.replace(/\n/g, " ") })} />
+            </div>
+          </div>
+        ))}
+        <div className="field">
+          <label>Feature photo</label>
+          <p>Pick one of the gift card photos below. Save new uploads first to choose them.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, margin: "18px 0 24px" }}>
+            {(galleryImages.length > 0 ? galleryImages : defaultGiftImages).map((src, index, all) => {
+              const current = fields.giftFeatureImage && all.includes(fields.giftFeatureImage) ? fields.giftFeatureImage : all[2] ?? all[0];
+              const active = src === current;
+              return (
+                <button key={src} type="button" aria-pressed={active} aria-label={`Use photo ${index + 1}`} onClick={() => setFields({ ...fields, giftFeatureImage: src })} style={{ padding: 0, width: 96, height: 72, borderRadius: 10, overflow: "hidden", cursor: "pointer", background: "none", border: `2px solid ${active ? "#efcdaa" : "#4a433a"}`, opacity: active ? 1 : 0.7 }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        </>)}
+        {(part === "page" || part === "gift") && (<>
         <div className="field admin-gallery-field">
-          <label htmlFor="content-galleryPhotos">Gallery photos</label>
-          <p>Photos shown in a gallery underneath the order information on every product page.</p>
+          <label htmlFor="content-galleryPhotos">{part === "gift" ? "Gift card photos" : "Gallery photos"}</label>
+          <p>{part === "gift" ? "Photos shown in the carousel on the gift card page. Leave empty to use the default photos." : "Photos shown in a gallery underneath the order information on every product page."}</p>
           <label
             className={`admin-reference-dropzone admin-gallery-dropzone${galleryDragActive ? " is-active" : ""}`}
             htmlFor="content-galleryPhotos"
@@ -2334,6 +2435,10 @@ export default function AdminDashboard() {
     useState<PickupDate | null>(null);
   const [viewOrderId, setViewOrderId] = useState<string | null>(null);
   const [orderMenuId, setOrderMenuId] = useState<string | null>(null);
+  const [invoicingOrderId, setInvoicingOrderId] = useState<string | null>(null);
+  const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
+  const [invoiceEmail, setInvoiceEmail] = useState("");
+  const [invoiceError, setInvoiceError] = useState("");
   const [noteOrderId, setNoteOrderId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   const [noteSaving, setNoteSaving] = useState(false);
@@ -2737,6 +2842,40 @@ export default function AdminDashboard() {
     );
     if (viewingEnquiryId === enquiry.id) setViewingEnquiryId(null);
     finishAdminAction("Enquiry deleted");
+  }
+
+  function openInvoice(order: Order) {
+    setOrderMenuId(null);
+    setInvoiceEmail(order.customer?.email ?? "");
+    setInvoiceError("");
+    setInvoiceOrder(order);
+  }
+
+  async function sendInvoice(event: React.FormEvent) {
+    event.preventDefault();
+    const order = invoiceOrder;
+    if (!order?.id) return;
+    const email = invoiceEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setInvoiceError("Enter a valid email address to send the invoice to.");
+      return;
+    }
+    setInvoiceError("");
+    setInvoicingOrderId(order.id);
+    const response = await fetch("/api/admin/orders/invoice", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: order.id, email }),
+    }).catch(() => null);
+    setInvoicingOrderId(null);
+    if (!response?.ok) {
+      setInvoiceError((await response?.json().catch(() => null))?.error || "Unable to send invoice. Please try again.");
+      return;
+    }
+    setInvoiceOrder(null);
+    const updated = (await response.json()) as Order;
+    setData((current) => (current ? { ...current, orders: (current.orders as Order[]).map((item) => (item.id === updated.id ? updated : item)) } : current));
+    finishAdminAction(`Invoice sent to ${email}`);
   }
 
   async function completeOrder(order: Order, done: boolean) {
@@ -3826,6 +3965,26 @@ export default function AdminDashboard() {
             </form>
           </div>
         )}
+        {invoiceOrder && (
+          <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !invoicingOrderId) setInvoiceOrder(null); }}>
+            <form aria-labelledby="invoice-title" aria-modal="true" className="admin-confirm-modal" role="dialog" onSubmit={sendInvoice} noValidate>
+              <h2 id="invoice-title">Send invoice</h2>
+              <p>A PDF invoice with your bank details will be emailed to the address below.</p>
+              <label className="field">
+                <span>Email to send the invoice to</span>
+                <input type="email" autoFocus autoComplete="off" placeholder="name@example.com" maxLength={200} value={invoiceEmail} onChange={(event) => setInvoiceEmail(event.target.value)} disabled={!!invoicingOrderId} />
+              </label>
+              {invoiceError && <p className="admin-reply-error" role="alert">{invoiceError}</p>}
+              <div className="admin-confirm-actions">
+                <button className="btn btn-light" type="button" onClick={() => setInvoiceOrder(null)} disabled={!!invoicingOrderId}>Cancel</button>
+                <button className={`btn btn-dark admin-confirm-danger${invoicingOrderId ? " btn-loading" : ""}`} type="submit" disabled={!!invoicingOrderId}>
+                  {invoicingOrderId && <span className="btn-spinner" aria-hidden="true" />}
+                  Send invoice
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
         {(creatingOrder || editingOrder) && (
           <AdminCreateOrder
             products={managedProducts}
@@ -4368,6 +4527,7 @@ export default function AdminDashboard() {
 {order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
+{order.manual && <button role="menuitem" type="button" disabled={!!order.invoice || invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Invoice sent" : "Send invoice"}</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                             </div>
                           )}
@@ -4459,6 +4619,7 @@ export default function AdminDashboard() {
 {order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
+{order.manual && <button role="menuitem" type="button" disabled={!!order.invoice || invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Invoice sent" : "Send invoice"}</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                                     </div>
                                   )}
@@ -4588,6 +4749,7 @@ export default function AdminDashboard() {
 {order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
+{order.manual && <button role="menuitem" type="button" disabled={!!order.invoice || invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Invoice sent" : "Send invoice"}</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                                     </div>
                                   )}
@@ -5846,6 +6008,13 @@ export default function AdminDashboard() {
                 <div className="field"><label htmlFor="email-template-confirm-button">Button text</label><input id="email-template-confirm-button" maxLength={40} value={content.fields.subscribeButtonLabel || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, subscribeButtonLabel: event.target.value } })} /></div>
                 <div className="field"><label htmlFor="email-template-footer">Footer note</label><input id="email-template-footer" maxLength={200} value={content.fields.subscribeFooter || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, subscribeFooter: event.target.value } })} /></div>
               </>}
+              {template.key === "gift" && <>
+                {([["giftHeadline", "Headline", 140, false], ["giftSelfSubject", "Subject when buying for yourself", 140, false], ["giftSelfHeadline", "Headline when buying for yourself", 140, false], ["giftSelfBody", "Body copy when buying for yourself", 400, true], ["giftSteps", "How to use it (one step per line, leave blank to hide)", 400, true], ["giftButtonLabel", "Button text (leave blank for no button)", 40, false]] as const).map(([key, label, max, multiline]) => (
+                  <div className="field" key={key}><label htmlFor={`email-template-${key}`}>{label}</label>{multiline
+                    ? <textarea id={`email-template-${key}`} rows={key === "giftSteps" ? 4 : 3} maxLength={max} value={content.fields[key] ?? ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, [key]: event.target.value } })} />
+                    : <input id={`email-template-${key}`} maxLength={max} value={content.fields[key] ?? ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, [key]: event.target.value } })} />}</div>
+                ))}
+              </>}
               {template.key === "welcome" && <>
                 <div className="field"><label htmlFor="email-template-button-label">Button text (leave blank for no button)</label><input id="email-template-button-label" maxLength={60} value={content.fields.welcomeButtonLabel || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, welcomeButtonLabel: event.target.value } })} /></div>
                 <div className="field"><label htmlFor="email-template-button-url">Button link</label><input id="email-template-button-url" type="url" maxLength={300} value={content.fields.welcomeButtonUrl || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, welcomeButtonUrl: event.target.value } })} /></div>
@@ -5881,6 +6050,7 @@ export default function AdminDashboard() {
                         <CardSettings part="banner" begin={beginAdminAction} finish={finishAdminAction} initial={cardSettings} />
                       </Fragment>,
                     ],
+                    ["Gift card", <CardSettings key="gift" part="gift" begin={beginAdminAction} finish={finishAdminAction} initial={cardSettings} />],
                     ["Checkout", <MessageSettings key="checkout" begin={beginAdminAction} finish={finishAdminAction} initial={cardSettings} />],
                     ["Google listing", <CardSettings key="google" part="search" begin={beginAdminAction} finish={finishAdminAction} initial={cardSettings} />],
                   ]

@@ -139,3 +139,38 @@ export function giftInvalidMessageFrom(fields: Record<string, string> | undefine
 export function unavailableMessageFrom(fields: Record<string, string> | undefined) {
 	return fields?.unavailableMessage?.trim() || defaultUnavailableMessage;
 }
+
+export const defaultGiftIntro = "A little something sweet, whether it's for you or someone special. Simply enter the code at checkout, and any remaining balance stays on the card.";
+export const defaultGiftFeature = {
+	title: "The gift that never goes stale.",
+	body: "Let them choose their own box. Arrives instantly, with your note.",
+	tag: "Delivered by email",
+	button: "Choose an amount",
+	amounts: [["$25", "A box to share"], ["$50", "A little indulgence"], ["$100", "The full club experience"]] as [string, string][],
+};
+export const defaultGiftImages = ["/gift-card-paper.jpg", "/gift-card-2.jpg", "/gift-card-3.jpg"];
+
+// Gift card page: intro copy and hero photos, stored in the settings module.
+export function giftPageFrom(fields: Record<string, string> | undefined) {
+	let images: string[] = [];
+	try {
+		const parsed = JSON.parse(fields?.giftImages || "[]");
+		if (Array.isArray(parsed)) images = parsed.filter((image): image is string => typeof image === "string" && image.length > 0);
+	} catch {}
+	const list = images.length > 0 ? images : defaultGiftImages;
+	const pick = fields?.giftFeatureImage?.trim();
+	const feature = {
+		title: fields?.giftFeatureTitle?.trim() || defaultGiftFeature.title,
+		body: fields?.giftFeatureBody?.trim() || defaultGiftFeature.body,
+		tag: fields?.giftFeatureTag?.trim() || defaultGiftFeature.tag,
+		button: fields?.giftFeatureButton?.trim() || defaultGiftFeature.button,
+		amounts: defaultGiftFeature.amounts.map(([amount, note], index) => [
+			fields?.[`giftFeatureAmount${index + 1}`]?.trim() || amount,
+			fields?.[`giftFeatureNote${index + 1}`]?.trim() || note,
+		] as [string, string]),
+		image: pick && list.includes(pick) ? pick : list[2] ?? list[0],
+	};
+	const fee = Number(fields?.giftPhysicalFee);
+	const physicalFee = fields?.giftPhysicalFee?.trim() && Number.isFinite(fee) && fee >= 0 && fee <= 100 ? Math.round(fee * 100) / 100 : 5;
+	return { intro: fields?.giftIntro?.trim() || defaultGiftIntro, images: list, feature, physicalFee };
+}

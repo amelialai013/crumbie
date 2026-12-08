@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 type Component = { longText?: string; shortText?: string; types?: string[] };
-type Suggestion = { placeId: string; text: string; street: string; suburb: string; postcode: string };
+type Suggestion = { placeId: string; text: string; street: string; suburb: string; postcode: string; state: string };
 
 const ENDPOINT = "https://places.googleapis.com/v1";
 
@@ -23,7 +23,9 @@ export async function GET(req: Request) {
 	const apiKey = process.env.GOOGLE_PLACES_API_KEY;
 	if (!apiKey) return NextResponse.json({ enabled: false }, { status: 503 });
 
-	const input = (new URL(req.url).searchParams.get("input") || "").trim().slice(0, 120);
+	const params = new URL(req.url).searchParams;
+	const anyState = params.get("any") === "1";
+	const input = (params.get("input") || "").trim().slice(0, 120);
 	if (input.length < 3) return NextResponse.json({ suggestions: [] });
 
 	try {
@@ -53,8 +55,8 @@ export async function GET(req: Request) {
 					if (!details.ok) return null;
 					const place = (await details.json()) as { addressComponents?: Component[] };
 					const address = parse(place.addressComponents || []);
-					if (!address || address.state !== "VIC" || !address.suburb || !address.postcode) return null;
-					return { placeId: prediction.placeId, text: prediction.text?.text || "", street: address.street, suburb: address.suburb, postcode: address.postcode };
+					if (!address || (!anyState && address.state !== "VIC") || !address.state || !address.suburb || !address.postcode) return null;
+					return { placeId: prediction.placeId, text: prediction.text?.text || "", street: address.street, suburb: address.suburb, postcode: address.postcode, state: address.state };
 				} catch {
 					return null;
 				}

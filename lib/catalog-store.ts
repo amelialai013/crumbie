@@ -1,6 +1,6 @@
 import "server-only";
 import { products as catalogProducts, pickupDates as catalogPickupDates, productSlugFromName, type PickupDate, type Product } from "@/lib/catalog";
-import { cardOptionFrom, countdownFrom, customOrderCopyFrom, exploreCopyFrom, galleryCopyFrom, galleryImagesFrom, landingFrom, promoFrom, unavailableMessageFrom, giftInvalidMessageFrom, type CardOption } from "@/lib/card";
+import { cardOptionFrom, countdownFrom, customOrderCopyFrom, exploreCopyFrom, galleryCopyFrom, galleryImagesFrom, giftPageFrom, landingFrom, promoFrom, unavailableMessageFrom, giftInvalidMessageFrom, type CardOption } from "@/lib/card";
 import { deliveryFrom, type DeliveryOption } from "@/lib/delivery";
 import { getRecord, listRecords } from "@/lib/store";
 
@@ -135,4 +135,9 @@ export async function getSearchImage() {
 export async function getHeroImage() {
   const settings = await getRecord<{ fields?: Record<string, string> }>("content", "settings");
   return settings?.fields?.heroImage?.trim() || "/hero-default.jpg";
+}
+
+export async function getGiftPage() {
+  const settings = await getRecord<{ fields?: Record<string, string> }>("content", "settings");
+  return giftPageFrom(settings?.fields);
 }

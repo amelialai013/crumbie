@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { sendOrderConfirmation, sendOrderNotification } from "@/lib/email";
-import { spendGiftCard } from "@/lib/gift-cards";
+import { sendGiftCardEmail, sendOrderConfirmation, sendOrderNotification } from "@/lib/email";
+import { createGiftCard, spendGiftCard } from "@/lib/gift-cards";
 import { getRecord, saveRecord, setRecord } from "@/lib/store";
 
-type Pending = { id: string; lines: Array<Record<string, unknown>>; card?: { label: string; price: number; quantity?: number; names?: string[]; messages?: string[]; products?: string[] } | null; fulfilment?: "pickup" | "delivery"; delivery?: { name: string; street: string; suburb: string; postcode: string; source?: "autofill" | "manual" } | null; deliveryFee?: number; deliverySlot?: { date: string; window: string } | null; giftCard?: { id: string; code: string; cents: number } | null; createdAt: string };
+type GiftPurchase = { cents: number; physical?: boolean; address?: string; forSelf: boolean; recipientName: string; recipientEmail: string; message: string; senderName: string };
+type Pending = { id: string; type?: "gift-card"; giftPurchase?: GiftPurchase; lines: Array<Record<string, unknown>>; card?: { label: string; price: number; quantity?: number; names?: string[]; messages?: string[]; products?: string[] } | null; fulfilment?: "pickup" | "delivery"; delivery?: { name: string; street: string; suburb: string; postcode: string; source?: "autofill" | "manual" } | null; deliveryFee?: number; deliverySlot?: { date: string; window: string } | null; giftCard?: { id: string; code: string; cents: number } | null; createdAt: string };
 
 export async function POST(req: Request) {
 	if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_WEBHOOK_SECRET) {
@@ -32,7 +33,20 @@ export async function POST(req: Request) {
 			const existing = await getRecord("stripe-event", event.id);
 			if (!existing) {
 				const pending = await getRecord<Pending>("pending-checkout", pendingId);
-				if (pending) {
+				if (pending?.type === "gift-card" && pending.giftPurchase) {
+					const gift = pending.giftPurchase;
+					const buyer = session.customer_details?.email || "";
+					const posting = gift.physical ? ` — PHYSICAL card, post to ${(gift.address || "").replace(/\s*\n\s*/g, ", ")}` : "";
+					const card = await createGiftCard({ cents: gift.cents, note: `Purchased online by ${session.customer_details?.name || buyer || "a customer"}${gift.forSelf ? " (for themselves)" : ` for ${gift.recipientName || gift.recipientEmail}`}${posting}` });
+					await setRecord("stripe-event", event.id, { id: event.id, processedAt: new Date().toISOString() });
+					const to = gift.forSelf ? buyer : gift.recipientEmail;
+					try {
+						if (to) await sendGiftCardEmail({ to, code: card.code, cents: gift.cents, recipientName: gift.recipientName, senderName: gift.senderName || session.customer_details?.name || "", message: gift.message, forSelf: gift.forSelf });
+						if (!gift.forSelf && buyer) await sendGiftCardEmail({ to: buyer, code: card.code, cents: gift.cents, forSelf: true });
+					} catch (error) {
+						console.error("Unable to send gift card email", error);
+					}
+				} else if (pending) {
 					const order = {
 						id: crypto.randomUUID(),
 						stripeSessionId: session.id,

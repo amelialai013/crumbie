@@ -2,8 +2,9 @@ import { productCardImage, productCardIsPhoto } from "@/lib/catalog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import ProductCookieImage from "@/components/product-cookie-image";
+import GiftCardFeature from "@/components/gift-card-feature";
 import PromoBanner from "@/components/promo-banner";
-import { getCustomOrderCopy, getProducts, getPromo } from "@/lib/catalog-store";
+import { getCustomOrderCopy, getGiftPage, getProducts, getPromo } from "@/lib/catalog-store";
 
 export const metadata: Metadata = { title: "Crumbs", description: "Browse Club Crumbie small-batch cookie boxes and order for pickup in Ivanhoe, Victoria." };
 
@@ -11,6 +12,7 @@ export default async function Crumbs() {
   const products = await getProducts();
   const promo = await getPromo();
   const custom = await getCustomOrderCopy();
+  const gift = await getGiftPage();
   const featured = promo ? products.find((product) => product.id === promo.productId) : undefined;
   const gridProducts = featured ? products.filter((product) => product.id !== featured.id) : products;
   return (
@@ -58,6 +60,7 @@ export default async function Crumbs() {
               </Link>
             ))}
           </div>
+          <GiftCardFeature feature={gift.feature} />
           <div className="explore-crumbs custom-order-banner">
             <div className="explore-crumbs-copy">
               <h2>{custom.title}</h2>
