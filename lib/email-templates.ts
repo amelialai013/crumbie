@@ -103,3 +103,8 @@ export const emailWrapStyle = "background:#ffffff;color-scheme:light only;";
 export function emailLogoHtml(extraStyle = "") {
 	return `<style>:root{color-scheme:light only;supported-color-schemes:light;}</style><img src="${logoBase}/club-crumbie-logo-transparent.png" alt="Club Crumbie" width="136" height="13" style="${logoImgStyle}${extraStyle}" />`;
 }
+
+// Compact symbol used only in reply signatures.
+export function emailSignatureLogoHtml() {
+ return `<img src="${logoBase}/club-crumbie-signature-symbol-1-294.png" alt="" role="presentation" width="40" height="40" style="display:block;width:40px;height:40px;max-width:100%;border:0;" />`;
+}

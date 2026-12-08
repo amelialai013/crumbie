@@ -3,7 +3,7 @@ import { sendGmailReply } from "@/lib/gmail-sender";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Resend } from "resend";
-import { emailLogoHtml, emailWrapStyle, welcomeDefaults, giftDefaults, enquiryTypeLabels, withEnquiryType, withPickupAddress } from "@/lib/email-templates";
+import { emailSignatureLogoHtml, emailLogoHtml, emailWrapStyle, welcomeDefaults, giftDefaults, enquiryTypeLabels, withEnquiryType, withPickupAddress } from "@/lib/email-templates";
 import { enquiryMailbox, enquiryReference, notificationRecipients } from "@/lib/enquiry-mail";
 import { threadToken } from "@/lib/enquiry-thread";
 import { formatPickupDate } from "@/lib/format-date";
@@ -112,7 +112,7 @@ async function linkedSubject(id: string, subject: string) {
 }
 
 const signatureText = "\n\nClub Crumbie\nclubcrumbieadmin@gmail.com\nclubcrumbie.com\nInstagram: instagram.com/clubcrumbie\nTikTok: tiktok.com/@clubcrumbie\nFacebook: facebook.com/clubcrumbie";
-const signatureHtml = `<table cellpadding="0" cellspacing="0" border="0" width="320" style="width:320px;max-width:100%;border-collapse:collapse;font-family:Helvetica,Arial,sans-serif;margin-top:28px;"><tr><td style="padding:0 0 14px;"><a href="https://clubcrumbie.com" style="text-decoration:none;">${emailLogoHtml()}</a></td></tr><tr><td style="padding:0;font-size:14px;line-height:21px;color:#1A140D;"><div style="font-size:14px;line-height:21px;font-weight:bold;padding-bottom:4px;">Club Crumbie</div><a href="mailto:clubcrumbieadmin@gmail.com" style="color:#1A140D;text-decoration:none;">clubcrumbieadmin@gmail.com</a><br /><a href="https://clubcrumbie.com" style="color:#1A140D;text-decoration:none;">clubcrumbie.com</a><div style="padding-top:12px;font-size:13px;line-height:20px;"><a href="https://instagram.com/clubcrumbie" style="color:#1A140D;text-decoration:underline;">Instagram</a>&nbsp;&nbsp;&nbsp; <a href="https://tiktok.com/@clubcrumbie" style="color:#1A140D;text-decoration:underline;">TikTok</a>&nbsp;&nbsp;&nbsp; <a href="https://facebook.com/clubcrumbie" style="color:#1A140D;text-decoration:underline;">Facebook</a></div></td></tr></table>`;
+const signatureHtml = `<table cellpadding="0" cellspacing="0" border="0" width="320" style="width:320px;max-width:100%;border-collapse:collapse;font-family:Helvetica,Arial,sans-serif;margin-top:28px;"><tr><td style="padding:0 0 14px;"><a href="https://clubcrumbie.com" style="text-decoration:none;">${emailSignatureLogoHtml()}</a></td></tr><tr><td style="padding:0;font-size:14px;line-height:21px;color:#1A140D;"><div style="font-size:14px;line-height:21px;font-weight:bold;padding-bottom:4px;">Club Crumbie</div><a href="mailto:clubcrumbieadmin@gmail.com" style="color:#1A140D;text-decoration:none;">clubcrumbieadmin@gmail.com</a><br /><a href="https://clubcrumbie.com" style="color:#1A140D;text-decoration:none;">clubcrumbie.com</a><div style="padding-top:12px;font-size:13px;line-height:20px;"><a href="https://instagram.com/clubcrumbie" style="color:#1A140D;text-decoration:underline;">Instagram</a>&nbsp;&nbsp;&nbsp; <a href="https://tiktok.com/@clubcrumbie" style="color:#1A140D;text-decoration:underline;">TikTok</a>&nbsp;&nbsp;&nbsp; <a href="https://facebook.com/clubcrumbie" style="color:#1A140D;text-decoration:underline;">Facebook</a></div></td></tr></table>`;
 
 function escapeHtml(value: string) {
 	return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
