@@ -46,7 +46,7 @@ export async function POST(req: Request) {
 		});
 		const sent = { number, to: parsed.data.email, sentAt: issued.toISOString() };
 		const prior = (order as { invoices?: typeof sent[] }).invoices ?? (order.invoice ? [order.invoice] : []);
-		const updated = { ...order, invoice: sent, invoices: [...prior, sent] };
+		const updated = { ...order, paidAt: null, invoice: sent, invoices: [...prior, sent] };
 		await setRecord("order", parsed.data.id, updated);
 		return NextResponse.json(updated);
 	} catch (error) {

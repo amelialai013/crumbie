@@ -50,6 +50,7 @@ type Order = {
   deliverySlot?: { date?: string; window?: string };
   delivery?: { name?: string; street?: string; suburb?: string; postcode?: string; source?: "autofill" | "manual" };
   paymentStatus?: string;
+  paidAt?: string | null;
   notes?: string;
   completedAt?: string | null;
   amountTotal?: number | null;
@@ -2467,6 +2468,7 @@ export default function AdminDashboard() {
   const [orderCardFilter, setOrderCardFilter] = useState("all");
   const [orderAddressFilter, setOrderAddressFilter] = useState("all");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [orderPaymentFilter, setOrderPaymentFilter] = useState("all");
   const [enquiryTypeFilter, setEnquiryTypeFilter] = useState("all");
   const [enquiryStatusFilter, setEnquiryStatusFilter] = useState("all");
   const [enquirySort, setEnquirySort] = useState("newest");
@@ -2877,6 +2879,29 @@ export default function AdminDashboard() {
     const updated = (await response.json()) as Order;
     setData((current) => (current ? { ...current, orders: (current.orders as Order[]).map((item) => (item.id === updated.id ? updated : item)) } : current));
     finishAdminAction(`Invoice ${order.invoice ? "resent" : "sent"} to ${email}`);
+  }
+
+  function awaitingPayment(order: Order) {
+    return !!order.invoice && !order.paidAt;
+  }
+
+  async function markPaid(order: Order) {
+    if (!order.id) return;
+    setOrderMenuId(null);
+    const response = await fetch("/api/admin/orders/paid", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: order.id, paid: true }),
+    }).catch(() => null);
+    const result = response?.ok ? ((await response.json().catch(() => null)) as { value: string | null } | null) : null;
+    if (!result) {
+      finishAdminAction("Unable to update order. Please try again.");
+      return;
+    }
+    setData((current) =>
+      current ? { ...current, orders: (current.orders as Order[]).map((item) => (item.id === order.id ? { ...item, paidAt: result.value } : item)) } : current,
+    );
+    finishAdminAction("Marked as paid");
   }
 
   async function completeOrder(order: Order, done: boolean) {
@@ -4383,6 +4408,8 @@ export default function AdminDashboard() {
             if (orderCollectionFilter !== "all" && !orderModes(o).has(orderCollectionFilter as "pickup" | "delivery")) return false;
             if (orderStatusFilter === "completed" && !isOrderDone(o)) return false;
             if (orderStatusFilter === "open" && isOrderDone(o)) return false;
+            if (orderPaymentFilter === "unpaid" && !awaitingPayment(o)) return false;
+            if (orderPaymentFilter === "paid" && awaitingPayment(o)) return false;
             if (orderAddressFilter === "autofill" && o.delivery?.source === "manual") return false;
             if (orderAddressFilter === "autofill" && !o.delivery) return false;
             if (orderAddressFilter === "manual" && o.delivery?.source !== "manual") return false;
@@ -4466,7 +4493,21 @@ export default function AdminDashboard() {
                 onChange={setOrderStatusFilter}
               />
             </div>
-            {(orderCollectionFilter !== "all" || orderCardFilter !== "all" || orderAddressFilter !== "all" || orderStatusFilter !== "all") && (
+            <div className="admin-enquiry-filter">
+              <span id="order-payment-filter-label">Payment</span>
+              <PremiumSelect
+                labelId="order-payment-filter-label"
+                value={orderPaymentFilter}
+                options={[
+                  { value: "all", label: "All payments" },
+                  { value: "unpaid", label: "Unpaid" },
+                  { value: "paid", label: "Paid" },
+                ]}
+                placeholder="All payments"
+                onChange={setOrderPaymentFilter}
+              />
+            </div>
+            {(orderCollectionFilter !== "all" || orderCardFilter !== "all" || orderAddressFilter !== "all" || orderStatusFilter !== "all" || orderPaymentFilter !== "all") && (
               <button
                 type="button"
                 className="admin-filter-reset"
@@ -4475,6 +4516,7 @@ export default function AdminDashboard() {
                   setOrderCardFilter("all");
                   setOrderAddressFilter("all");
                   setOrderStatusFilter("all");
+                  setOrderPaymentFilter("all");
                 }}
               >
                 Reset filters
@@ -4495,7 +4537,7 @@ export default function AdminDashboard() {
             <tbody>
               {visibleOrders.length ? (
                 visibleOrders.map((order) => (
-                  <tr key={order.id} className={isOrderDone(order) ? "is-completed" : undefined}>
+                  <tr key={order.id} className={[isOrderDone(order) ? "is-completed" : "", awaitingPayment(order) ? "is-awaiting-payment" : ""].filter(Boolean).join(" ") || undefined}>
                     <td data-label="Completed" className="admin-status-col">
                       {isOrderDone(order) ? (
                         <svg className="admin-status-tick" aria-label="Completed" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
@@ -4542,6 +4584,7 @@ export default function AdminDashboard() {
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
+{awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                             </div>
                           )}
@@ -4592,7 +4635,7 @@ export default function AdminDashboard() {
                       {pickups.map((order) => {
                         const lines = (order.lines || []).filter((line) => line.pickupDate === date && isPickupLine(order, line));
                         return (
-                          <tr key={order.id} className={isOrderDone(order) ? "is-completed" : undefined}>
+                          <tr key={order.id} className={[isOrderDone(order) ? "is-completed" : "", awaitingPayment(order) ? "is-awaiting-payment" : ""].filter(Boolean).join(" ") || undefined}>
                             <td data-label="Completed" className="admin-status-col">
 {isOrderDone(order) ? (
 <svg className="admin-status-tick" aria-label="Completed" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
@@ -4634,6 +4677,7 @@ export default function AdminDashboard() {
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
+{awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                                     </div>
                                   )}
@@ -4693,7 +4737,7 @@ export default function AdminDashboard() {
                         {route.map(({ order, stop }, index) => (
                           <tr
                             key={order.id ?? index}
-                            className={[isOrderDone(order) ? "is-completed" : "", dragStopId === order.id ? "is-dragging" : "", dragOverStopId === order.id && dragStopId !== order.id ? "is-drop-target" : ""].filter(Boolean).join(" ") || undefined}
+                            className={[isOrderDone(order) ? "is-completed" : "", awaitingPayment(order) ? "is-awaiting-payment" : "", dragStopId === order.id ? "is-dragging" : "", dragOverStopId === order.id && dragStopId !== order.id ? "is-drop-target" : ""].filter(Boolean).join(" ") || undefined}
                             draggable={!!dragStopId && dragStopId === order.id}
                             onDragStart={(event) => event.dataTransfer.setData("text/plain", order.id ?? "")}
                             onDragOver={(event) => {
@@ -4764,6 +4808,7 @@ export default function AdminDashboard() {
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
+{awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                                     </div>
                                   )}

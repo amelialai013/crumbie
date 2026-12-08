@@ -9983,3 +9983,5 @@ main > .section.admin-section > .shell { min-width: 0; }
 .gift-address .premium-select-trigger:hover, .gift-address .premium-select.open .premium-select-trigger { border-color: #c9ad94; background-color: rgba(239, 205, 170, .04); }
 .gift-address { position: relative; z-index: 30; }
 .gift-address .premium-select.open { z-index: 50; }
+
+.admin-stack-table tr.is-awaiting-payment td { background: rgba(201, 173, 148, .09); }
