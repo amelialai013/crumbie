@@ -106,5 +106,5 @@ export function emailLogoHtml(extraStyle = "") {
 
 // Compact symbol used only in reply signatures.
 export function emailSignatureLogoHtml() {
- return `<img src="${logoBase}/club-crumbie-signature-symbol-transparent-1-294.png" alt="" role="presentation" width="40" height="40" style="display:block;width:40px;height:40px;max-width:100%;border:0;" />`;
+ return `<img src="${logoBase}/club-crumbie-signature-symbol-transparent-1-294.png" alt="" role="presentation" width="28" height="28" style="display:block;width:28px;height:28px;max-width:100%;border:0;" />`;
 }
