@@ -3,6 +3,17 @@ import RevealImage from "@/components/reveal-image";
 
 import type { giftPageFrom } from "@/lib/card";
 
+function splitTitle(title: string) {
+	const words = title.split(" ");
+	if (words.length < 2) return [title];
+	let best = 1, diff = Infinity;
+	for (let i = 1; i < words.length; i++) {
+		const d = Math.abs(words.slice(0, i).join(" ").length - words.slice(i).join(" ").length);
+		if (d < diff) { diff = d; best = i; }
+	}
+	return [words.slice(0, best).join(" "), words.slice(best).join(" ")];
+}
+
 export default function GiftCardFeature({ feature }: { feature: ReturnType<typeof giftPageFrom>["feature"] }) {
 	const { image, tag, title, body, amounts, button } = feature;
 	return (
@@ -12,7 +23,7 @@ export default function GiftCardFeature({ feature }: { feature: ReturnType<typeo
 				<span className="gift-feature-tag">{tag}</span>
 			</div>
 			<div className="gift-feature-copy">
-				<h2>{title}</h2>
+				<h2>{splitTitle(title).map((line, i) => <span key={i} style={{ display: "block" }}>{line}</span>)}</h2>
 				<p>{body}</p>
 				<ul>
 					{amounts.map(([amount, note]) => (
