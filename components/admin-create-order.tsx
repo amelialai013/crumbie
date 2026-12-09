@@ -36,9 +36,12 @@ function NumberInput({ id, value, onChange, min, max, step = 1 }: { id: string; 
   );
 }
 
-function initialFromOrder(order: Record<string, any>, pickupDates: DateOption[], deliveryDates: DateOption[]) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyRec = Record<string, any>;
+
+function initialFromOrder(order: AnyRec, pickupDates: DateOption[], deliveryDates: DateOption[]) {
   const isDelivery = order.fulfilment === "delivery";
-  const lines: Line[] = (order.lines ?? []).map((line: Record<string, any>) => {
+  const lines: Line[] = (order.lines ?? []).filter((line: AnyRec) => line.fulfilment !== "gift").map((line: AnyRec) => {
     const base = emptyLine();
     base.quantity = String(line.quantity ?? 1);
     if (line.productId === CUSTOM) {
@@ -123,6 +126,7 @@ export default function AdminCreateOrder({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [restoring, setRestoring] = useState(false);
 
   function searchAddress(value: string) {
     setPickedText(null);
@@ -205,6 +209,21 @@ export default function AdminCreateOrder({
   }
   const fc = (key: string, extra = "") => `field${extra ? ` ${extra}` : ""}${submitted && invalid.has(key) ? " has-error" : ""}`;
 
+  async function restore() {
+    if (saving || restoring || !order?.id) return;
+    setError("");
+    setRestoring(true);
+    const response = await fetch("/api/admin/orders/restore", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: order.id }),
+    }).catch(() => null);
+    const result = await response?.json().catch(() => null);
+    setRestoring(false);
+    if (!response?.ok || !result) return setError(result?.error || "Unable to restore the order");
+    onCreated(result);
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (saving) return;
@@ -260,13 +279,13 @@ export default function AdminCreateOrder({
           </button>
         </div>
         <div className="admin-order-scroll">
-        <p className="admin-create-order-note">{editing ? "Updates this order. No emails are sent." : "Adds an order without taking payment. No emails are sent."}</p>
+        <p className="admin-create-order-note">{editing ? (order?.manual ? "Updates this order. No emails are sent." : "Overrides this Stripe order. The payment itself isn't changed and no emails are sent. Use Restore to default to undo.") : "Adds an order without taking payment. No emails are sent."}</p>
 
         <div className="admin-create-order-grid">
           <div className={fc("name")}>
             <label htmlFor="co-name">Name</label>
             <input id="co-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-          {submitted && invalid.has("name") && <p className="field-error" role="alert">Enter the customer's name</p>}
+          {submitted && invalid.has("name") && <p className="field-error" role="alert">Enter the customer&apos;s name</p>}
 </div>
           <div className="field">
             <label htmlFor="co-email">Email (optional)</label>
@@ -476,6 +495,9 @@ export default function AdminCreateOrder({
         </div>
         <div className="admin-confirm-actions admin-create-order-footer">
           <span className="admin-create-order-total">Total {money(subtotal + fee)}</span>
+          {Boolean(order?.original) && (
+            <button className="btn btn-light" type="button" onClick={() => void restore()} disabled={saving || restoring}>{restoring ? "Restoring..." : "Restore to default"}</button>
+          )}
           <button className="btn btn-light" type="button" onClick={onClose} disabled={saving}>Cancel</button>
           <button className={`btn btn-dark${saving ? " btn-loading" : ""}`} type="submit" disabled={saving}>{saving && <span className="btn-spinner" aria-hidden="true" />}{editing ? "Save changes" : "Create order"}</button>
         </div>

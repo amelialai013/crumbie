@@ -91,7 +91,7 @@ export async function renderInvoicePdf(input: InvoiceInput) {
 	const continuePage = () => {
 		page = pdf.addPage([W, H]);
 		text(`Invoice No. ${input.number} (continued)`, M, H - 60, 9, sans, soft);
-		let top = H - 94;
+		const top = H - 94;
 		label("Item", M, top);
 		right("Qty", qtyX, top, 9, sans, soft);
 		right("Amount", W - M, top, 9, sans, soft);

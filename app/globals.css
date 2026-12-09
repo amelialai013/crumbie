@@ -10259,3 +10259,31 @@ a.product-card .product-card-body { padding-top: 36px; }
   .admin-orders-table.admin-orders-table th:last-child, .admin-orders-table.admin-orders-table td:last-child { padding-right: 0; }
   .admin-orders-table.admin-orders-table td.admin-order-customer strong, .admin-orders-table.admin-orders-table td.admin-order-customer span, .admin-orders-table.admin-orders-table td.admin-order-items strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+@media (min-width: 761px) {
+  .admin-orders-table.admin-orders-table th:nth-child(1), .admin-orders-table.admin-orders-table td:nth-child(1) { width: 56px; padding-right: 0; overflow: visible; text-overflow: clip; }
+}
+
+.admin-enquiry-filters.admin-schedule-filters { margin: 28px 0 4px; }
+
+.admin-create-order .admin-create-order-wide > .co-address-toggle { margin-top: -22px; }
+
+.admin-enquiry-filters.admin-schedule-filters { margin-top: 0; padding-top: 28px; }
+
+.admin-enquiry-filters.admin-window-filters { margin-bottom: 0; padding-bottom: 24px; }
+
+.admin-enquiry-filters.admin-schedule-filters { padding-top: 20px; }
+
+.admin-enquiry-filters.admin-schedule-filters { padding-top: 12px; }
+
+table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(1) { width: 56px !important; padding-right: 0 !important; overflow: visible !important; text-overflow: clip !important; }
+table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) { width: 56px !important; padding-right: 0 !important; }
+
+@media (min-width: 761px) {
+  table.admin-orders-table.admin-orders-table.admin-orders-table td.admin-status-col { text-align: center !important; padding-left: 0 !important; vertical-align: middle; }
+  table.admin-orders-table td.admin-status-col > .admin-status-tick, table.admin-orders-table td.admin-status-col > .admin-status-dash, table.admin-orders-table td.admin-status-col > .admin-unpaid-dot { display: inline-block; vertical-align: middle; margin: 0 auto; width: 18px; height: 18px; line-height: 18px; text-align: center; }
+  table.admin-orders-table.admin-orders-table th.admin-status-col { text-align: center; padding-left: 0; }
+}
+@media (min-width: 761px) {
+  table.admin-orders-table td.admin-status-col > .admin-unpaid-dot { width: 10px; height: 10px; margin: 0 4px; }
+}

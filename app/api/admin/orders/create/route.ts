@@ -61,9 +61,11 @@ export async function POST(req: Request) {
 	if (input.id) {
 		existing = await getRecord<Record<string, unknown>>("order", input.id);
 		if (!existing) return NextResponse.json({ error: "Order not found" }, { status: 404 });
-		if (!existing.manual) return NextResponse.json({ error: "Only manual orders can be edited" }, { status: 400 });
 	}
-	const oldLines = (existing?.lines as Array<Record<string, unknown>> | undefined) ?? [];
+	const stripeOrder = Boolean(existing && !existing.manual);
+	const allOldLines = (existing?.lines as Array<Record<string, unknown>> | undefined) ?? [];
+	const giftLines = stripeOrder ? allOldLines.filter((line) => line.fulfilment === "gift") : [];
+	const oldLines = stripeOrder ? allOldLines.filter((line) => line.fulfilment !== "gift") : allOldLines;
 
 	const lines = [];
 	for (const [lineIndex, line] of input.lines.entries()) {
@@ -94,6 +96,38 @@ export async function POST(req: Request) {
 	const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
 	const deliveryFee = input.fulfilment === "delivery" ? input.deliveryFee : 0;
 	const pickupFee = input.fulfilment === "pickup" ? input.pickupFee : 0;
+	if (existing && stripeOrder) {
+		const original = (existing.original as Record<string, unknown> | undefined) ?? {
+			customer: existing.customer,
+			lines: existing.lines,
+			fulfilment: existing.fulfilment,
+			delivery: existing.delivery ?? null,
+			deliverySlot: existing.deliverySlot ?? null,
+			notes: existing.notes ?? "",
+		};
+		const delivery =
+			input.fulfilment === "delivery" && input.delivery
+				? { ...((existing.delivery as Record<string, unknown> | null) ?? {}), ...input.delivery, name: input.delivery.name || input.name }
+				: null;
+		const edited = {
+			...existing,
+			notes: input.notes,
+			customer: { ...((existing.customer as Record<string, unknown>) ?? {}), name: input.name, email: input.email, phone: input.phone },
+			lines: [...lines, ...giftLines],
+			fulfilment: input.fulfilment,
+			delivery,
+			deliverySlot,
+			original,
+			editedAt: new Date().toISOString(),
+		};
+		try {
+			await setRecord("order", existing.id as string, edited);
+		} catch {
+			return NextResponse.json({ error: "Unable to save the order" }, { status: 503 });
+		}
+		return NextResponse.json(edited);
+	}
+
 	const order = {
 		...(existing ?? {}),
 		id: input.id ?? crypto.randomUUID(),

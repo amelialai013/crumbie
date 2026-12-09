@@ -2471,10 +2471,6 @@ export default function AdminDashboard() {
   const [invoiceDue, setInvoiceDue] = useState("");
   const [dueCalOpen, setDueCalOpen] = useState(false);
   const [invoiceError, setInvoiceError] = useState("");
-  const [noteOrderId, setNoteOrderId] = useState<string | null>(null);
-  const [noteDraft, setNoteDraft] = useState("");
-  const [noteSaving, setNoteSaving] = useState(false);
-  const [noteError, setNoteError] = useState("");
   const [emailingOrderId, setEmailingOrderId] = useState<string | null>(null);
   const [orderEmailSubject, setOrderEmailSubject] = useState("");
   const [orderEmailMessage, setOrderEmailMessage] = useState("");
@@ -2509,11 +2505,11 @@ export default function AdminDashboard() {
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [orderPendingDeletion, setOrderPendingDeletion] = useState<Order | null>(null);
   const [deletingOrder, setDeletingOrder] = useState(false);
-  const [pickupFilter, setPickupFilter] = useState<PickupFilter>("all");
+  const [pickupFilter, setPickupFilter] = useState<PickupFilter>("open");
   const [dragStopId, setDragStopId] = useState<string | null>(null);
   const [dragOverStopId, setDragOverStopId] = useState<string | null>(null);
   const [scheduleStatusFilter, setScheduleStatusFilter] = useState("all");
-  const [scheduleFilter, setScheduleFilter] = useState<"all" | "current" | "past">("all");
+  const [scheduleFilter, setScheduleFilter] = useState<"all" | "current" | "past">("current");
   const [managedDeliveryDates, setManagedDeliveryDates] = useState<PickupDate[]>([]);
   const deliveryTab = tab === "delivery windows";
   const dateNoun = deliveryTab ? "delivery" : "pickup";
@@ -3050,36 +3046,6 @@ export default function AdminDashboard() {
       document.removeEventListener("keydown", closeMenu);
     };
   }, [orderMenuId]);
-
-  function openOrderNote(order: Order) {
-    setOrderMenuId(null);
-    setNoteOrderId(order.id ?? null);
-    setNoteDraft(order.notes ?? "");
-    setNoteError("");
-  }
-
-  function closeOrderNote() {
-    if (noteSaving) return;
-    setNoteOrderId(null);
-  }
-
-  async function saveOrderNote(event: React.FormEvent) {
-    event.preventDefault();
-    if (!noteOrderId || noteSaving) return;
-    setNoteSaving(true);
-    setNoteError("");
-    const response = await fetch("/api/admin/orders/notes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: noteOrderId, notes: noteDraft }),
-    }).catch(() => null);
-    const result = response?.ok ? ((await response.json().catch(() => null)) as { notes: string } | null) : null;
-    setNoteSaving(false);
-    if (!result) return setNoteError("Unable to save note");
-    setData((current) => (current ? { ...current, orders: (current.orders as Order[]).map((item) => (item.id === noteOrderId ? { ...item, notes: result.notes } : item)) } : current));
-    setNoteOrderId(null);
-    finishAdminAction(result.notes ? "Note saved" : "Note removed");
-  }
 
   function openOrderEmail(order: Order) {
     setOrderMenuId(null);
@@ -3837,21 +3803,21 @@ export default function AdminDashboard() {
   const scheduleStatusMatch = (order: Order) => scheduleStatusFilter === "all" || (scheduleStatusFilter === "completed") === isOrderDone(order);
   const scheduleTabs = (kind: string) => (
     <>
-    <div className="admin-filter-tabs" role="tablist" aria-label={`${kind} schedule filters`}>
-      {(["all", "current", "past"] as const).map((filter) => (
-        <button
-          key={filter}
-          className={scheduleFilter === filter ? "active" : ""}
-          type="button"
-          role="tab"
-          aria-selected={scheduleFilter === filter}
-          onClick={() => setScheduleFilter(filter)}
-        >
-          {filter === "all" ? `All ${kind} schedules` : filter === "current" ? `Current ${kind} schedules` : `Past ${kind} schedules`}
-        </button>
-      ))}
-    </div>
-    <div className="admin-enquiry-filters">
+    <div className="admin-enquiry-filters admin-schedule-filters">
+      <div className="admin-enquiry-filter">
+        <span id={`${kind}-schedule-filter-label`}>Schedule</span>
+        <PremiumSelect
+          labelId={`${kind}-schedule-filter-label`}
+          value={scheduleFilter}
+          options={[
+            { value: "current", label: "Current schedules" },
+            { value: "past", label: "Past schedules" },
+            { value: "all", label: "All schedules" },
+          ]}
+          placeholder={"Current schedules"}
+          onChange={(value) => setScheduleFilter(value as "all" | "current" | "past")}
+        />
+      </div>
       <div className="admin-enquiry-filter">
         <span id={`${kind}-status-filter-label`}>Status</span>
         <PremiumSelect
@@ -3866,8 +3832,8 @@ export default function AdminDashboard() {
           onChange={setScheduleStatusFilter}
         />
       </div>
-      {scheduleStatusFilter !== "all" && (
-        <button type="button" className="admin-filter-reset" onClick={() => setScheduleStatusFilter("all")}>Reset filters</button>
+      {(scheduleStatusFilter !== "all" || scheduleFilter !== "current") && (
+        <button type="button" className="admin-filter-reset" onClick={() => { setScheduleStatusFilter("all"); setScheduleFilter("current"); }}>Reset filters</button>
       )}
     </div>
     </>
@@ -4290,27 +4256,6 @@ export default function AdminDashboard() {
             </div>
           );
         })()}
-        {noteOrderId && (() => {
-          const order = orders.find((item) => item.id === noteOrderId);
-          if (!order) return null;
-          return (
-            <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeOrderNote(); }}>
-              <form aria-labelledby="order-note-title" aria-modal="true" className="admin-confirm-modal admin-reply-modal" role="dialog" onSubmit={saveOrderNote} noValidate>
-                <h2 id="order-note-title">{order.notes ? "Edit note" : "Add note"}</h2>
-                <p>Order <strong>{order.id ? order.id.slice(0, 8).toUpperCase() : "—"}</strong> · {order.customer?.name || "Customer"}</p>
-                <label className="field">
-                  <span>Note</span>
-                  <textarea value={noteDraft} rows={6} maxLength={1000} onChange={(event) => { setNoteDraft(event.target.value); setNoteError(""); }} disabled={noteSaving} autoFocus />
-                </label>
-                {noteError && <p className="admin-reply-error" role="alert">{noteError}</p>}
-                <div className="admin-confirm-actions">
-                  <button className="btn btn-light" type="button" onClick={closeOrderNote} disabled={noteSaving}>Cancel</button>
-                  <button className={`btn btn-dark${noteSaving ? " btn-loading" : ""}`} type="submit" disabled={noteSaving}>{noteSaving && <span className="btn-spinner" aria-hidden="true" />}Save note</button>
-                </div>
-              </form>
-            </div>
-          );
-        })()}
         {viewOrderId && (() => {
           const order = orders.find((item) => item.id === viewOrderId);
           if (!order) return null;
@@ -4725,8 +4670,7 @@ export default function AdminDashboard() {
                             <div className="admin-kebab-menu" role="menu">
 <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
 {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
-{order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
-{!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
+{(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
@@ -4821,8 +4765,7 @@ export default function AdminDashboard() {
                                     <div className="admin-kebab-menu" role="menu">
                               <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
 {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
-{order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
-{!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
+{(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
@@ -4955,8 +4898,7 @@ export default function AdminDashboard() {
                                     <div className="admin-kebab-menu" role="menu">
                                       <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
                                       {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
-{order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
-{!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
+{(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
@@ -6092,27 +6034,26 @@ export default function AdminDashboard() {
               </div>
             </form>
             <div>
-            <div
-              className="admin-filter-tabs"
-              role="tablist"
-              aria-label={`${deliveryTab ? "Delivery" : "Pickup"} window filters`}
-            >
-              {(["all", "closed", "open"] as PickupFilter[]).map((filter) => (
-                <button
-                  key={filter}
-                  className={pickupFilter === filter ? "active" : ""}
-                  type="button"
-                  role="tab"
-                  aria-selected={pickupFilter === filter}
-                  onClick={() => setPickupFilter(filter)}
-                >
-                  {filter === "all"
-                    ? `All ${dateNoun} windows`
-                    : filter === "closed"
-                      ? `Closed ${dateNoun} windows`
-                      : `Open ${dateNoun} windows`}
+            <div className="admin-enquiry-filters admin-schedule-filters admin-window-filters">
+              <div className="admin-enquiry-filter">
+                <span id="window-filter-label">Status</span>
+                <PremiumSelect
+                  labelId="window-filter-label"
+                  value={pickupFilter}
+                  options={[
+                    { value: "open", label: "Open windows" },
+                    { value: "closed", label: "Closed windows" },
+                    { value: "all", label: "All windows" },
+                  ]}
+                  placeholder="Open windows"
+                  onChange={(value) => setPickupFilter(value as PickupFilter)}
+                />
+              </div>
+              {pickupFilter !== "open" && (
+                <button className="admin-filter-reset" type="button" onClick={() => setPickupFilter("open")}>
+                  Reset filters
                 </button>
-              ))}
+              )}
             </div>
             {(() => {
               const visiblePickupDates = managedDates.filter(

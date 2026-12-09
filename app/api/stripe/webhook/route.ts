@@ -26,7 +26,7 @@ function giftPurchaseDetails(gift: GiftPurchase, session: Stripe.Checkout.Sessio
 async function fulfilGift(gift: GiftPurchase, session: Stripe.Checkout.Session) {
 	const buyer = session.customer_details?.email || "";
 	const posting = gift.physical ? ` — PHYSICAL card, post to ${(gift.address || "").replace(/\s*\n\s*/g, ", ")}` : "";
-	const card = await createGiftCard({ cents: gift.cents, note: `Purchased online by ${session.customer_details?.name || buyer || "a customer"}${gift.forSelf ? " (for themselves)" : ` for ${gift.recipientName || gift.recipientEmail}`}${posting}`, purchase: giftPurchaseDetails(gift, session) });
+	const card = await createGiftCard({ cents: gift.cents, note: `Purchased online by ${session.customer_details?.name || buyer || "a customer"}${gift.forSelf ? " (sent to buyer)" : ` for ${gift.recipientName || gift.recipientEmail}`}${posting}`, purchase: giftPurchaseDetails(gift, session) });
 	const to = gift.forSelf ? buyer : gift.recipientEmail;
 	const emails: NonNullable<ReturnType<typeof giftPurchaseDetails>["emails"]> = [];
 	const send = async (kind: "recipient" | "buyer", address: string, send: () => Promise<unknown>) => {
@@ -44,7 +44,7 @@ async function fulfilGift(gift: GiftPurchase, session: Stripe.Checkout.Session) 
 	return {
 		id: crypto.randomUUID(),
 		productName: `Gift card ${card.code}`,
-		variantLabel: gift.forSelf ? "For themselves" : `For ${gift.recipientName || gift.recipientEmail}`,
+		variantLabel: gift.forSelf ? "Send to me" : `Send to recipient: ${gift.recipientName || gift.recipientEmail}`,
 		quantity: 1,
 		unitPrice: gift.cents / 100,
 		fulfilment: "gift",

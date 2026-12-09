@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import CrumbLoader from "./crumb-loader";
+import PremiumSelect from "./premium-select";
 
 type GiftCard = { id: string; code: string; initialCents: number; balanceCents: number; note: string; disabled: boolean; createdAt: string; purchase?: { buyerName?: string; buyerEmail?: string; forSelf?: boolean; recipientName?: string; recipientEmail?: string; senderName?: string; message?: string; physical?: boolean; address?: string; paymentId?: string; emails?: Array<{ to: string; kind: "recipient" | "buyer"; sentAt: string; ok: boolean; error?: string }> } };
 
@@ -13,6 +14,12 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
   const [amount, setAmount] = useState("");
   const [code, setCode] = useState("");
   const [note, setNote] = useState("");
+  const [delivery, setDelivery] = useState<"none" | "email" | "physical">("none");
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientEmail, setRecipientEmail] = useState("");
+  const [senderName, setSenderName] = useState("");
+  const [message, setMessage] = useState("");
+  const [address, setAddress] = useState("");
   const [creating, setCreating] = useState(false);
   const [amountError, setAmountError] = useState("");
   const [copied, setCopied] = useState("");
@@ -46,6 +53,12 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
     setAmountError("");
     setError("");
     setEditId(null);
+    setDelivery("none");
+    setRecipientName("");
+    setRecipientEmail("");
+    setSenderName("");
+    setMessage("");
+    setAddress("");
     onClose();
   }
 
@@ -72,15 +85,13 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
       setCards((list) => list && list.map((c) => (c.id === editId ? result.card : c)));
       return cancel();
     }
-    const res = await fetch("/api/admin/gift-cards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: Number(amount), code, note }) }).catch(() => null);
+    const res = await fetch("/api/admin/gift-cards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: Number(amount), code, note, delivery, recipientName, recipientEmail, senderName, message, address }) }).catch(() => null);
     const data = await res?.json().catch(() => null);
     setCreating(false);
     if (!res?.ok) return setError(data?.error || "Unable to create gift card");
     setCards((list) => [data.card, ...(list ?? [])]);
-    setAmount("");
-    setCode("");
-    setNote("");
     cancel();
+    if (data.emailError) setError(`Gift card created, but the email failed: ${data.emailError}`);
   }
 
   async function toggle(card: GiftCard) {
@@ -121,6 +132,24 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
                 <input inputMode="decimal" placeholder="50" autoFocus aria-invalid={!!amountError} value={amount} onChange={(e) => { setAmount(e.target.value); setAmountError(""); }} />
                 {amountError && <p className="field-error" role="alert">{amountError}</p>}
               </label>
+              {!editId && (
+                <div className="field">
+                  <span id="gift-delivery-label">Delivery</span>
+                  <PremiumSelect labelId="gift-delivery-label" placeholder="Select delivery" value={delivery} options={[{ value: "none", label: "Just create a code" }, { value: "email", label: "Email to recipient" }, { value: "physical", label: "Physical card (post)" }]} onChange={(v) => setDelivery(v as "none" | "email" | "physical")} />
+                </div>
+              )}
+              {!editId && delivery !== "none" && (
+                <>
+                  <label className="field"><span>Recipient name</span><input maxLength={60} value={recipientName} onChange={(e) => setRecipientName(e.target.value)} autoComplete="off" /></label>
+                  {delivery === "email" ? (
+                    <label className="field"><span>Recipient email</span><input type="email" maxLength={120} placeholder="name@email.com" value={recipientEmail} onChange={(e) => setRecipientEmail(e.target.value)} autoComplete="off" /></label>
+                  ) : (
+                    <label className="field"><span>Post to</span><textarea className="gift-notes" maxLength={300} placeholder="Street, suburb, state, postcode" value={address} onChange={(e) => setAddress(e.target.value)} /></label>
+                  )}
+                  <label className="field"><span>From (optional)</span><input maxLength={60} value={senderName} onChange={(e) => setSenderName(e.target.value)} autoComplete="off" /></label>
+                  <label className="field"><span>Message (optional)</span><textarea className="gift-notes" maxLength={400} value={message} onChange={(e) => setMessage(e.target.value)} /></label>
+                </>
+              )}
               <label className="field">
                 <span>{editId ? "Code" : "Custom code (optional)"}</span>
                 <input placeholder="Leave blank to generate one" autoCapitalize="characters" value={code} disabled={!!editId} onChange={(e) => setCode(e.target.value)} />
@@ -135,7 +164,7 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
               <button className="btn btn-light" type="button" disabled={creating} onClick={() => cancel()}>Cancel</button>
               <button className={`btn btn-dark${creating ? " btn-loading" : ""}`} disabled={creating}>
                 {creating && <span className="btn-spinner" aria-hidden="true" />}
-                {editId ? "Save changes" : "Create gift card"}
+                {editId ? "Save changes" : delivery === "email" ? "Create and email" : "Create gift card"}
               </button>
             </div>
           </form>
@@ -153,8 +182,8 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
           ["Balance", money(c.balanceCents)],
           ["Purchased", new Date(c.createdAt).toLocaleString("en-AU", { dateStyle: "full", timeStyle: "short" })],
         ];
-        if (p) {
-          rows.push(["Bought by", p.buyerName || "—"], ["Buyer email", p.buyerEmail || "—"], ["Buying for", p.forSelf ? "Themselves" : "Someone else"]);
+        if (p?.paymentId) {
+          rows.push(["Bought by", p.buyerName || "—"], ["Buyer email", p.buyerEmail || "—"], ["Send to", p.forSelf ? "Me (buyer)" : "Recipient"]);
           if (!p.forSelf) rows.push(["Recipient name", p.recipientName || "—"], ["Recipient email", p.recipientEmail || "—"], ["From (on card)", p.senderName || "—"]);
           rows.push(["Message", p.message || "—"]);
           rows.push(["Card type", p.physical ? "Physical card (posted)" : "Digital card (emailed)"]);
@@ -164,6 +193,13 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
           rows.push(["Emails", p.emails?.length ? p.emails.map((e) => `${e.ok ? "Sent" : "Failed"} to ${e.kind === "buyer" ? "buyer" : p.forSelf ? "buyer" : "recipient"} (${e.to}) · ${fmt(e.sentAt)}${e.ok ? "" : ` — ${e.error || "error"}`}`).join("\n") : "No emails recorded"]);
         } else {
           rows.push(["Source", "Created in admin"]);
+          if (p) {
+            rows.push(["Card type", p.physical ? "Physical card (posted)" : "Digital card (emailed)"], ["Recipient name", p.recipientName || "—"]);
+            if (p.physical) rows.push(["Post to", (p.address || "—").replace(/\s*\n\s*/g, ", ")]);
+            else rows.push(["Recipient email", p.recipientEmail || "—"]);
+            rows.push(["From (on card)", p.senderName || "—"], ["Message", p.message || "—"]);
+            if (p.emails?.length) rows.push(["Emails", p.emails.map((e) => `${e.ok ? "Sent" : "Failed"} to ${e.to}${e.ok ? "" : ` — ${e.error || "error"}`}`).join("\n")]);
+          }
         }
         if (c.note) rows.push(["Note", c.note]);
         return (
