@@ -4492,11 +4492,13 @@ body {
 }
 
 .not-found-hero {
-  min-height: calc(100svh - 80px);
+  min-height: 100svh;
+  margin-top: -80px;
+  padding-top: 0;
   display: flex;
   align-items: center;
   border-bottom: 0;
-  padding: 60px 0;
+  padding-bottom: 0;
 }
 .not-found-content {
   max-width: 620px;
@@ -10223,3 +10225,13 @@ a.product-card .product-card-body { padding-top: 36px; }
 .admin-order-modal .admin-order-details dd { line-height: 1.5rem; }
 .admin-order-modal .admin-sent-table td:first-child { padding-left: 0 !important; }
 .admin-order-modal .admin-sent-table td:last-child { padding-right: 0 !important; }
+.admin-gift-cards .admin-stack-table th:nth-child(2), .admin-gift-cards .admin-stack-table td:nth-child(2) { width: 180px; min-width: 180px; white-space: nowrap; }
+
+.admin-auth.admin-auth-loading {
+  z-index: 1000;
+  background: #1a140d;
+  pointer-events: auto;
+  overflow: hidden;
+  gap: 24px;
+  padding-bottom: 0;
+}

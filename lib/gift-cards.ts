@@ -1,8 +1,10 @@
 import "server-only";
-import { randomBytes } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { deleteRecord, getRecord, listRecords, saveRecord, setRecord } from "@/lib/store";
 
-export type GiftCard = { id: string; code: string; initialCents: number; balanceCents: number; note: string; disabled: boolean; createdAt: string; usedAt?: string };
+export type GiftCard = { id: string; code: string; initialCents: number; balanceCents: number; note: string; disabled: boolean; createdAt: string; usedAt?: string; purchase?: GiftPurchaseDetails };
+
+export type GiftPurchaseDetails = { buyerName?: string; buyerEmail?: string; forSelf?: boolean; recipientName?: string; recipientEmail?: string; senderName?: string; message?: string; physical?: boolean; address?: string; paymentId?: string; emails?: Array<{ to: string; kind: "recipient" | "buyer"; sentAt: string; ok: boolean; error?: string }> };
 
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -10,15 +12,12 @@ export const normaliseGiftCode = (value: string) => value.toUpperCase().replace(
 
 export function formatGiftCode(value: string) {
 	const clean = normaliseGiftCode(value);
-	const prefix = clean.startsWith("CRUMBIE") ? "CRUMBIE" : "";
+	const prefix = clean.startsWith("CRUMBIE") ? "CRUMBIE" : clean.startsWith("CC") ? "CC" : "";
 	const rest = clean.slice(prefix.length).match(/.{1,4}/g)?.join("-") ?? "";
 	return prefix ? [prefix, rest].filter(Boolean).join("-") : rest;
 }
 
-function generateCode() {
-	const part = () => Array.from(randomBytes(4), (byte) => alphabet[byte % alphabet.length]).join("");
-	return `CRUMBIE${part()}${part()}`;
-}
+const generateCode = () => `CC${Array.from({ length: 8 }, () => alphabet[randomInt(alphabet.length)]).join("")}`;
 
 export async function listGiftCards() {
 	const cards = await listRecords<GiftCard>("gift-card");
@@ -30,15 +29,19 @@ export async function getGiftCard(code: string) {
 	return id ? getRecord<GiftCard>("gift-card", id) : null;
 }
 
-export async function createGiftCard(input: { cents: number; code?: string; note?: string }) {
-	const id = normaliseGiftCode(input.code || "") || generateCode();
+export async function createGiftCard(input: { cents: number; code?: string; note?: string; purchase?: GiftPurchaseDetails }) {
+	let id = normaliseGiftCode(input.code || "");
+	if (!id) {
+		id = generateCode();
+		for (let i = 0; i < 50 && (await getRecord("gift-card", id)); i++) id = generateCode();
+	}
 	if (await getRecord("gift-card", id)) throw new Error("That code already exists");
-	const card: GiftCard = { id, code: formatGiftCode(id), initialCents: input.cents, balanceCents: input.cents, note: (input.note ?? "").trim().slice(0, 5000), disabled: false, createdAt: new Date().toISOString() };
+	const card: GiftCard = { id, code: formatGiftCode(id), initialCents: input.cents, balanceCents: input.cents, note: (input.note ?? "").trim().slice(0, 5000), disabled: false, createdAt: new Date().toISOString(), ...(input.purchase ? { purchase: input.purchase } : {}) };
 	await saveRecord("gift-card", card);
 	return card;
 }
 
-export async function updateGiftCard(id: string, patch: Partial<Pick<GiftCard, "disabled" | "note" | "balanceCents">>) {
+export async function updateGiftCard(id: string, patch: Partial<Pick<GiftCard, "disabled" | "note" | "balanceCents" | "purchase">>) {
 	const card = await getRecord<GiftCard>("gift-card", id);
 	if (!card) return null;
 	const next = { ...card, ...patch };

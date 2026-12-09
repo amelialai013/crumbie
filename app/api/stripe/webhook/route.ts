@@ -1,23 +1,46 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { sendGiftCardEmail, sendOrderConfirmation, sendOrderNotification } from "@/lib/email";
-import { createGiftCard, spendGiftCard } from "@/lib/gift-cards";
+import { createGiftCard, spendGiftCard, updateGiftCard } from "@/lib/gift-cards";
 import { getRecord, saveRecord, setRecord } from "@/lib/store";
 
 type GiftPurchase = { cents: number; physical?: boolean; address?: string; forSelf: boolean; recipientName: string; recipientEmail: string; message: string; senderName: string };
 type Pending = { id: string; type?: "gift-card"; giftPurchase?: GiftPurchase; gifts?: GiftPurchase[]; lines: Array<Record<string, unknown>>; card?: { label: string; price: number; quantity?: number; names?: string[]; messages?: string[]; products?: string[] } | null; fulfilment?: "pickup" | "delivery"; delivery?: { name: string; street: string; suburb: string; postcode: string; source?: "autofill" | "manual" } | null; deliveryFee?: number; deliverySlot?: { date: string; window: string } | null; giftCard?: { id: string; code: string; cents: number } | null; createdAt: string };
 
+function giftPurchaseDetails(gift: GiftPurchase, session: Stripe.Checkout.Session) {
+	return {
+		buyerName: session.customer_details?.name || gift.senderName || "",
+		buyerEmail: session.customer_details?.email || "",
+		forSelf: gift.forSelf,
+		recipientName: gift.recipientName,
+		recipientEmail: gift.recipientEmail,
+		senderName: gift.senderName,
+		message: gift.message,
+		physical: !!gift.physical,
+		address: gift.address,
+		paymentId: typeof session.payment_intent === "string" ? session.payment_intent : session.id,
+		emails: [] as Array<{ to: string; kind: "recipient" | "buyer"; sentAt: string; ok: boolean; error?: string }>,
+	};
+}
+
 async function fulfilGift(gift: GiftPurchase, session: Stripe.Checkout.Session) {
 	const buyer = session.customer_details?.email || "";
 	const posting = gift.physical ? ` — PHYSICAL card, post to ${(gift.address || "").replace(/\s*\n\s*/g, ", ")}` : "";
-	const card = await createGiftCard({ cents: gift.cents, note: `Purchased online by ${session.customer_details?.name || buyer || "a customer"}${gift.forSelf ? " (for themselves)" : ` for ${gift.recipientName || gift.recipientEmail}`}${posting}` });
+	const card = await createGiftCard({ cents: gift.cents, note: `Purchased online by ${session.customer_details?.name || buyer || "a customer"}${gift.forSelf ? " (for themselves)" : ` for ${gift.recipientName || gift.recipientEmail}`}${posting}`, purchase: giftPurchaseDetails(gift, session) });
 	const to = gift.forSelf ? buyer : gift.recipientEmail;
-	try {
-		if (to) await sendGiftCardEmail({ to, code: card.code, cents: gift.cents, recipientName: gift.recipientName, senderName: gift.senderName || session.customer_details?.name || "", message: gift.message, forSelf: gift.forSelf });
-		if (!gift.forSelf && buyer) await sendGiftCardEmail({ to: buyer, code: card.code, cents: gift.cents, forSelf: true });
-	} catch (error) {
-		console.error("Unable to send gift card email", error);
-	}
+	const emails: NonNullable<ReturnType<typeof giftPurchaseDetails>["emails"]> = [];
+	const send = async (kind: "recipient" | "buyer", address: string, send: () => Promise<unknown>) => {
+		try {
+			await send();
+			emails.push({ to: address, kind, sentAt: new Date().toISOString(), ok: true });
+		} catch (error) {
+			console.error("Unable to send gift card email", error);
+			emails.push({ to: address, kind, sentAt: new Date().toISOString(), ok: false, error: error instanceof Error ? error.message : "Unable to send" });
+		}
+	};
+	if (to) await send("recipient", to, () => sendGiftCardEmail({ to, code: card.code, cents: gift.cents, recipientName: gift.recipientName, senderName: gift.senderName || session.customer_details?.name || "", message: gift.message, forSelf: gift.forSelf }));
+	if (!gift.forSelf && buyer) await send("buyer", buyer, () => sendGiftCardEmail({ to: buyer, code: card.code, cents: gift.cents, forSelf: true }));
+	if (card.purchase) await updateGiftCard(card.id, { purchase: { ...card.purchase, emails } }).catch(() => null);
 }
 
 export async function POST(req: Request) {
@@ -47,18 +70,8 @@ export async function POST(req: Request) {
 			if (!existing) {
 				const pending = await getRecord<Pending>("pending-checkout", pendingId);
 				if (pending?.type === "gift-card" && pending.giftPurchase) {
-					const gift = pending.giftPurchase;
-					const buyer = session.customer_details?.email || "";
-					const posting = gift.physical ? ` — PHYSICAL card, post to ${(gift.address || "").replace(/\s*\n\s*/g, ", ")}` : "";
-					const card = await createGiftCard({ cents: gift.cents, note: `Purchased online by ${session.customer_details?.name || buyer || "a customer"}${gift.forSelf ? " (for themselves)" : ` for ${gift.recipientName || gift.recipientEmail}`}${posting}` });
 					await setRecord("stripe-event", event.id, { id: event.id, processedAt: new Date().toISOString() });
-					const to = gift.forSelf ? buyer : gift.recipientEmail;
-					try {
-						if (to) await sendGiftCardEmail({ to, code: card.code, cents: gift.cents, recipientName: gift.recipientName, senderName: gift.senderName || session.customer_details?.name || "", message: gift.message, forSelf: gift.forSelf });
-						if (!gift.forSelf && buyer) await sendGiftCardEmail({ to: buyer, code: card.code, cents: gift.cents, forSelf: true });
-					} catch (error) {
-						console.error("Unable to send gift card email", error);
-					}
+					await fulfilGift(pending.giftPurchase, session);
 				} else if (pending && pending.gifts?.length && pending.lines.length === 0) {
 					await setRecord("stripe-event", event.id, { id: event.id, processedAt: new Date().toISOString() });
 					for (const gift of pending.gifts) await fulfilGift(gift, session);

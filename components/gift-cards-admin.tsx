@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import CrumbLoader from "./crumb-loader";
 
-type GiftCard = { id: string; code: string; initialCents: number; balanceCents: number; note: string; disabled: boolean; createdAt: string };
+type GiftCard = { id: string; code: string; initialCents: number; balanceCents: number; note: string; disabled: boolean; createdAt: string; purchase?: { buyerName?: string; buyerEmail?: string; forSelf?: boolean; recipientName?: string; recipientEmail?: string; senderName?: string; message?: string; physical?: boolean; address?: string; paymentId?: string; emails?: Array<{ to: string; kind: "recipient" | "buyer"; sentAt: string; ok: boolean; error?: string }> } };
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
@@ -17,6 +17,7 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
   const [amountError, setAmountError] = useState("");
   const [copied, setCopied] = useState("");
   const [menuId, setMenuId] = useState<string | null>(null);
+  const [viewId, setViewId] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/admin/gift-cards")
@@ -119,6 +120,51 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
           </form>
         </div>
       )}
+      {(() => {
+        const c = cards?.find((card) => card.id === viewId);
+        if (!c) return null;
+        const p = c.purchase;
+        const status = c.disabled ? "Disabled" : c.balanceCents <= 0 ? "Used" : "Active";
+        const rows: Array<[string, string]> = [
+          ["Code", c.code],
+          ["Status", status],
+          ["Amount", money(c.initialCents)],
+          ["Balance", money(c.balanceCents)],
+          ["Purchased", new Date(c.createdAt).toLocaleString("en-AU", { dateStyle: "full", timeStyle: "short" })],
+        ];
+        if (p) {
+          rows.push(["Bought by", p.buyerName || "—"], ["Buyer email", p.buyerEmail || "—"], ["Buying for", p.forSelf ? "Themselves" : "Someone else"]);
+          if (!p.forSelf) rows.push(["Recipient name", p.recipientName || "—"], ["Recipient email", p.recipientEmail || "—"], ["From (on card)", p.senderName || "—"]);
+          rows.push(["Message", p.message || "—"]);
+          rows.push(["Card type", p.physical ? "Physical card (posted)" : "Digital card (emailed)"]);
+          if (p.physical) rows.push(["Post to", (p.address || "—").replace(/\s*\n\s*/g, ", ")]);
+          rows.push(["Payment ID", p.paymentId || "—"]);
+          const fmt = (iso: string) => new Date(iso).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" });
+          rows.push(["Emails", p.emails?.length ? p.emails.map((e) => `${e.ok ? "Sent" : "Failed"} to ${e.kind === "buyer" ? "buyer" : p.forSelf ? "buyer" : "recipient"} (${e.to}) · ${fmt(e.sentAt)}${e.ok ? "" : ` — ${e.error || "error"}`}`).join("\n") : "No emails recorded"]);
+        } else {
+          rows.push(["Source", "Created in admin"]);
+        }
+        if (c.note) rows.push(["Note", c.note]);
+        return (
+          <div className="admin-confirm-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setViewId(null); }}>
+            <div aria-labelledby="gift-view-title" aria-modal="true" className="admin-confirm-modal admin-order-modal" role="dialog">
+              <div className="admin-order-head">
+                <h2 id="gift-view-title">Gift card</h2>
+                <button className="btn btn-light admin-order-close" type="button" aria-label="Close modal" title="Close" onClick={() => setViewId(null)}>
+                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" /></svg>
+                </button>
+              </div>
+              <div className="admin-order-scroll">
+                <dl className="admin-order-details">
+                  {rows.map(([label, value]) => (
+                    <div key={label}><dt>{label}</dt><dd style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{value}</dd></div>
+                  ))}
+                </dl>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {error && !open ? <p>{error}</p> : !error && cards === null && <CrumbLoader label="Loading gift cards" />}
       {cards && (
         <table className="table admin-stack-table">
@@ -144,6 +190,7 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
                     </button>
                     {menuId === c.id && (
                       <div className="admin-kebab-menu" role="menu">
+                        <button role="menuitem" type="button" onClick={() => { setMenuId(null); setViewId(c.id); }}>View</button>
                         <button role="menuitem" type="button" onClick={() => void toggle(c)}>{c.disabled ? "Enable" : "Disable"}</button>
                         <button className="is-danger" role="menuitem" type="button" onClick={() => void remove(c)}>Delete</button>
                       </div>
