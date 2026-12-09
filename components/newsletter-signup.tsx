@@ -68,7 +68,7 @@ export default function NewsletterSignup({ heading, body, button, note, doneTitl
             <button type="submit" className={`btn btn-dark btn-arrow${status === "sending" ? " btn-loading" : ""}`} disabled={status === "sending"}>
               {status === "sending" && <span className="btn-spinner" aria-hidden="true" />}
               {button}
-              <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4.5 5.5 5.5L7 15.5" /></svg>
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="m7 4.5 5.5 5.5L7 15.5" /></svg>
             </button>
             {status === "error" ? <p className="field-error newsletter-error" id="newsletter-error" role="alert">{message}</p> : null}
           </form>

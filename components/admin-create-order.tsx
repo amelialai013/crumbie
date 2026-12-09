@@ -14,6 +14,27 @@ const emptyLine = (): Line => ({ productId: "", variantId: "", quantity: "1", pi
 const money = (value: number) => `$${value.toFixed(2).replace(/\.00$/, "")}`;
 const dateLabel = (item: DateOption) => `${item.date} · ${item.window}`;
 
+function NumberInput({ id, value, onChange, min, max, step = 1 }: { id: string; value: string; onChange: (value: string) => void; min: number; max?: number; step?: number }) {
+  const nudge = (direction: 1 | -1) => {
+    const next = (Number(value) || 0) + direction * step;
+    const clamped = Math.min(max ?? Infinity, Math.max(min, next));
+    onChange(String(Math.round(clamped * 100) / 100));
+  };
+  return (
+    <div className="co-number">
+      <input id={id} type="number" min={min} max={max} step={step} value={value} onChange={(e) => onChange(e.target.value)} />
+      <div className="co-number-controls">
+        <button type="button" tabIndex={-1} aria-label="Increase" onClick={() => nudge(1)}>
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="m4 10 4-4 4 4" /></svg>
+        </button>
+        <button type="button" tabIndex={-1} aria-label="Decrease" onClick={() => nudge(-1)}>
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="m4 6 4 4 4-4" /></svg>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function initialFromOrder(order: Record<string, any>, pickupDates: DateOption[], deliveryDates: DateOption[]) {
   const isDelivery = order.fulfilment === "delivery";
   const lines: Line[] = (order.lines ?? []).map((line: Record<string, any>) => {
@@ -86,6 +107,10 @@ export default function AdminCreateOrder({
   const [deliveryFee, setDeliveryFee] = useState(initial?.deliveryFee ?? "0");
   const [deliveryCustomDate, setDeliveryCustomDate] = useState(initial?.deliveryCustomDate ?? "");
   const [deliveryCustomWindow, setDeliveryCustomWindow] = useState(initial?.deliveryCustomWindow ?? "");
+  const firstLine = initial?.lines[0];
+  const [pickupDateId, setPickupDateId] = useState(firstLine?.pickupDateId ?? "");
+  const [pickupCustomDate, setPickupCustomDate] = useState(firstLine?.customDate ?? "");
+  const [pickupCustomWindow, setPickupCustomWindow] = useState(firstLine?.customWindow ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -109,14 +134,14 @@ export default function AdminCreateOrder({
       if (!(Number(line.customPrice) >= 0) || line.customPrice.trim() === "") invalid.add(`cprice-${i}`);
     } else if (!line.variantId) invalid.add(`variant-${i}`);
     if (!(Number(line.quantity) >= 1)) invalid.add(`qty-${i}`);
-    if (fulfilment === "pickup") {
-      if (!line.pickupDateId) invalid.add(`pickup-${i}`);
-      if (line.pickupDateId === CUSTOM) {
-        if (!line.customDate) invalid.add(`cdate-${i}`);
-        if (!line.customWindow.trim()) invalid.add(`cwin-${i}`);
-      }
-    }
   });
+  if (fulfilment === "pickup") {
+    if (!pickupDateId) invalid.add("pickup");
+    if (pickupDateId === CUSTOM) {
+      if (!pickupCustomDate) invalid.add("cdate");
+      if (!pickupCustomWindow.trim()) invalid.add("cwin");
+    }
+  }
   if (fulfilment === "delivery") {
     if (!street.trim()) invalid.add("street");
     if (!suburb.trim()) invalid.add("suburb");
@@ -159,8 +184,8 @@ export default function AdminCreateOrder({
           variantId: line.productId === CUSTOM ? undefined : line.variantId,
           customProduct: line.productId === CUSTOM ? { name: line.customName.trim(), price: Number(line.customPrice) } : undefined,
           quantity: Math.floor(Number(line.quantity)),
-          pickupDateId: fulfilment === "pickup" && line.pickupDateId !== CUSTOM ? line.pickupDateId : undefined,
-          customPickup: fulfilment === "pickup" && line.pickupDateId === CUSTOM ? { date: line.customDate, window: line.customWindow.trim() } : undefined,
+          pickupDateId: fulfilment === "pickup" && pickupDateId !== CUSTOM ? pickupDateId : undefined,
+          customPickup: fulfilment === "pickup" && pickupDateId === CUSTOM ? { date: pickupCustomDate, window: pickupCustomWindow.trim() } : undefined,
         })),
         delivery: fulfilment === "delivery" ? { name, street, suburb, postcode } : undefined,
         deliveryDateId: fulfilment === "delivery" && deliveryDateId !== CUSTOM ? deliveryDateId : undefined,
@@ -210,98 +235,37 @@ export default function AdminCreateOrder({
               onChange={(value) => setFulfilment(value as "pickup" | "delivery")}
             />
           </div>
-        </div>
-
-        <div className="admin-create-order-items">
-          {lines.map((line, index) => {
-            const product = products.find((p) => p.id === line.productId);
-            return (
-              <div className="admin-create-order-line" key={index}>
-                <div className={fc(`product-${index}`)}>
-                  <label id={`co-product-${index}`}>Product</label>
-                  <PremiumSelect
-                    labelId={`co-product-${index}`}
-                    value={line.productId}
-                    options={[...products.map((p) => ({ value: p.id, label: p.name })), { value: CUSTOM, label: "Custom product…" }]}
-                    placeholder="Choose a product"
-                    onChange={(value) => patchLine(index, { productId: value, variantId: "" })}
-                  />
-                {submitted && invalid.has(`product-${index}`) && <p className="field-error" role="alert">Choose a product</p>}
-</div>
-                {line.productId === CUSTOM ? (
-                  <div className={fc(`cprice-${index}`)}>
-                    <label htmlFor={`co-cprice-${index}`}>Price each ($)</label>
-                    <input id={`co-cprice-${index}`} type="number" min={0} step="0.01" value={line.customPrice} onChange={(e) => patchLine(index, { customPrice: e.target.value })} />
-                    {submitted && invalid.has(`cprice-${index}`) && <p className="field-error" role="alert">Enter a price</p>}
-                  </div>
-                ) : (
-                <div className={fc(`variant-${index}`)}>
-                  <label id={`co-variant-${index}`}>Size</label>
-                  <PremiumSelect
-                    labelId={`co-variant-${index}`}
-                    value={line.variantId}
-                    disabled={!product}
-                    options={(product?.variants ?? []).map((v) => ({ value: v.id, label: `${v.label} · ${money(v.price)}` }))}
-                    placeholder="Choose a size"
-                    onChange={(value) => patchLine(index, { variantId: value })}
-                  />
-                {submitted && invalid.has(`variant-${index}`) && <p className="field-error" role="alert">Choose a size</p>}
-</div>
-                )}
-                <div className={fc(`qty-${index}`, "admin-create-order-qty")}>
-                  <label htmlFor={`co-qty-${index}`}>Qty</label>
-                  <input id={`co-qty-${index}`} type="number" min={1} max={100} value={line.quantity} onChange={(e) => patchLine(index, { quantity: e.target.value })} />
-                {submitted && invalid.has(`qty-${index}`) && <p className="field-error" role="alert">Enter a quantity</p>}
-</div>
-                {line.productId === CUSTOM && (
-                  <div className={fc(`cname-${index}`, "admin-create-order-date")}>
-                    <label htmlFor={`co-cname-${index}`}>Product name</label>
-                    <input id={`co-cname-${index}`} value={line.customName} maxLength={120} onChange={(e) => patchLine(index, { customName: e.target.value })} autoComplete="off" />
-                    {submitted && invalid.has(`cname-${index}`) && <p className="field-error" role="alert">Enter a product name</p>}
-                  </div>
-                )}
-                {fulfilment === "pickup" && (
-                  <div className={fc(`pickup-${index}`, "admin-create-order-date")}>
-                    <label id={`co-pickup-${index}`}>Pickup date</label>
-                    <PremiumSelect
-                      labelId={`co-pickup-${index}`}
-                      value={line.pickupDateId}
-                      options={[...pickupDates.map((d) => ({ value: d.id, label: dateLabel(d) })), { value: CUSTOM, label: "Custom date…" }]}
-                      placeholder="Choose a pickup date"
-                      onChange={(value) => patchLine(index, { pickupDateId: value })}
-                    />
-                  {submitted && invalid.has(`pickup-${index}`) && <p className="field-error" role="alert">Choose a pickup date</p>}
-</div>
-                )}
-                {fulfilment === "pickup" && line.pickupDateId === CUSTOM && (
-                  <>
-                    <div className={fc(`cdate-${index}`)}>
-                      <label htmlFor={`co-cdate-${index}`}>Custom date</label>
-                      <DatePicker id={`co-cdate-${index}`} value={line.customDate} onChange={(v) => patchLine(index, { customDate: v })} />
-                    {submitted && invalid.has(`cdate-${index}`) && <p className="field-error" role="alert">Enter a date</p>}
-</div>
-                    <div className={fc(`cwin-${index}`)}>
-                      <label htmlFor={`co-cwin-${index}`}>Time window</label>
-                      <input id={`co-cwin-${index}`} value={line.customWindow} maxLength={60} placeholder="e.g. 10am – 12pm" onChange={(e) => patchLine(index, { customWindow: e.target.value })} autoComplete="off" />
-                    {submitted && invalid.has(`cwin-${index}`) && <p className="field-error" role="alert">Enter a time window</p>}
-</div>
-                  </>
-                )}
-                {lines.length > 1 && (
-                  <button type="button" className="admin-text-button admin-create-order-remove" onClick={() => setLines((current) => current.filter((_, i) => i !== index))}>
-                    Remove
-                  </button>
-                )}
+          {fulfilment === "pickup" && (
+            <>
+              <div className={fc("pickup", "admin-create-order-wide")}>
+                <label id="co-pickup-label">Pickup date</label>
+                <PremiumSelect
+                  labelId="co-pickup-label"
+                  value={pickupDateId}
+                  options={[...pickupDates.map((d) => ({ value: d.id, label: dateLabel(d) })), { value: CUSTOM, label: "Custom date…" }]}
+                  placeholder="Choose a pickup date"
+                  onChange={setPickupDateId}
+                />
+                {submitted && invalid.has("pickup") && <p className="field-error" role="alert">Choose a pickup date</p>}
               </div>
-            );
-          })}
-          <button type="button" className="admin-text-button" onClick={() => setLines((current) => [...current, emptyLine()])}>
-            Add another item
-          </button>
-        </div>
-
-        {fulfilment === "delivery" && (
-          <div className="admin-create-order-grid">
+              {pickupDateId === CUSTOM && (
+                <>
+                  <div className={fc("cdate")}>
+                    <label htmlFor="co-cdate">Custom date</label>
+                    <DatePicker id="co-cdate" value={pickupCustomDate} onChange={setPickupCustomDate} />
+                    {submitted && invalid.has("cdate") && <p className="field-error" role="alert">Enter a date</p>}
+                  </div>
+                  <div className={fc("cwin")}>
+                    <label htmlFor="co-cwin">Time window</label>
+                    <input id="co-cwin" value={pickupCustomWindow} maxLength={60} placeholder="e.g. 10am – 12pm" onChange={(e) => setPickupCustomWindow(e.target.value)} autoComplete="off" />
+                    {submitted && invalid.has("cwin") && <p className="field-error" role="alert">Enter a time window</p>}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+          {fulfilment === "delivery" && (
+            <>
             <div className={fc("street", "admin-create-order-wide")}>
               <label htmlFor="co-street">Street address</label>
               <input id="co-street" value={street} onChange={(e) => setStreet(e.target.value)} autoComplete="off" />
@@ -344,10 +308,74 @@ export default function AdminCreateOrder({
             )}
             <div className="field">
               <label htmlFor="co-fee">Delivery fee ($)</label>
-              <input id="co-fee" type="number" min={0} step="0.01" value={deliveryFee} onChange={(e) => setDeliveryFee(e.target.value)} />
+              <NumberInput id="co-fee" min={0} step={0.01} value={deliveryFee} onChange={setDeliveryFee} />
             </div>
-          </div>
-        )}
+            </>
+          )}
+        </div>
+
+        <div className="admin-create-order-items">
+          {lines.map((line, index) => {
+            const product = products.find((p) => p.id === line.productId);
+            return (
+              <div className="admin-create-order-line" key={index}>
+                <div className={fc(`product-${index}`)}>
+                  <label id={`co-product-${index}`}>Product</label>
+                  <PremiumSelect
+                    labelId={`co-product-${index}`}
+                    value={line.productId}
+                    options={[...products.map((p) => ({ value: p.id, label: p.name })), { value: CUSTOM, label: "Custom product…" }]}
+                    placeholder="Choose a product"
+                    onChange={(value) => patchLine(index, { productId: value, variantId: "" })}
+                  />
+                {submitted && invalid.has(`product-${index}`) && <p className="field-error" role="alert">Choose a product</p>}
+</div>
+                {line.productId === CUSTOM ? (
+                  <div className={fc(`cprice-${index}`)}>
+                    <label htmlFor={`co-cprice-${index}`}>Price each ($)</label>
+                    <NumberInput id={`co-cprice-${index}`} min={0} step={0.01} value={line.customPrice} onChange={(v) => patchLine(index, { customPrice: v })} />
+                    {submitted && invalid.has(`cprice-${index}`) && <p className="field-error" role="alert">Enter a price</p>}
+                  </div>
+                ) : (
+                <div className={fc(`variant-${index}`)}>
+                  <label id={`co-variant-${index}`}>Size</label>
+                  <PremiumSelect
+                    labelId={`co-variant-${index}`}
+                    value={line.variantId}
+                    disabled={!product}
+                    options={(product?.variants ?? []).map((v) => ({ value: v.id, label: `${v.label} · ${money(v.price)}` }))}
+                    placeholder="Choose a size"
+                    onChange={(value) => patchLine(index, { variantId: value })}
+                  />
+                {submitted && invalid.has(`variant-${index}`) && <p className="field-error" role="alert">Choose a size</p>}
+</div>
+                )}
+                <div className={fc(`qty-${index}`, "admin-create-order-qty")}>
+                  <label htmlFor={`co-qty-${index}`}>Qty</label>
+                  <NumberInput id={`co-qty-${index}`} min={1} max={100} value={line.quantity} onChange={(v) => patchLine(index, { quantity: v })} />
+                {submitted && invalid.has(`qty-${index}`) && <p className="field-error" role="alert">Enter a quantity</p>}
+</div>
+                {line.productId === CUSTOM && (
+                  <div className={fc(`cname-${index}`, "admin-create-order-date")}>
+                    <label htmlFor={`co-cname-${index}`}>Product name</label>
+                    <input id={`co-cname-${index}`} value={line.customName} maxLength={120} onChange={(e) => patchLine(index, { customName: e.target.value })} autoComplete="off" />
+                    {submitted && invalid.has(`cname-${index}`) && <p className="field-error" role="alert">Enter a product name</p>}
+                  </div>
+                )}
+                {lines.length > 1 && (
+                  <button type="button" className="admin-text-button admin-create-order-remove" onClick={() => setLines((current) => current.filter((_, i) => i !== index))}>
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M6.75 10h6.5" /></svg>
+                    Remove
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          <button type="button" className="admin-text-button admin-create-order-add" onClick={() => setLines((current) => [...current, emptyLine()])}>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M10 6.75v6.5M6.75 10h6.5" /></svg>
+            Add another item
+          </button>
+        </div>
 
         <div className="field admin-create-order-notes">
           <label htmlFor="co-notes">Notes (optional)</label>

@@ -6479,7 +6479,7 @@ textarea.card-addon-input {
 .co-switcher a { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; color: #efcdaa; }
 .co-switcher a.is-on { background: #efcdaa; border-color: #efcdaa; color: #1a140d; font-weight: 600; }
 .co-items { display: grid; margin: 0; padding: 0; list-style: none; }
-.co-items > li + li { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+.co-items > li + li { margin-top: 20px; padding-top: 20px !important; border-top: 1px solid var(--line); }
 .co-item { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; }
 .co-item strong { display: block; font-weight: 500; font-size: 1.05rem; }
 .co-item small { display: block; margin-top: 2px; opacity: .65; font-size: .82rem; }
@@ -10098,3 +10098,59 @@ a.product-card .product-card-body { padding-top: 36px; }
 
 .co-item-body { min-width: 0; }
 .co-item-body small { overflow-wrap: anywhere; }
+.gift-panel .gift-textarea-wrap textarea { padding-bottom: 46px; }
+.gift-char-count { bottom: 20px; }
+@media (max-width: 640px) {
+  .admin-section-heading .admin-section-actions:not(:empty) { margin-top: 14px; }
+}
+.admin-create-order-add { margin-bottom: 24px; }
+.admin-create-order-line > .admin-create-order-remove { grid-column: 1 / -1; justify-self: start; }
+.admin-create-order-add { margin-top: 24px; }
+.admin-create-order-line > .admin-create-order-remove { margin-bottom: 20px; }
+.admin-create-order-add { margin-top: 0; }
+.admin-confirm-modal.admin-create-order .admin-create-order-grid { gap: 20px 16px !important; margin-top: 20px !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-items { gap: 20px !important; margin-top: 20px !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-line { gap: 20px 16px !important; padding-top: 20px !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-line:first-child { padding-top: 0 !important; }
+.admin-create-order-line > .admin-create-order-remove { margin-bottom: 0; }
+.admin-create-order-items > .admin-create-order-add { justify-self: start; text-align: left; width: auto; }
+.admin-create-order-add, .admin-create-order-remove { display: inline-flex; align-items: center; gap: 8px; }
+.admin-create-order-add svg, .admin-create-order-remove svg { width: 16px; height: 16px; flex: none; }
+.admin-create-order-items > .admin-create-order-add { justify-self: start; }
+.admin-confirm-modal.admin-create-order .admin-create-order-items { gap: 0 !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-line + .admin-create-order-line { margin-top: 20px; }
+.admin-confirm-modal.admin-create-order .admin-create-order-items > .admin-create-order-add { margin: 20px 0; }
+.admin-create-order-add svg, .admin-create-order-remove svg { width: 18px; height: 18px; }
+.admin-create-order-add svg, .admin-create-order-remove svg { width: 20px; height: 20px; }
+.admin-create-order-add svg, .admin-create-order-remove svg { position: relative; top: 1px; }
+.admin-create-order-add, .admin-create-order-remove { gap: 6px; }
+.admin-create-order-line > .admin-create-order-remove { margin-bottom: 4px; }
+.admin-confirm-modal.admin-create-order .admin-create-order-notes { margin-top: 0 !important; padding-top: 20px !important; border-top: 1px solid #4a433a !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-items > .admin-create-order-add { margin-bottom: 28px; }
+.admin-confirm-modal.admin-create-order .admin-create-order-notes { padding-top: 40px !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-items > .admin-create-order-add { margin-bottom: 36px; }
+.admin-confirm-modal.admin-create-order .admin-create-order-notes { padding-top: 36px !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-items > .admin-create-order-add { margin-bottom: 32px; }
+.admin-confirm-modal.admin-create-order .admin-create-order-notes { padding-top: 32px !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-items { margin-top: 32px !important; padding-top: 32px; border-top: 1px solid #4a433a; }
+.admin-confirm-modal.admin-create-order .admin-create-order-items { margin-top: 40px !important; padding-top: 40px; }
+.admin-confirm-modal.admin-create-order .admin-create-order-items > .admin-create-order-add { margin-bottom: 40px; }
+.admin-confirm-modal.admin-create-order .admin-create-order-notes { padding-top: 40px !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-items { margin-top: 48px !important; padding-top: 48px; }
+.admin-confirm-modal.admin-create-order .admin-create-order-items > .admin-create-order-add { margin-bottom: 48px; }
+.admin-confirm-modal.admin-create-order .admin-create-order-notes { padding-top: 48px !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-grid { gap: 24px 16px !important; align-items: start; }
+.admin-confirm-modal.admin-create-order .admin-create-order-grid > .field { margin: 0 !important; align-self: start; }
+.admin-create-order .co-number { position: relative; }
+.admin-create-order .co-number input[type="number"] { width: 100%; padding-right: 48px !important; -moz-appearance: textfield; }
+.admin-create-order .co-number input::-webkit-inner-spin-button,
+.admin-create-order .co-number input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.admin-create-order .co-number-controls { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; }
+.admin-create-order .co-number-controls button { display: grid; place-items: center; width: 22px; height: 15px; padding: 0; border: 0; background: transparent; color: #efcdaa; cursor: pointer; opacity: .75; transition: opacity .2s ease; }
+.admin-create-order .co-number-controls button:hover { opacity: 1; }
+.admin-create-order .co-number-controls svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.admin-create-order .field > .co-number > input[type="number"] { box-sizing: border-box; width: 100%; height: 50px; min-height: 50px; margin: 0; padding: 0 48px 0 16px !important; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: #efcdaa; font-size: .95rem; line-height: normal; transition: border-color 160ms ease, box-shadow 160ms ease; }
+.admin-create-order .field > .co-number > input[type="number"]:focus { outline: 0; border-color: #c9ad94; box-shadow: 0 0 0 4px rgba(201, 173, 148, .14); }
+.admin-confirm-modal.admin-create-order .admin-create-order-notes { padding-top: 40px !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-line { border-top: 1px dashed #4a433a !important; }
+.admin-confirm-modal.admin-create-order .admin-create-order-line:first-child { border-top: 0 !important; }

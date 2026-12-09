@@ -3790,6 +3790,7 @@ export default function AdminDashboard() {
     const current = !!date && date >= todayMelbourne && (!cardSettings || known.some((item) => item.date === date));
     return scheduleFilter === "current" ? current : !current;
   };
+  const byDate = (a = "", b = "") => a.localeCompare(b);
   const scheduleStatusMatch = (order: Order) => scheduleStatusFilter === "all" || (scheduleStatusFilter === "completed") === isOrderDone(order);
   const scheduleTabs = (kind: string) => (
     <>
@@ -4672,7 +4673,7 @@ export default function AdminDashboard() {
           <div>
             {scheduleTabs("pickup")}
             {!pickupDates.some((date) => scheduleVisible(date, "pickup") && orders.some((order) => scheduleStatusMatch(order) && (order.lines || []).some((line) => line.pickupDate === date && isPickupLine(order, line)))) && <p className="admin-sync-note" role="note">{scheduleStatusFilter === "all" ? `No ${scheduleFilter} pickup orders` : "No pickup orders match this filter"}</p>}
-            {pickupDates.filter((date) => scheduleVisible(date, "pickup")).map((date) => {
+            {[...pickupDates].filter((date) => scheduleVisible(date, "pickup")).sort(byDate).map((date) => {
               const pickups = orders
                 .filter((order) => (order.lines || []).some((line) => line.pickupDate === date && isPickupLine(order, line)))
                 .filter(scheduleStatusMatch)
@@ -4763,7 +4764,7 @@ export default function AdminDashboard() {
         )}
         {tab === "delivery schedule" && (() => {
           const deliveries = orders.filter((order) => order.fulfilment === "delivery" && order.delivery);
-          const dates = Array.from(new Set(deliveries.map((order) => order.deliverySlot?.date || ""))).sort().filter((date) => scheduleVisible(date, "delivery"));
+          const dates = Array.from(new Set(deliveries.map((order) => order.deliverySlot?.date || ""))).sort(byDate).filter((date) => scheduleVisible(date, "delivery"));
           if (!deliveries.length) return <p className="admin-sync-note" role="note">No delivery orders yet</p>;
           return (
             <div>
