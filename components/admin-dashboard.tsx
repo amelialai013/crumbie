@@ -73,6 +73,7 @@ type Order = {
     pickupDate?: string;
     pickupWindow?: string;
     fulfilment?: "pickup" | "delivery";
+    giftPhysical?: boolean;
     status?: string;
   }>;
 };
@@ -87,9 +88,16 @@ const orderModes = (order: Order) => {
   return modes;
 };
 const orderCollection = (order: Order) => {
-  const modes = orderModes(order);
-  if (modes.size > 1) return "Pickup & delivery";
-  return modes.has("delivery") ? "Delivery" : "Pickup";
+  const lines = order.lines ?? [];
+  const isGift = (line: (typeof lines)[number]) => line.fulfilment === ("gift" as string);
+  const labels: string[] = [];
+  const modes = new Set(lines.filter((line) => !isGift(line)).map((line) => line.fulfilment ?? order.fulfilment ?? "pickup"));
+  if (!lines.length) modes.add(order.fulfilment ?? "pickup");
+  if (modes.has("pickup")) labels.push("Pickup");
+  if (modes.has("delivery")) labels.push("Delivery");
+  if (lines.some((line) => isGift(line) && line.giftPhysical)) labels.push("Physical");
+  if (lines.some((line) => isGift(line) && !line.giftPhysical)) labels.push("Email");
+  return labels.join(", ");
 };
 type Enquiry = {
   gmailThreaded?: boolean;
@@ -2379,8 +2387,13 @@ function ContentEditor({
   );
 }
 
+function isGiftOnlyOrder(order: Order) {
+  const lines = order.lines ?? [];
+  return lines.length > 0 && lines.every((line) => line.fulfilment === ("gift" as string) && !line.giftPhysical);
+}
+
 function isOrderDone(order: Order) {
-  return !!(order.completedAt || order.pickedUpAt || order.deliveredAt);
+  return isGiftOnlyOrder(order) || !!(order.completedAt || order.pickedUpAt || order.deliveredAt);
 }
 
 export default function AdminDashboard() {
@@ -2483,6 +2496,7 @@ export default function AdminDashboard() {
   const [enquiryPendingDeletion, setEnquiryPendingDeletion] = useState<Enquiry | null>(null);
   const [orderCollectionFilter, setOrderCollectionFilter] = useState("all");
   const [orderCardFilter, setOrderCardFilter] = useState("all");
+  const [orderGiftFilter, setOrderGiftFilter] = useState("all");
   const [orderAddressFilter, setOrderAddressFilter] = useState("all");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [orderPaymentFilter, setOrderPaymentFilter] = useState("all");
@@ -2549,6 +2563,21 @@ export default function AdminDashboard() {
   const [descriptionStatus, setDescriptionStatus] = useState("");
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [emailTemplateKey, setEmailTemplateKey] = useState<string | null>(null);
+  const [giftEmailPhotos, setGiftEmailPhotos] = useState<string[]>([]);
+  useEffect(() => {
+    if (emailTemplateKey !== "gift") return;
+    let cancelled = false;
+    fetch("/api/admin/content?module=settings").then((r) => (r.ok ? r.json() : null)).then((data) => {
+      if (cancelled) return;
+      let saved: string[] = [];
+      try {
+        const parsed = JSON.parse(data?.fields?.giftImages || "[]");
+        if (Array.isArray(parsed)) saved = parsed.filter((image): image is string => typeof image === "string" && image.length > 0);
+      } catch {}
+      setGiftEmailPhotos(saved);
+    }).catch(() => null);
+    return () => { cancelled = true; };
+  }, [emailTemplateKey]);
   const [viewingEnquiryId, setViewingEnquiryId] = useState<string | null>(null);
   const [savedProduct, setSavedProduct] = useState<string | null>(null);
   const contentChanged = JSON.stringify(content) !== savedContent;
@@ -2946,7 +2975,7 @@ export default function AdminDashboard() {
     setData((current) =>
       current ? { ...current, orders: (current.orders as Order[]).map((item) => (item.id === order.id ? { ...item, completedAt: result.value, pickedUpAt: null, deliveredAt: null } : item)) } : current,
     );
-    finishAdminAction(done ? "Marked as completed" : "Marked as uncompleted");
+    finishAdminAction(done ? "Marked as complete" : "Marked as incomplete");
   }
 
   async function dropStop(orderedIds: string[], dragged: string, target: string) {
@@ -3792,7 +3821,7 @@ export default function AdminDashboard() {
   const pickupDates = Array.from(
     new Set(
       orders.flatMap(
-        (order) => order.lines?.map((line) => line.pickupDate) || [],
+        (order) => order.lines?.map((line) => line.pickupDate).filter((date): date is string => !!date) || [],
       ),
     ),
   );
@@ -3830,8 +3859,8 @@ export default function AdminDashboard() {
           value={scheduleStatusFilter}
           options={[
             { value: "all", label: "All statuses" },
-            { value: "open", label: "Not completed" },
-            { value: "completed", label: "Completed" },
+            { value: "open", label: "Incomplete" },
+            { value: "completed", label: "Complete" },
           ]}
           placeholder="All statuses"
           onChange={setScheduleStatusFilter}
@@ -4511,6 +4540,9 @@ export default function AdminDashboard() {
             if (orderAddressFilter === "manual" && o.delivery?.source !== "manual") return false;
             if (orderCardFilter === "with" && !o.card) return false;
             if (orderCardFilter === "without" && o.card) return false;
+            const hasGift = (o.lines ?? []).some((l) => l.fulfilment === ("gift" as string));
+            if (orderGiftFilter === "with" && !hasGift) return false;
+            if (orderGiftFilter === "without" && hasGift) return false;
             const needle = orderQuery.trim().toLowerCase();
             if (needle) {
               const haystack = [
@@ -4562,6 +4594,20 @@ export default function AdminDashboard() {
               />
             </div>
             <div className="admin-enquiry-filter">
+              <span id="order-gift-filter-label">Gift card</span>
+              <PremiumSelect
+                labelId="order-gift-filter-label"
+                value={orderGiftFilter}
+                options={[
+                  { value: "all", label: "All gift cards" },
+                  { value: "with", label: "Gift card" },
+                  { value: "without", label: "No gift card" },
+                ]}
+                placeholder="All gift cards"
+                onChange={setOrderGiftFilter}
+              />
+            </div>
+            <div className="admin-enquiry-filter">
               <span id="order-address-filter-label">Address entry</span>
               <PremiumSelect
                 labelId="order-address-filter-label"
@@ -4582,8 +4628,8 @@ export default function AdminDashboard() {
                 value={orderStatusFilter}
                 options={[
                   { value: "all", label: "All statuses" },
-                  { value: "open", label: "Not completed" },
-                  { value: "completed", label: "Completed" },
+                  { value: "open", label: "Incomplete" },
+                  { value: "completed", label: "Complete" },
                 ]}
                 placeholder="All statuses"
                 onChange={setOrderStatusFilter}
@@ -4603,13 +4649,14 @@ export default function AdminDashboard() {
                 onChange={setOrderPaymentFilter}
               />
             </div>
-            {(orderCollectionFilter !== "all" || orderCardFilter !== "all" || orderAddressFilter !== "all" || orderStatusFilter !== "all" || orderPaymentFilter !== "all") && (
+            {(orderCollectionFilter !== "all" || orderCardFilter !== "all" || orderGiftFilter !== "all" || orderAddressFilter !== "all" || orderStatusFilter !== "all" || orderPaymentFilter !== "all") && (
               <button
                 type="button"
                 className="admin-filter-reset"
                 onClick={() => {
                   setOrderCollectionFilter("all");
                   setOrderCardFilter("all");
+                  setOrderGiftFilter("all");
                   setOrderAddressFilter("all");
                   setOrderStatusFilter("all");
                   setOrderPaymentFilter("all");
@@ -4619,7 +4666,7 @@ export default function AdminDashboard() {
               </button>
             )}
           </div>
-          <table className="table admin-stack-table">
+          <table className="table admin-stack-table admin-orders-table">
             <thead>
               <tr>
                 <th className="admin-status-col"><span className="sr-only">Completed</span></th>
@@ -4677,7 +4724,7 @@ export default function AdminDashboard() {
                           {orderMenuId === order.id && (
                             <div className="admin-kebab-menu" role="menu">
 <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
-<button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as uncompleted" : "Mark as completed"}</button>
+{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
@@ -4773,7 +4820,7 @@ export default function AdminDashboard() {
                                   {orderMenuId === order.id && (
                                     <div className="admin-kebab-menu" role="menu">
                               <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
-<button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as uncompleted" : "Mark as completed"}</button>
+{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
@@ -4907,7 +4954,7 @@ export default function AdminDashboard() {
                                   {orderMenuId === order.id && (
                                     <div className="admin-kebab-menu" role="menu">
                                       <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
-                                      <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as uncompleted" : "Mark as completed"}</button>
+                                      {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {order.manual && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {!order.manual && <button role="menuitem" type="button" onClick={() => openOrderNote(order)}>{order.notes ? "Edit note" : "Add note"}</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
@@ -6162,11 +6209,12 @@ export default function AdminDashboard() {
         {tab === "email templates" && emailTemplateKey && (() => {
           const template = emailTemplates.find((item) => item.key === emailTemplateKey);
           if (!template) return null;
+          const bodyMax = template.key === "gift" ? 400 : template.key === "subscribeConfirm" ? 600 : 3000;
           return <form className="enquiry-form admin-editor" onSubmit={saveContent}>
             <div className="admin-template-editor-heading"><button className="text-button" type="button" onClick={() => setEmailTemplateKey(null)}><svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="m10 3-5 5 5 5" /></svg>Back to templates</button><h2>{template.name}</h2><p>{template.description}</p></div>
             <div className="admin-editor-fields">
               <div className="field"><label htmlFor="email-template-subject">Subject</label><input id="email-template-subject" maxLength={140} value={content.fields[template.subjectField] || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, [template.subjectField]: event.target.value } })} /><small className="admin-editor-count">{(content.fields[template.subjectField] || "").length} / 140</small></div>
-              <div className="field"><label htmlFor="email-template-body">Body copy</label><textarea id="email-template-body" rows={template.key === "subscribeConfirm" ? 4 : 12} maxLength={template.key === "subscribeConfirm" ? 600 : 3000} value={content.fields[template.bodyField] || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, [template.bodyField]: event.target.value } })} /><div className="admin-editor-meta">{usesPickupAddress(template.bodyField) && <small className="admin-editor-hint">{pickupAddressToken} is always replaced with the pickup address in Settings.</small>}<small className="admin-editor-count">{(content.fields[template.bodyField] || "").length} / {template.key === "subscribeConfirm" ? 600 : 3000}</small></div></div>
+              <div className="field"><label htmlFor="email-template-body">Body copy</label><textarea id="email-template-body" rows={template.key === "gift" ? 3 : template.key === "subscribeConfirm" ? 4 : 12} maxLength={bodyMax} value={content.fields[template.bodyField] || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, [template.bodyField]: event.target.value } })} /><div className="admin-editor-meta">{usesPickupAddress(template.bodyField) && <small className="admin-editor-hint">{pickupAddressToken} is always replaced with the pickup address in Settings.</small>}<small className="admin-editor-count">{(content.fields[template.bodyField] || "").length} / {bodyMax}</small></div></div>
               {template.key === "subscribeConfirm" && <>
                 <div className="field"><label htmlFor="email-template-heading">Heading</label><input id="email-template-heading" maxLength={100} value={content.fields.subscribeHeading || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, subscribeHeading: event.target.value } })} /></div>
                 <div className="field"><label htmlFor="email-template-confirm-button">Button text</label><input id="email-template-confirm-button" maxLength={40} value={content.fields.subscribeButtonLabel || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, subscribeButtonLabel: event.target.value } })} /></div>
@@ -6178,6 +6226,25 @@ export default function AdminDashboard() {
                     ? <textarea id={`email-template-${key}`} rows={key === "giftSteps" ? 4 : 3} maxLength={max} value={content.fields[key] ?? ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, [key]: event.target.value } })} />
                     : <input id={`email-template-${key}`} maxLength={max} value={content.fields[key] ?? ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, [key]: event.target.value } })} />}</div>
                 ))}
+                <div className="field">
+                  <label>Header photo</label>
+                  <p>Pick the photo shown at the top of the email. Photos come from the gift card page.</p>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 10, margin: "18px 0 24px" }}>
+                    {(() => {
+                      const all = Array.from(new Set([...defaultGiftImages, ...giftEmailPhotos]));
+                      const current = content.fields.giftImage && all.includes(content.fields.giftImage) ? content.fields.giftImage : defaultGiftImages[1];
+                      return all.map((src, index) => {
+                        const active = src === current;
+                        return (
+                          <button key={src} type="button" aria-pressed={active} aria-label={`Use photo ${index + 1}`} onClick={() => setContent({ ...content, fields: { ...content.fields, giftImage: src } })} style={{ padding: 0, width: 96, height: 72, borderRadius: 10, overflow: "hidden", cursor: "pointer", background: "none", border: `2px solid ${active ? "#efcdaa" : "#4a433a"}`, opacity: active ? 1 : 0.7 }}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                          </button>
+                        );
+                      });
+                    })()}
+                  </div>
+                </div>
               </>}
               {template.key === "welcome" && <>
                 <div className="field"><label htmlFor="email-template-button-label">Button text (leave blank for no button)</label><input id="email-template-button-label" maxLength={60} value={content.fields.welcomeButtonLabel || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, welcomeButtonLabel: event.target.value } })} /></div>

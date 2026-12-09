@@ -41,6 +41,17 @@ async function fulfilGift(gift: GiftPurchase, session: Stripe.Checkout.Session) 
 	if (to) await send("recipient", to, () => sendGiftCardEmail({ to, code: card.code, cents: gift.cents, recipientName: gift.recipientName, senderName: gift.senderName || session.customer_details?.name || "", message: gift.message, forSelf: gift.forSelf }));
 	if (!gift.forSelf && buyer) await send("buyer", buyer, () => sendGiftCardEmail({ to: buyer, code: card.code, cents: gift.cents, forSelf: true }));
 	if (card.purchase) await updateGiftCard(card.id, { purchase: { ...card.purchase, emails } }).catch(() => null);
+	return {
+		id: crypto.randomUUID(),
+		productName: `Gift card ${card.code}`,
+		variantLabel: gift.forSelf ? "For themselves" : `For ${gift.recipientName || gift.recipientEmail}`,
+		quantity: 1,
+		unitPrice: gift.cents / 100,
+		fulfilment: "gift",
+		giftPhysical: !!gift.physical,
+		status: "paid",
+		readyNotifiedAt: null,
+	} as Record<string, unknown>;
 }
 
 export async function POST(req: Request) {
@@ -69,15 +80,12 @@ export async function POST(req: Request) {
 			const existing = await getRecord("stripe-event", event.id);
 			if (!existing) {
 				const pending = await getRecord<Pending>("pending-checkout", pendingId);
-				if (pending?.type === "gift-card" && pending.giftPurchase) {
+				if (pending) {
 					await setRecord("stripe-event", event.id, { id: event.id, processedAt: new Date().toISOString() });
-					await fulfilGift(pending.giftPurchase, session);
-				} else if (pending && pending.gifts?.length && pending.lines.length === 0) {
-					await setRecord("stripe-event", event.id, { id: event.id, processedAt: new Date().toISOString() });
-					for (const gift of pending.gifts) await fulfilGift(gift, session);
-				} else if (pending) {
-					await setRecord("stripe-event", event.id, { id: event.id, processedAt: new Date().toISOString() });
-					for (const gift of pending.gifts ?? []) await fulfilGift(gift, session);
+					const gifts = pending.type === "gift-card" && pending.giftPurchase ? [pending.giftPurchase] : (pending.gifts ?? []);
+					const giftLines: Array<Record<string, unknown>> = [];
+					for (const gift of gifts) giftLines.push(await fulfilGift(gift, session));
+					const giftOnly = (pending.lines ?? []).length === 0 && giftLines.length > 0;
 					const order = {
 						id: crypto.randomUUID(),
 						stripeSessionId: session.id,
@@ -87,7 +95,7 @@ export async function POST(req: Request) {
 							email: session.customer_details?.email || "",
 							phone: session.customer_details?.phone || "",
 						},
-						lines: pending.lines.map((line) => ({ ...line, status: "paid", readyNotifiedAt: null })),
+						lines: [...(pending.lines ?? []).map((line) => ({ ...line, status: "paid", readyNotifiedAt: null })), ...giftLines],
 						card: pending.card ?? null,
 						fulfilment: pending.fulfilment ?? "pickup",
 						delivery: pending.delivery ?? null,
@@ -99,15 +107,18 @@ export async function POST(req: Request) {
 						amountTotal: session.amount_total,
 						amountTax: session.total_details?.amount_tax ?? 0,
 						automaticTaxStatus: session.automatic_tax?.status ?? null,
+						completedAt: giftOnly && !gifts.some((gift) => gift.physical) ? new Date().toISOString() : null,
 						createdAt: new Date().toISOString(),
 					};
 					await saveRecord("order", order);
 					await setRecord("stripe-event", event.id, { id: event.id, processedAt: new Date().toISOString() });
 					if (pending.giftCard) await spendGiftCard(pending.giftCard.id, pending.giftCard.cents).catch((error) => console.error("Unable to spend gift card", error));
-					try {
-						await sendOrderConfirmation(order);
-					} catch (error) {
-						console.error("Unable to send order confirmation", error);
+					if (!giftOnly) {
+						try {
+							await sendOrderConfirmation(order);
+						} catch (error) {
+							console.error("Unable to send order confirmation", error);
+						}
 					}
 					try {
 						await sendOrderNotification(order);

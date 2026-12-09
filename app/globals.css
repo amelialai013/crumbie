@@ -10241,3 +10241,21 @@ a.product-card .product-card-body { padding-top: 36px; }
 .admin-gift-cards .admin-stack-table th:nth-child(4), .admin-gift-cards .admin-stack-table td:nth-child(4) { width: 130px; }
 .admin-gift-cards .admin-stack-table th:nth-child(5), .admin-gift-cards .admin-stack-table td:nth-child(5) { width: 64px; }
 .admin-gift-cards .admin-stack-table td:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (min-width: 761px) {
+  .admin-orders-table.admin-orders-table { table-layout: fixed; width: 100%; }
+  .admin-orders-table.admin-orders-table th:nth-child(1), .admin-orders-table.admin-orders-table td:nth-child(1) { width: 48px; }
+  .admin-orders-table.admin-orders-table th:nth-child(2), .admin-orders-table.admin-orders-table td:nth-child(2) { width: 130px; }
+  .admin-orders-table.admin-orders-table th:nth-child(3), .admin-orders-table.admin-orders-table td:nth-child(3) { width: 26%; }
+  .admin-orders-table.admin-orders-table th:nth-child(4), .admin-orders-table.admin-orders-table td:nth-child(4) { width: auto; }
+  .admin-orders-table.admin-orders-table th:nth-child(5), .admin-orders-table.admin-orders-table td:nth-child(5) { width: 150px; }
+  .admin-orders-table.admin-orders-table th:nth-child(6), .admin-orders-table.admin-orders-table td:nth-child(6) { width: 56px; }
+  .admin-orders-table.admin-orders-table td { overflow: hidden; text-overflow: ellipsis; }
+  .admin-orders-table.admin-orders-table td:nth-child(6) { overflow: visible; }
+}
+
+@media (min-width: 761px) {
+  .admin-orders-table.admin-orders-table th, .admin-orders-table.admin-orders-table td { padding-right: 28px; }
+  .admin-orders-table.admin-orders-table th:last-child, .admin-orders-table.admin-orders-table td:last-child { padding-right: 0; }
+  .admin-orders-table.admin-orders-table td.admin-order-customer strong, .admin-orders-table.admin-orders-table td.admin-order-customer span, .admin-orders-table.admin-orders-table td.admin-order-items strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

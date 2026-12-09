@@ -17,6 +17,11 @@ export async function POST(req: Request) {
 	const order = await getRecord<Record<string, unknown>>("order", parsed.data.id);
 	if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
 
+	const lines = Array.isArray(order.lines) ? (order.lines as Array<{ fulfilment?: string; giftPhysical?: boolean }>) : [];
+	if (!parsed.data.done && lines.length > 0 && lines.every((line) => line.fulfilment === "gift" && !line.giftPhysical)) {
+		return NextResponse.json({ error: "Email gift card orders are always completed" }, { status: 400 });
+	}
+
 	const value = parsed.data.done ? new Date().toISOString() : null;
 	await setRecord("order", parsed.data.id, { ...order, completedAt: value, pickedUpAt: null, deliveredAt: null });
 	return NextResponse.json({ id: parsed.data.id, value });

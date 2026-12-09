@@ -209,9 +209,10 @@ function orderRecap(order: Order, currency: string, mixed = false) {
 	const fee = Number(order.deliveryFee) || 0;
 	const feeLine = fee > 0 ? [`1 x Delivery (${money.format(fee)})`] : [];
 	if (mixed) {
-		const pickup = order.lines.filter((line) => line.fulfilment !== "delivery").map(item);
+		const pickup = order.lines.filter((line) => line.fulfilment !== "delivery" && line.fulfilment !== "gift").map(item);
 		const delivery = [...order.lines.filter((line) => line.fulfilment === "delivery").map(item), ...cardLines];
-		return `Pickup:\n${pickup.join("\n")}\n\nDelivery:\n${delivery.join("\n")}${feeLine.length ? `\n${feeLine[0]}` : ""}`;
+		const gifts = order.lines.filter((line) => line.fulfilment === "gift").map(item);
+		return `Pickup:\n${pickup.join("\n")}\n\nDelivery:\n${delivery.join("\n")}${feeLine.length ? `\n${feeLine[0]}` : ""}${gifts.length ? `\n\nGift cards:\n${gifts.join("\n")}` : ""}`;
 	}
 	return `Order summary:\n${[...order.lines.map(item), ...cardLines, ...feeLine].join("\n")}`;
 }
@@ -232,7 +233,7 @@ export async function sendOrderConfirmation(order: Order) {
 	]);
 	const currency = order.currency?.toUpperCase() || "AUD";
 	const hasDelivery = order.fulfilment === "delivery" && !!order.delivery;
-	const pickupLines = order.lines.filter((line) => line.fulfilment !== "delivery");
+	const pickupLines = order.lines.filter((line) => line.fulfilment !== "delivery" && line.fulfilment !== "gift");
 	const mixed = hasDelivery && pickupLines.length > 0;
 	const slot = hasDelivery && !mixed ? order.deliverySlot : null;
 	const savedPickupAddress = singleLine(settings.pickupAddress || "") || "Ivanhoe, Victoria (exact address to follow)";
@@ -275,7 +276,7 @@ export async function sendOrderNotification(order: Order) {
 	const pickupAddress = singleLine(settings.pickupAddress || "") || "Ivanhoe, Victoria (exact address to follow)";
 	const currency = order.currency?.toUpperCase() || "AUD";
 	const hasDelivery = order.fulfilment === "delivery" && !!order.delivery;
-	const pickupLines = order.lines.filter((line) => line.fulfilment !== "delivery");
+	const pickupLines = order.lines.filter((line) => line.fulfilment !== "delivery" && line.fulfilment !== "gift");
 	const mixed = hasDelivery && pickupLines.length > 0;
 	const orderNumber = order.id.slice(0, 8).toUpperCase();
 	const total = new Intl.NumberFormat("en-AU", { style: "currency", currency }).format((order.amountTotal || 0) / 100);
@@ -360,13 +361,16 @@ export async function sendGiftCardEmail(gift: { to: string; code: string; cents:
 	const steps = pick("giftSteps").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 	const buttonLabel = pick("giftButtonLabel").trim();
 	const note = (gift.message || "").trim();
-	const photo = await readFile(path.join(process.cwd(), "public", "gift-card-2.jpg")).catch(() => null);
-	const photoSrc = photo ? "cid:gift-card-photo" : "https://clubcrumbie.com/gift-card-2.jpg";
+	const chosenPhoto = (templates.giftImage || "").trim();
+	const localPhoto = chosenPhoto.startsWith("/") && !chosenPhoto.includes("..") ? chosenPhoto : "/gift-card-2.jpg";
+	const remotePhoto = /^https:\/\//.test(chosenPhoto) ? chosenPhoto : "";
+	const photo = remotePhoto ? null : await readFile(path.join(process.cwd(), "public", localPhoto)).catch(() => null);
+	const photoSrc = remotePhoto || (photo ? "cid:gift-card-photo" : `https://clubcrumbie.com${localPhoto}`);
 	const F = "font-family:'DM Sans',Helvetica,Arial,sans-serif;";
 	const messageHtml = note ? `<tr><td style="${F}padding:0 0 24px;font-size:16px;line-height:24px;font-style:italic;color:#5C5249;">&ldquo;${escapeHtml(note).replace(/\r?\n/g, "<br />")}&rdquo;</td></tr>` : "";
 	const stepsHtml = steps.length ? `<tr><td style="${F}padding:0 0 12px;font-size:16px;line-height:24px;font-weight:700;color:#1A140D;">How to use it</td></tr>${steps.map((line, i) => `<tr><td style="padding:0 0 ${i === steps.length - 1 ? 32 : 10}px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="28" valign="top" style="width:28px;padding:0;"><div style="${F}width:28px;height:28px;border-radius:14px;background:#1A140D;color:#EFCDAA;font-size:13px;line-height:28px;font-weight:700;text-align:center;">${i + 1}</div></td><td valign="top" style="${F}padding:3px 0 0 12px;font-size:15px;line-height:22px;color:#1A140D;">${escapeHtml(line).replace(/(clubcrumbie\.com)/gi, '<span style="color:#1A140D;text-decoration:none;">$1</span>')}</td></tr></table></td></tr>`).join("")}` : "";
 	const buttonHtml = buttonLabel ? `<tr><td><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#1A140D" style="border-radius:999px;"><a href="https://clubcrumbie.com/crumbs" style="${F}display:inline-block;padding:16px 32px;font-size:16px;line-height:20px;font-weight:700;color:#EFCDAA;text-decoration:none;">${escapeHtml(buttonLabel)}</a></td></tr></table></td></tr>` : "";
-	const html = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#EDE3D4" style="background:#EDE3D4;"><tr><td align="center" style="padding:24px 12px;"><div style="width:100%;max-width:560px;margin:0 auto;background:#F6EFE6;border:1px solid #E3D8C9;border-radius:20px;overflow:hidden;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F6EFE6" style="width:100%;background:#F6EFE6;"><tr><td style="font-size:0;line-height:0;"><a href="https://clubcrumbie.com" style="text-decoration:none;"><img src="${photoSrc}" width="560" height="240" alt="Club Crumbie gift card" style="display:block;width:100%;max-width:560px;height:240px;object-fit:cover;border:0;" /></a></td></tr><tr><td style="padding:36px 32px 40px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="${F}padding:0 0 28px;font-size:0;line-height:0;"><img src="https://clubcrumbie.com/email/club-crumbie-logo-transparent.png" alt="Club Crumbie" width="160" height="15" style="display:block;border:0;width:160px;height:15px;" /></td></tr><tr><td style="${F}padding:0 0 18px;font-size:34px;line-height:42px;font-weight:400;color:#1A140D;">${escapeHtml(headline)}</td></tr><tr><td style="${F}padding:0 0 28px;font-size:16px;line-height:24px;color:#5C5249;">${introHtml}</td></tr>${messageHtml}<tr><td style="padding:0 0 32px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:0;"><div style="padding:22px 24px;border-radius:16px;border:1px solid #E3D8C9;background:#FFFFFF;text-align:center;"><div style="${F}font-size:12px;line-height:16px;letter-spacing:1.5px;text-transform:uppercase;color:#7A6A58;padding:0 0 8px;">Your code</div><div style="${F}font-size:24px;line-height:30px;letter-spacing:2px;font-weight:700;color:#1A140D;">${escapeHtml(gift.code)}</div></div></td></tr></table></td></tr>${stepsHtml}${buttonHtml}</table></td></tr></table></div></td></tr></table>`;
+	const html = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#EDE3D4" style="background:#EDE3D4;"><tr><td align="center" style="padding:24px 12px;"><div style="width:100%;max-width:560px;margin:0 auto;background:#F6EFE6;border:1px solid #E3D8C9;border-radius:20px;overflow:hidden;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F6EFE6" style="width:100%;background:#F6EFE6;"><tr><td style="font-size:0;line-height:0;"><a href="https://clubcrumbie.com" style="text-decoration:none;"><img src="${photoSrc}" width="560" height="240" alt="Club Crumbie gift card" style="display:block;width:100%;max-width:560px;height:240px;object-fit:cover;border:0;" /></a></td></tr><tr><td style="padding:36px 32px 40px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="${F}padding:0 0 28px;font-size:0;line-height:0;"><img src="https://clubcrumbie.com/email/club-crumbie-logo-transparent.png" alt="Club Crumbie" width="160" height="15" style="display:block;border:0;width:160px;height:15px;" /></td></tr><tr><td style="${F}padding:0 0 18px;font-size:34px;line-height:42px;font-weight:400;color:#1A140D;">${escapeHtml(headline)}</td></tr><tr><td style="${F}padding:0 0 28px;font-size:16px;line-height:24px;color:#5C5249;">${introHtml}</td></tr>${messageHtml}<tr><td style="padding:0 0 32px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:0;"><div style="padding:22px 24px;border-radius:16px;border:1px solid #E3D8C9;background:#FFFFFF;text-align:center;"><div style="${F}font-size:12px;line-height:16px;letter-spacing:1.5px;text-transform:uppercase;color:#7A6A58;padding:0 0 8px;">Gift card code</div><div style="${F}font-size:24px;line-height:30px;letter-spacing:2px;font-weight:700;color:#1A140D;">${escapeHtml(gift.code)}</div></div></td></tr></table></td></tr>${stepsHtml}${buttonHtml}</table></td></tr></table></div></td></tr></table>`;
 	const text = [headline, intro, note && `"${note}"`, `Gift card: ${amount}\nCode: ${gift.code}`, steps.map((line, i) => `${i + 1}. ${line}`).join("\n")].filter(Boolean).join("\n\n");
 	const { error } = await new Resend(apiKey).emails.send({ from, to: gift.to, subject, text, html, attachments: photo ? [{ filename: "gift-card.jpg", content: photo, contentId: "gift-card-photo" }] : undefined });
 	if (error) throw new Error(error.message);
