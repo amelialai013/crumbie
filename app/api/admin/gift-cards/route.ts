@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createGiftCard, listGiftCards, removeGiftCard, updateGiftCard } from "@/lib/gift-cards";
+import { createGiftCard, getGiftCard, listGiftCards, removeGiftCard, updateGiftCard } from "@/lib/gift-cards";
 import { isAdmin } from "@/lib/session";
 
 const unauthorized = () => NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -24,10 +24,20 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
 	if (!(await isAdmin())) return unauthorized();
-	const { id, disabled } = (await request.json().catch(() => ({}))) as { id?: string; disabled?: boolean };
-	if (!id || typeof disabled !== "boolean") return NextResponse.json({ error: "Invalid request" }, { status: 400 });
-	const card = await updateGiftCard(id, { disabled });
-	return card ? NextResponse.json({ card }) : NextResponse.json({ error: "Not found" }, { status: 404 });
+	const { id, disabled, amount, note } = (await request.json().catch(() => ({}))) as { id?: string; disabled?: boolean; amount?: number; note?: string };
+	if (!id) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+	if (typeof disabled === "boolean") {
+		const card = await updateGiftCard(id, { disabled });
+		return card ? NextResponse.json({ card }) : NextResponse.json({ error: "Not found" }, { status: 404 });
+	}
+	const existing = await getGiftCard(id);
+	if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+	if (existing.purchase) return NextResponse.json({ error: "Only gift cards created in admin can be edited" }, { status: 403 });
+	const cents = Math.round(Number(amount) * 100);
+	if (!Number.isFinite(cents) || cents < 100 || cents > 100000 * 100) return NextResponse.json({ error: "Enter an amount between $1 and $100,000" }, { status: 400 });
+	const spent = existing.initialCents - existing.balanceCents;
+	const card = await updateGiftCard(id, { initialCents: cents, balanceCents: Math.max(0, cents - spent), note: (note ?? "").trim().slice(0, 5000) });
+	return NextResponse.json({ card });
 }
 
 export async function DELETE(request: Request) {

@@ -10235,3 +10235,9 @@ a.product-card .product-card-body { padding-top: 36px; }
   gap: 24px;
   padding-bottom: 0;
 }
+
+.admin-gift-cards .admin-stack-table { table-layout: fixed; width: 100%; }
+.admin-gift-cards .admin-stack-table th:nth-child(1), .admin-gift-cards .admin-stack-table td:nth-child(1) { width: 220px; }
+.admin-gift-cards .admin-stack-table th:nth-child(4), .admin-gift-cards .admin-stack-table td:nth-child(4) { width: 130px; }
+.admin-gift-cards .admin-stack-table th:nth-child(5), .admin-gift-cards .admin-stack-table td:nth-child(5) { width: 64px; }
+.admin-gift-cards .admin-stack-table td:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

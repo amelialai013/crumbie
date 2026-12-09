@@ -41,7 +41,7 @@ export async function createGiftCard(input: { cents: number; code?: string; note
 	return card;
 }
 
-export async function updateGiftCard(id: string, patch: Partial<Pick<GiftCard, "disabled" | "note" | "balanceCents" | "purchase">>) {
+export async function updateGiftCard(id: string, patch: Partial<Pick<GiftCard, "disabled" | "note" | "balanceCents" | "initialCents" | "purchase">>) {
 	const card = await getRecord<GiftCard>("gift-card", id);
 	if (!card) return null;
 	const next = { ...card, ...patch };

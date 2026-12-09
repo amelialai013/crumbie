@@ -18,6 +18,8 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
   const [copied, setCopied] = useState("");
   const [menuId, setMenuId] = useState<string | null>(null);
   const [viewId, setViewId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const modalOpen = open || !!editId;
 
   useEffect(() => {
     fetch("/api/admin/gift-cards")
@@ -43,7 +45,18 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
     setNote("");
     setAmountError("");
     setError("");
+    setEditId(null);
     onClose();
+  }
+
+  function startEdit(card: GiftCard) {
+    setMenuId(null);
+    setAmount(String(card.initialCents / 100));
+    setCode(card.code);
+    setNote(card.note);
+    setAmountError("");
+    setError("");
+    setEditId(card.id);
   }
 
   async function create(event: React.FormEvent) {
@@ -51,6 +64,14 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
     if (!(Number(amount) > 0)) return setAmountError("Enter an amount");
     setCreating(true);
     setError("");
+    if (editId) {
+      const saved = await fetch("/api/admin/gift-cards", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: editId, amount: Number(amount), note }) }).catch(() => null);
+      const result = await saved?.json().catch(() => null);
+      setCreating(false);
+      if (!saved?.ok) return setError(result?.error || "Unable to save gift card");
+      setCards((list) => list && list.map((c) => (c.id === editId ? result.card : c)));
+      return cancel();
+    }
     const res = await fetch("/api/admin/gift-cards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: Number(amount), code, note }) }).catch(() => null);
     const data = await res?.json().catch(() => null);
     setCreating(false);
@@ -85,11 +106,11 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
 
   return (
     <div className="admin-subscribers admin-gift-cards">
-      {open && (
+      {modalOpen && (
         <div className="admin-confirm-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !creating) cancel(); }}>
-          <form className="admin-newsletter-modal admin-gift-modal" role="dialog" aria-modal="true" aria-label="Create gift card" onSubmit={create}>
+          <form className="admin-newsletter-modal admin-gift-modal" role="dialog" aria-modal="true" aria-label={editId ? "Edit gift card" : "Create gift card"} onSubmit={create}>
             <div className="admin-modal-header">
-              <h2>Create gift card</h2>
+              <h2>{editId ? "Edit gift card" : "Create gift card"}</h2>
               <button className="btn btn-light admin-product-close" type="button" aria-label="Close modal" title="Close" disabled={creating} onClick={() => cancel()}>
                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" /></svg>
               </button>
@@ -101,8 +122,8 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
                 {amountError && <p className="field-error" role="alert">{amountError}</p>}
               </label>
               <label className="field">
-                <span>Custom code (optional)</span>
-                <input placeholder="Leave blank to generate one" autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value)} />
+                <span>{editId ? "Code" : "Custom code (optional)"}</span>
+                <input placeholder="Leave blank to generate one" autoCapitalize="characters" value={code} disabled={!!editId} onChange={(e) => setCode(e.target.value)} />
               </label>
               <label className="field">
                 <span>Notes (optional)</span>
@@ -114,7 +135,7 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
               <button className="btn btn-light" type="button" disabled={creating} onClick={() => cancel()}>Cancel</button>
               <button className={`btn btn-dark${creating ? " btn-loading" : ""}`} disabled={creating}>
                 {creating && <span className="btn-spinner" aria-hidden="true" />}
-                Create gift card
+                {editId ? "Save changes" : "Create gift card"}
               </button>
             </div>
           </form>
@@ -165,7 +186,7 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
           </div>
         );
       })()}
-      {error && !open ? <p>{error}</p> : !error && cards === null && <CrumbLoader label="Loading gift cards" />}
+      {error && !modalOpen ? <p>{error}</p> : !error && cards === null && <CrumbLoader label="Loading gift cards" />}
       {cards && (
         <table className="table admin-stack-table">
           <thead>
@@ -191,6 +212,7 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
                     {menuId === c.id && (
                       <div className="admin-kebab-menu" role="menu">
                         <button role="menuitem" type="button" onClick={() => { setMenuId(null); setViewId(c.id); }}>View</button>
+                        {!c.purchase && <button role="menuitem" type="button" onClick={() => startEdit(c)}>Edit</button>}
                         <button role="menuitem" type="button" onClick={() => void toggle(c)}>{c.disabled ? "Enable" : "Disable"}</button>
                         <button className="is-danger" role="menuitem" type="button" onClick={() => void remove(c)}>Delete</button>
                       </div>
