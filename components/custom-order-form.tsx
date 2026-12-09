@@ -72,7 +72,11 @@ export default function CustomOrderForm({ enquiryTypes, messagePrompt }: { enqui
       setValidationErrors(Object.fromEntries(invalidFields.map((field) => [field.name, validationMessage(field)])));
       setErrorMessage("");
       setStatus("error");
-      invalidFields[0].focus();
+      const first = invalidFields[0];
+      first.focus({ preventScroll: true });
+      const target = first.closest(".field") ?? first;
+      const top = target.getBoundingClientRect().top + window.scrollY - 140;
+      window.scrollTo({ top: Math.max(0, top), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       return;
     }
     setStatus("sending");
