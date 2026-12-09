@@ -8287,9 +8287,9 @@ section.hero::before, section.hero::after { mix-blend-mode: normal; }
 }
 .explore-crumbs.custom-order-banner .explore-crumbs-copy { justify-items: center; gap: 12px; }
 .explore-crumbs.custom-order-banner h2 {
-  max-width: 24ch;
+  max-width: 26ch;
   margin: 0;
-  font-size: clamp(1.625rem, 2.8vw, 2.25rem);
+  font-size: clamp(1.875rem, 3.4vw, 2.75rem);
   font-weight: 400;
   line-height: 1.15;
   letter-spacing: -.015em;
@@ -10154,3 +10154,41 @@ a.product-card .product-card-body { padding-top: 36px; }
 .admin-confirm-modal.admin-create-order .admin-create-order-notes { padding-top: 40px !important; }
 .admin-confirm-modal.admin-create-order .admin-create-order-line { border-top: 1px dashed #4a433a !important; }
 .admin-confirm-modal.admin-create-order .admin-create-order-line:first-child { border-top: 0 !important; }
+
+/* Heading scale: page title, display, large, medium, small. */
+:root {
+  --h-display: clamp(2.125rem, 4.4vw, 3.5rem);
+  --h-large: clamp(1.875rem, 3.2vw, 2.75rem);
+  --h-medium: clamp(1.625rem, 2.4vw, 2rem);
+  --h-small: 1.5rem;
+}
+.feature-hero-copy h2,
+.how-it-works .split-heading h2,
+.home-product-catalog .split-heading h2,
+.promo-banner-copy h2,
+.newsletter-copy h2,
+.gift-feature-copy h2,
+.cart-empty h2 { font-size: var(--h-display) !important; }
+.product-card-heading h2,
+.explore-crumbs.custom-order-banner h2 { font-size: var(--h-large) !important; }
+.prose h2,
+.policy-content h2,
+.product-carousel-head h2 { font-size: var(--h-medium) !important; }
+.how-it-works .step h3,
+.product-carousel-track h3 { font-size: var(--h-small) !important; }
+
+/* Body copy scale: lede 18.4 / body 16 / small 14.4 */
+:root { --t-lede: 1.15rem; --t-body: 1rem; --t-small: 0.9rem; }
+.lede,
+.feature-hero-copy > p,
+.page-hero .lede { font-size: var(--t-lede) !important; }
+.prose p,
+.prose li,
+.newsletter-lede,
+.promo-banner-copy p,
+.gift-feature-copy p,
+.explore-crumbs-copy p,
+.how-it-works .step p { font-size: var(--t-body) !important; }
+.newsletter-note,
+.gift-feature-copy li,
+.feature-hero-note.fh-tri-list span { font-size: var(--t-small) !important; }

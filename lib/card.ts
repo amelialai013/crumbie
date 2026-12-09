@@ -142,7 +142,7 @@ export function unavailableMessageFrom(fields: Record<string, string> | undefine
 
 export const defaultGiftIntro = "A little something sweet, whether it's for you or someone special. Simply enter the code at checkout, and any remaining balance stays on the card.";
 export const defaultGiftFeature = {
-	title: "The gift that never goes stale.",
+	title: "The gift that never goes stale",
 	body: "Not sure which crumb they'll love most? Let them decide. A Club Crumbie gift card is the sweetest way to make someone's day.",
 	tag: "Delivered by email or mail",
 	button: "Choose amount",
