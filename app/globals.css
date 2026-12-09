@@ -10238,9 +10238,10 @@ a.product-card .product-card-body { padding-top: 36px; }
 
 .admin-gift-cards .admin-stack-table { table-layout: fixed; width: 100%; }
 .admin-gift-cards .admin-stack-table th:nth-child(1), .admin-gift-cards .admin-stack-table td:nth-child(1) { width: 220px; }
+.admin-gift-cards .admin-stack-table th:nth-child(5), .admin-gift-cards .admin-stack-table td:nth-child(5) { width: 130px; }
+.admin-gift-cards .admin-stack-table th:nth-child(6), .admin-gift-cards .admin-stack-table td:nth-child(6) { width: 64px; }
 .admin-gift-cards .admin-stack-table th:nth-child(4), .admin-gift-cards .admin-stack-table td:nth-child(4) { width: 130px; }
-.admin-gift-cards .admin-stack-table th:nth-child(5), .admin-gift-cards .admin-stack-table td:nth-child(5) { width: 64px; }
-.admin-gift-cards .admin-stack-table td:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-gift-cards .admin-stack-table td:nth-child(3), .admin-gift-cards .admin-stack-table td:nth-child(4) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (min-width: 761px) {
   .admin-orders-table.admin-orders-table { table-layout: fixed; width: 100%; }
@@ -10286,4 +10287,52 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 }
 @media (min-width: 761px) {
   table.admin-orders-table td.admin-status-col > .admin-unpaid-dot { width: 10px; height: 10px; margin: 0 4px; }
+}
+
+@media (min-width: 761px) {
+  .admin-gift-cards .admin-stack-table.admin-stack-table { table-layout: fixed; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table th:nth-child(1), .admin-gift-cards .admin-stack-table.admin-stack-table td:nth-child(1) { width: 180px; min-width: 0; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table th:nth-child(2), .admin-gift-cards .admin-stack-table.admin-stack-table td:nth-child(2) { width: 190px; min-width: 0; white-space: nowrap; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table th:nth-child(3), .admin-gift-cards .admin-stack-table.admin-stack-table td:nth-child(3) { width: 100px; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table th:nth-child(4), .admin-gift-cards .admin-stack-table.admin-stack-table td:nth-child(4) { width: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table th:nth-child(5), .admin-gift-cards .admin-stack-table.admin-stack-table td:nth-child(5) { width: 110px; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table th:nth-child(6), .admin-gift-cards .admin-stack-table.admin-stack-table td:nth-child(6) { width: 80px; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table th:nth-child(7), .admin-gift-cards .admin-stack-table.admin-stack-table td:nth-child(7) { width: 64px; }
+}
+
+.admin-gift-modal .field .premium-select-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  box-sizing: border-box; width: 100%; height: 50px; min-height: 50px; margin: 0; padding: 0 16px;
+  border: 1px solid var(--line); border-radius: 12px; background: transparent; color: #efcdaa;
+  font-size: .95rem; line-height: normal;
+}
+.admin-gift-modal .field .premium-select-trigger > :last-child { flex: none; margin-left: auto; }
+
+@media (max-width: 760px) {
+  .admin-gift-cards .admin-stack-table.admin-stack-table th, .admin-gift-cards .admin-stack-table.admin-stack-table td { width: auto !important; min-width: 0 !important; max-width: none; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table td:nth-child(n) { overflow: visible; text-overflow: clip; white-space: normal; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table td:nth-child(1) { white-space: nowrap; }
+}
+
+.admin-subscribers.admin-gift-cards { container-type: inline-size; }
+@container (max-width: 480px) {
+  .admin-gift-cards .admin-stack-table.admin-stack-table :is(th, td):is(:nth-child(4), :nth-child(5)) { display: none; }
+}
+@container (max-width: 860px) {
+  .admin-gift-cards .admin-stack-table.admin-stack-table :is(th, td):nth-child(5) { width: 64px !important; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table { table-layout: fixed; width: 100%; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table :is(th, td):nth-child(1) { width: 112px !important; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table :is(th, td):nth-child(2) { width: 160px !important; white-space: nowrap; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table :is(th, td):nth-child(3) { width: 84px !important; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table :is(th, td):nth-child(4) { width: auto !important; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table :is(th, td):nth-child(6) { width: 80px !important; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table :is(th, td):nth-child(7) { width: 56px !important; padding-left: 0; padding-right: 12px; text-align: center; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table td:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(6)) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+@media (max-width: 640px) {
+  .admin-gift-cards .admin-stack-table.admin-stack-table :is(th, td):nth-child(n) { width: auto !important; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table td:nth-child(n) { overflow: visible; text-overflow: clip; white-space: normal; }
+  .admin-gift-cards .admin-stack-table.admin-stack-table td:nth-child(1) { white-space: nowrap; }
 }

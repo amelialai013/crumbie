@@ -82,11 +82,6 @@ const orderTotalLabel = (order: Order) => {
   return `$${(cents / 100).toFixed(2)}`;
 };
 const isPickupLine = (order: Order, line: NonNullable<Order["lines"]>[number]) => (line.fulfilment ?? order.fulfilment) !== "delivery";
-const orderModes = (order: Order) => {
-  const modes = new Set((order.lines || []).map((line) => line.fulfilment ?? order.fulfilment ?? "pickup"));
-  if (!modes.size) modes.add(order.fulfilment ?? "pickup");
-  return modes;
-};
 const orderCollection = (order: Order) => {
   const lines = order.lines ?? [];
   const isGift = (line: (typeof lines)[number]) => line.fulfilment === ("gift" as string);
@@ -95,8 +90,8 @@ const orderCollection = (order: Order) => {
   if (!lines.length) modes.add(order.fulfilment ?? "pickup");
   if (modes.has("pickup")) labels.push("Pickup");
   if (modes.has("delivery")) labels.push("Delivery");
-  if (lines.some((line) => isGift(line) && line.giftPhysical)) labels.push("Physical");
-  if (lines.some((line) => isGift(line) && !line.giftPhysical)) labels.push("Email");
+  if (lines.some((line) => isGift(line) && line.giftPhysical)) labels.push("Postage");
+  if (lines.some((line) => isGift(line) && !line.giftPhysical)) labels.push("Digital");
   return labels.join(", ");
 };
 type Enquiry = {
@@ -4475,7 +4470,7 @@ export default function AdminDashboard() {
         {tab === "orders" && (() => {
           const visibleOrders = orders.filter((order) => {
             const o = order as Order;
-            if (orderCollectionFilter !== "all" && !orderModes(o).has(orderCollectionFilter as "pickup" | "delivery")) return false;
+            if (orderCollectionFilter !== "all" && !orderCollection(o as Order).split(", ").includes(orderCollectionFilter)) return false;
             if (orderStatusFilter === "completed" && !isOrderDone(o)) return false;
             if (orderStatusFilter === "open" && isOrderDone(o)) return false;
             if (orderPaymentFilter === "unpaid" && !awaitingPayment(o)) return false;
@@ -4517,8 +4512,10 @@ export default function AdminDashboard() {
                 value={orderCollectionFilter}
                 options={[
                   { value: "all", label: "All collections" },
-                  { value: "pickup", label: "Pickup" },
-                  { value: "delivery", label: "Delivery" },
+                  { value: "Pickup", label: "Pickup" },
+                  { value: "Delivery", label: "Delivery" },
+                  { value: "Digital", label: "Digital" },
+                  { value: "Postage", label: "Postage" },
                 ]}
                 placeholder="All collections"
                 onChange={setOrderCollectionFilter}
@@ -6154,7 +6151,7 @@ export default function AdminDashboard() {
           return <form className="enquiry-form admin-editor" onSubmit={saveContent}>
             <div className="admin-template-editor-heading"><button className="text-button" type="button" onClick={() => setEmailTemplateKey(null)}><svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="m10 3-5 5 5 5" /></svg>Back to templates</button><h2>{template.name}</h2><p>{template.description}</p></div>
             <div className="admin-editor-fields">
-              <div className="field"><label htmlFor="email-template-subject">Subject</label><input id="email-template-subject" maxLength={140} value={content.fields[template.subjectField] || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, [template.subjectField]: event.target.value } })} /><small className="admin-editor-count">{(content.fields[template.subjectField] || "").length} / 140</small></div>
+              <div className="field"><label htmlFor="email-template-subject">Subject</label><textarea id="email-template-subject" rows={2} maxLength={140} style={{ resize: "none" }} value={content.fields[template.subjectField] || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, [template.subjectField]: event.target.value.replace(/\n/g, " ") } })} /><small className="admin-editor-count">{(content.fields[template.subjectField] || "").length} / 140</small></div>
               <div className="field"><label htmlFor="email-template-body">Body copy</label><textarea id="email-template-body" rows={template.key === "gift" ? 3 : template.key === "subscribeConfirm" ? 4 : 12} maxLength={bodyMax} value={content.fields[template.bodyField] || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, [template.bodyField]: event.target.value } })} /><div className="admin-editor-meta">{usesPickupAddress(template.bodyField) && <small className="admin-editor-hint">{pickupAddressToken} is always replaced with the pickup address in Settings.</small>}<small className="admin-editor-count">{(content.fields[template.bodyField] || "").length} / {bodyMax}</small></div></div>
               {template.key === "subscribeConfirm" && <>
                 <div className="field"><label htmlFor="email-template-heading">Heading</label><input id="email-template-heading" maxLength={100} value={content.fields.subscribeHeading || ""} onChange={(event) => setContent({ ...content, fields: { ...content.fields, subscribeHeading: event.target.value } })} /></div>
