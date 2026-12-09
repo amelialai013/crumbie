@@ -56,6 +56,7 @@ type Order = {
   completedAt?: string | null;
   amountTotal?: number | null;
   deliveryFee?: number | null;
+  pickupFee?: number | null;
   stopOrder?: number | null;
   pickedUpAt?: string | null;
   deliveredAt?: string | null;
@@ -2390,6 +2391,19 @@ export default function AdminDashboard() {
   const [error, setError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
+  const authLoading = checkingSession || (!data && signingIn);
+  useEffect(() => {
+    if (!authLoading) return;
+    const { overflow } = document.body.style;
+    const html = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    window.scrollTo(0, 0);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.documentElement.style.overflow = html;
+    };
+  }, [authLoading]);
   const [tab, setTab] = useState("orders");
   const [content, setContent] = useState<Content>({ fields: {} });
   const [savedContent, setSavedContent] = useState(() => JSON.stringify({ fields: {} }));
@@ -2897,13 +2911,13 @@ export default function AdminDashboard() {
     return !!order.invoice && !order.paidAt;
   }
 
-  async function markPaid(order: Order) {
+  async function markPaid(order: Order, paid = true) {
     if (!order.id) return;
     setOrderMenuId(null);
     const response = await fetch("/api/admin/orders/paid", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: order.id, paid: true }),
+      body: JSON.stringify({ id: order.id, paid }),
     }).catch(() => null);
     const result = response?.ok ? ((await response.json().catch(() => null)) as { value: string | null } | null) : null;
     if (!result) {
@@ -2913,7 +2927,7 @@ export default function AdminDashboard() {
     setData((current) =>
       current ? { ...current, orders: (current.orders as Order[]).map((item) => (item.id === order.id ? { ...item, paidAt: result.value } : item)) } : current,
     );
-    finishAdminAction("Marked as paid");
+    finishAdminAction(paid ? "Marked as paid" : "Marked as unpaid");
   }
 
   async function completeOrder(order: Order, done: boolean) {
@@ -4285,7 +4299,9 @@ export default function AdminDashboard() {
                 <div className="admin-order-scroll">
                 <dl className="admin-order-details">
                   <div><dt>Order number</dt><dd>{order.id ? order.id.slice(0, 8).toUpperCase() : "—"}</dd></div>
+                  {order.manual ? <div><dt>Order type</dt><dd>Custom order</dd></div> : null}
                   <div><dt>Email</dt><dd>{order.customer?.email || "—"}</dd></div>
+                  {order.customer?.phone ? <div><dt>Phone</dt><dd>{order.customer.phone}</dd></div> : null}
                   <div><dt>Collection</dt><dd>{order.fulfilment === "delivery" ? "Delivery" : "Pickup"}</dd></div>
                   {order.fulfilment === "delivery" && order.delivery ? (
                     <>
@@ -4294,6 +4310,20 @@ export default function AdminDashboard() {
                       <div><dt>Address entry</dt><dd>{order.delivery.source === "manual" ? "Entered manually" : order.delivery.source === "autofill" ? "Autofilled" : "—"}</dd></div>
                     </>
                   ) : null}
+                  {order.fulfilment === "delivery" && order.deliverySlot?.date ? (
+                    <>
+                      <div><dt>Delivery date</dt><dd>{/^\d{4}-\d{2}-\d{2}$/.test(order.deliverySlot.date) ? formatPickupDate(order.deliverySlot.date) : order.deliverySlot.date}</dd></div>
+                      {order.deliverySlot.window ? <div><dt>Delivery window</dt><dd>{order.deliverySlot.window}</dd></div> : null}
+                    </>
+                  ) : null}
+                  {order.fulfilment !== "delivery" && order.lines?.some((line) => line.pickupDate) ? (
+                    <>
+                      <div><dt>Pickup date</dt><dd>{Array.from(new Set(order.lines.filter((line) => line.pickupDate).map((line) => (/^\d{4}-\d{2}-\d{2}$/.test(line.pickupDate as string) ? formatPickupDate(line.pickupDate as string) : line.pickupDate)))).join(", ")}</dd></div>
+                      {order.lines.some((line) => line.pickupWindow) ? <div><dt>Pickup window</dt><dd>{Array.from(new Set(order.lines.map((line) => line.pickupWindow).filter(Boolean))).join(", ")}</dd></div> : null}
+                    </>
+                  ) : null}
+                  {order.fulfilment === "delivery" && typeof order.deliveryFee === "number" ? <div><dt>Delivery fee</dt><dd>{order.deliveryFee > 0 ? `$${order.deliveryFee.toFixed(2)}` : "Free"}</dd></div> : null}
+                  {order.fulfilment !== "delivery" && order.pickupFee ? <div><dt>Pickup fee</dt><dd>{`$${order.pickupFee.toFixed(2)}`}</dd></div> : null}
                   <div><dt>Total</dt><dd>{orderTotalLabel(order)}</dd></div>
                   <div><dt>Payment</dt><dd>{order.paymentStatus ? order.paymentStatus.charAt(0).toUpperCase() + order.paymentStatus.slice(1) : "—"}</dd></div>
                   <div><dt>Created</dt><dd>{order.createdAt?.slice(0, 10)}</dd></div>
@@ -4322,15 +4352,17 @@ export default function AdminDashboard() {
                 </dl>
                 {order.invoice ? (
                   <div className="admin-order-emails">
-                    <h3>Invoice sent</h3>
-                    <ol>
-                      {(order.invoices?.length ? order.invoices : [order.invoice]).map((sent, index) => (
-                        <li key={index}>
-                          <div><strong>Invoice {sent.number}</strong><time dateTime={sent.sentAt}>{new Date(sent.sentAt).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" })}</time></div>
-                          <p>Sent to {sent.to}</p>
-                        </li>
-                      ))}
-                    </ol>
+                    <h3>Invoices sent</h3>
+                    <table className="admin-sent-table">
+                      <tbody>
+                        {(order.invoices?.length ? order.invoices : [order.invoice]).map((sent, index) => (
+                          <tr key={index}>
+                            <td>{sent.to}</td>
+                            <td><time dateTime={sent.sentAt}>{new Date(sent.sentAt).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" })}</time></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 ) : null}
                 {order.emails?.length ? (
@@ -4651,6 +4683,7 @@ export default function AdminDashboard() {
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
+{order.invoice && order.paidAt && <button role="menuitem" type="button" onClick={() => markPaid(order, false)}>Mark as unpaid</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                             </div>
                           )}
@@ -4746,6 +4779,7 @@ export default function AdminDashboard() {
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
+{order.invoice && order.paidAt && <button role="menuitem" type="button" onClick={() => markPaid(order, false)}>Mark as unpaid</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                                     </div>
                                   )}
@@ -4879,6 +4913,7 @@ export default function AdminDashboard() {
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
+{order.invoice && order.paidAt && <button role="menuitem" type="button" onClick={() => markPaid(order, false)}>Mark as unpaid</button>}
 <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
                                     </div>
                                   )}

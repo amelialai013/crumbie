@@ -1,12 +1,13 @@
 "use client";
 
 import { DatePicker } from "./date-picker";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import PremiumSelect from "./premium-select";
 
 type Variant = { id: string; label: string; price: number };
 type ProductOption = { id: string; name: string; variants: Variant[] };
 type DateOption = { id: string; date: string; window: string };
+type Suggestion = { placeId: string; text: string; street: string; suburb: string; postcode: string };
 type Line = { productId: string; variantId: string; quantity: string; pickupDateId: string; customDate: string; customWindow: string; customName: string; customPrice: string };
 const CUSTOM = "custom";
 
@@ -103,6 +104,14 @@ export default function AdminCreateOrder({
   const [street, setStreet] = useState(initial?.street ?? "");
   const [suburb, setSuburb] = useState(initial?.suburb ?? "");
   const [postcode, setPostcode] = useState(initial?.postcode ?? "");
+  const hasAddress = Boolean(initial?.street);
+  const [manual, setManual] = useState(hasAddress);
+  const [pickedText, setPickedText] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [active, setActive] = useState(-1);
+  const placesOff = useRef(false);
+  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const searchSeq = useRef(0);
   const [deliveryDateId, setDeliveryDateId] = useState(initial?.deliveryDateId ?? "");
   const [deliveryFee, setDeliveryFee] = useState(initial?.deliveryFee ?? "0");
   const [deliveryCustomDate, setDeliveryCustomDate] = useState(initial?.deliveryCustomDate ?? "");
@@ -114,6 +123,48 @@ export default function AdminCreateOrder({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+
+  function searchAddress(value: string) {
+    setPickedText(null);
+    setStreet(value);
+    setSuburb("");
+    setPostcode("");
+    clearTimeout(searchTimer.current);
+    const seq = ++searchSeq.current;
+    if (placesOff.current || value.trim().length < 3) return setSuggestions([]);
+    searchTimer.current = setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/places?input=${encodeURIComponent(value.trim())}`);
+        if (response.status === 503) placesOff.current = true;
+        const data = response.ok ? await response.json() : { suggestions: [] };
+        if (seq !== searchSeq.current) return;
+        setSuggestions(data.suggestions ?? []);
+        setActive(-1);
+      } catch {
+        if (seq === searchSeq.current) setSuggestions([]);
+      }
+    }, 250);
+  }
+
+  function pickAddress(item: Suggestion) {
+    clearTimeout(searchTimer.current);
+    searchSeq.current++;
+    setSuggestions([]);
+    setActive(-1);
+    setPickedText(item.text);
+    setStreet(item.street || street);
+    setSuburb(item.suburb || suburb);
+    setPostcode(/^\d{4}$/.test(item.postcode) ? item.postcode : "");
+  }
+
+  function toggleManual() {
+    setManual(!manual);
+    setPickedText(null);
+    setSuggestions([]);
+    setStreet("");
+    setSuburb("");
+    setPostcode("");
+  }
 
   const patchLine = (index: number, patch: Partial<Line>) =>
     setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)));
@@ -143,9 +194,9 @@ export default function AdminCreateOrder({
     }
   }
   if (fulfilment === "delivery") {
-    if (!street.trim()) invalid.add("street");
-    if (!suburb.trim()) invalid.add("suburb");
-    if (!postcode.trim()) invalid.add("postcode");
+    if (!street.trim() || (!manual && (!pickedText || !suburb.trim() || !postcode.trim()))) invalid.add("street");
+    if (manual && !suburb.trim()) invalid.add("suburb");
+    if (manual && !postcode.trim()) invalid.add("postcode");
     if (!deliveryDateId) invalid.add("ddate-select");
     if (deliveryDateId === CUSTOM) {
       if (!deliveryCustomDate) invalid.add("ddate");
@@ -267,20 +318,59 @@ export default function AdminCreateOrder({
           {fulfilment === "delivery" && (
             <>
             <div className={fc("street", "admin-create-order-wide")}>
-              <label htmlFor="co-street">Street address</label>
-              <input id="co-street" value={street} onChange={(e) => setStreet(e.target.value)} autoComplete="off" />
-            {submitted && invalid.has("street") && <p className="field-error" role="alert">Enter the street address</p>}
-</div>
-            <div className={fc("suburb")}>
-              <label htmlFor="co-suburb">Suburb</label>
-              <input id="co-suburb" value={suburb} onChange={(e) => setSuburb(e.target.value)} autoComplete="off" />
-            {submitted && invalid.has("suburb") && <p className="field-error" role="alert">Enter the suburb</p>}
-</div>
-            <div className={fc("postcode")}>
-              <label htmlFor="co-postcode">Postcode</label>
-              <input id="co-postcode" inputMode="numeric" value={postcode} onChange={(e) => setPostcode(e.target.value)} autoComplete="off" />
-            {submitted && invalid.has("postcode") && <p className="field-error" role="alert">Enter the postcode</p>}
-</div>
+              <label htmlFor="co-street">{manual ? "Street address" : "Delivery address"}</label>
+              <div className="co-suggest">
+                <input
+                  id="co-street"
+                  autoComplete="off"
+                  maxLength={120}
+                  {...(manual ? {} : { role: "combobox", "aria-expanded": suggestions.length > 0, "aria-controls": "co-street-list", "aria-autocomplete": "list" as const })}
+                  placeholder={manual ? "" : "Search and select an address"}
+                  value={!manual && pickedText ? pickedText : street}
+                  onChange={(e) => (manual ? setStreet(e.target.value) : searchAddress(e.target.value))}
+                  onBlur={() => { searchSeq.current++; clearTimeout(searchTimer.current); setSuggestions([]); }}
+                  onKeyDown={(e) => {
+                    if (!suggestions.length) return;
+                    if (e.key === "ArrowDown") { e.preventDefault(); setActive((active + 1) % suggestions.length); }
+                    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((active - 1 + suggestions.length) % suggestions.length); }
+                    else if (e.key === "Enter" && active >= 0) { e.preventDefault(); pickAddress(suggestions[active]); }
+                    else if (e.key === "Escape") setSuggestions([]);
+                  }}
+                />
+                {!manual && suggestions.length > 0 && (
+                  <ul id="co-street-list" role="listbox" className="co-suggest-list">
+                    {suggestions.map((item, index) => (
+                      <li key={item.placeId} role="option" aria-selected={index === active} className={index === active ? "is-active" : undefined} onMouseDown={(e) => { e.preventDefault(); pickAddress(item); }}>{item.text}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              {submitted && invalid.has("street") && <p className="field-error" role="alert">{manual ? "Enter the street address" : "Select an address from the suggestions, or enter it manually"}</p>}
+            </div>
+            {manual && (
+              <div className="admin-create-order-wide co-manual-grid">
+                <div className={fc("suburb")}>
+                  <label htmlFor="co-suburb">Suburb</label>
+                  <input id="co-suburb" value={suburb} onChange={(e) => setSuburb(e.target.value)} autoComplete="off" maxLength={60} />
+                  {submitted && invalid.has("suburb") && <p className="field-error" role="alert">Enter the suburb</p>}
+                </div>
+                <div className="field">
+                  <label htmlFor="co-state">State</label>
+                  <div className="co-state">
+                    <input id="co-state" value="VIC" readOnly tabIndex={-1} />
+                    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="m5 7.5 5 5 5-5" /></svg>
+                  </div>
+                </div>
+                <div className={fc("postcode")}>
+                  <label htmlFor="co-postcode">Postcode</label>
+                  <input id="co-postcode" inputMode="numeric" maxLength={4} value={postcode} onChange={(e) => setPostcode(e.target.value.replace(/\D/g, ""))} autoComplete="off" />
+                  {submitted && invalid.has("postcode") && <p className="field-error" role="alert">Enter the postcode</p>}
+                </div>
+              </div>
+            )}
+            <div className="admin-create-order-wide">
+              <button type="button" className="co-address-toggle" onClick={toggleManual}>{manual ? "Search for address instead" : "Enter address manually"}</button>
+            </div>
             <div className={fc("ddate-select")}>
               <label id="co-delivery-date-label">Delivery date</label>
               <PremiumSelect
