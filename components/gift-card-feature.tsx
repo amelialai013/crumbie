@@ -33,7 +33,7 @@ export default function GiftCardFeature({ feature }: { feature: ReturnType<typeo
 						</li>
 					))}
 				</ul>
-				<Link className="btn btn-light btn-arrow" href="/crumbs/gift-card">
+				<Link className="btn btn-dark btn-arrow" href="/crumbs/gift-card">
 					{button}
 					<svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
 						<path d="m7 4.5 5.5 5.5L7 15.5" />

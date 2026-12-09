@@ -145,7 +145,7 @@ export const defaultGiftFeature = {
 	title: "The gift that never goes stale.",
 	body: "Not sure which crumb they'll love most? Let them decide. A Club Crumbie gift card is the sweetest way to make someone's day.",
 	tag: "Delivered by email or mail",
-	button: "Choose an amount",
+	button: "Choose amount",
 	amounts: [["$25", "A little something sweet"], ["$50", "A generous indulgence"], ["$100", "A whole lot of love"]] as [string, string][],
 };
 export const defaultGiftImages = ["/gift-card-paper.jpg", "/gift-card-2.jpg", "/gift-card-3.jpg"];

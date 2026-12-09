@@ -23,7 +23,12 @@ export default function ProductCarousel({ children, title }: { children: ReactNo
     const el = track.current;
     const card = el?.firstElementChild as HTMLElement | null;
     if (!el || !card) return;
-    el.scrollBy({ left: direction * (card.offsetWidth + 20), behavior: "smooth" });
+    const step = card.offsetWidth + 20;
+    const max = el.scrollWidth - el.clientWidth;
+    const target = el.scrollLeft + direction * step;
+    // If less than a full card would remain on that side, go all the way to the edge.
+    const left = target > max - step * 0.75 ? max : target < step * 0.75 ? 0 : target;
+    el.scrollTo({ left, behavior: "smooth" });
   };
 
   const hasOverflow = !(edge.start && edge.end);

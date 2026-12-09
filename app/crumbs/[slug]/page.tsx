@@ -12,7 +12,7 @@ import ProductCarousel from "@/components/product-carousel";
 import ProductCookieImage from "@/components/product-cookie-image";
 import ProductOrder from "@/components/product-order";
 import { sharedKitchenWarning } from "@/lib/catalog";
-import { getCardOption, getGalleryCopy, getGalleryImages, getProducts, getPickupDates, getPromo, getDelivery } from "@/lib/catalog-store";
+import { getCardOption, getGalleryCopy, getGalleryImages, getProducts, getPickupDates, getPromo, getDelivery, getGiftPage } from "@/lib/catalog-store";
 
 const legacyProductSlugs: Record<string, string> = {
   "signature-box": "signature-crumbie",
@@ -42,7 +42,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // Availability must reflect admin changes and the current ordering cutoff.
   await connection();
   const { slug } = await params;
-  const [products, pickupDates, defaultCard, galleryCopy, sharedGallery, promo, delivery] = await Promise.all([getProducts(), getPickupDates(), getCardOption(), getGalleryCopy(), getGalleryImages(), getPromo(), getDelivery()]);
+  const [products, pickupDates, defaultCard, galleryCopy, sharedGallery, promo, delivery, giftPage] = await Promise.all([getProducts(), getPickupDates(), getCardOption(), getGalleryCopy(), getGalleryImages(), getPromo(), getDelivery(), getGiftPage()]);
   const product = products.find((item) => item.slug === slug);
   if (!product && legacyProductSlugs[slug]) {
     redirect(`/crumbs/${legacyProductSlugs[slug]}`);
@@ -141,7 +141,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <p>{sharedKitchenWarning}</p>
         </section>
       </div>
-      {otherProducts.length > 0 && (
+      {(
         <div className="shell">
           <ProductCarousel title="More from Club Crumbie">
             {otherProducts.map((other) => (
@@ -163,6 +163,18 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 </div>
               </Link>
             ))}
+            <Link className="product-carousel-card" href="/crumbs/gift-card">
+              <div className="product-carousel-media">
+                <ProductCookieImage image={giftPage.images[0]} photo alt="Gift card" name="Gift card" variant="signature" />
+              </div>
+              <div className="product-carousel-body">
+                <div>
+                  <h3>Gift card</h3>
+                  <span>From $10</span>
+                </div>
+                <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5L6 12.5" /></svg>
+              </div>
+            </Link>
           </ProductCarousel>
         </div>
       )}

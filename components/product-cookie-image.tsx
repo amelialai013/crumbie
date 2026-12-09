@@ -4,12 +4,14 @@ import signatureSide from "@/assets/cookies/choc-chip-cookie/catalog-normalized.
 import biscoffSide from "@/assets/cookies/biscoff-white-chocolate-cookie/catalog-normalized.png";
 
 export default function ProductCookieImage({
+  alt,
   eager = false,
   image,
   name,
   photo = false,
   variant,
 }: {
+  alt?: string;
   eager?: boolean;
   image?: string;
   name: string;
@@ -19,7 +21,7 @@ export default function ProductCookieImage({
   return (
     <RevealImage
       src={image || (variant === "biscoff" ? biscoffSide : signatureSide)}
-      alt={`${name} cookie`}
+      alt={alt ?? `${name} cookie`}
       className={`product-cookie-image product-cookie-image-${variant}${photo ? " product-cookie-image-photo" : image ? " product-cookie-image-generated" : ""}${!photo && image?.match(/\.png(?:$|\?)/i) ? " product-cookie-image-transparent" : ""}${!photo && image?.match(/\.jpe?g(?:$|\?)/i) ? " product-cookie-image-legacy-jpeg" : ""}`}
       fill
       loading={eager ? "eager" : undefined}

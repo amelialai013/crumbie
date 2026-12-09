@@ -387,7 +387,7 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
           <small>Gift card type: {item.physical ? "Physical" : "Email"}</small>
           {!item.forSelf && item.recipientName && <small>Recipient name: {item.recipientName}</small>}
           {!item.forSelf && item.recipientEmail && <small>Recipient email: {item.recipientEmail}</small>}
-          {item.message && <small>Message: {item.message}</small>}
+          {item.message && <small>Message: {item.message.split(/(\S{12})(?=\S)/).map((part, i) => (i % 2 ? <span key={i}>{part}<wbr /></span> : part))}</small>}
           {!item.forSelf && item.senderName && <small>From: {item.senderName}</small>}
           {item.physical && item.address && <small>{item.forSelf ? "Your address" : "Recipient address"}: {[item.address.street, item.address.suburb, item.address.state, item.address.postcode].filter(Boolean).join(", ")}</small>}
           <button type="button" className="co-link co-remove" aria-label="Remove gift card" disabled={removingLast} onClick={() => removeLine(item.key)}>Remove</button>

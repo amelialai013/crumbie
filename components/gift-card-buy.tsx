@@ -143,7 +143,7 @@ export default function GiftCardBuy({ intro, physicalFee }: { intro: string; phy
 			recipientName: forSelf ? "" : recipientName.trim(),
 			recipientEmail: forSelf ? "" : recipientEmail.trim(),
 			address: physical ? { ...addr, street: addr.street.trim(), suburb: addr.suburb.trim(), postcode: addr.postcode.trim() } : null,
-			message: forSelf ? "" : message.trim(),
+			message: forSelf || physical ? "" : message.trim(),
 			senderName: forSelf ? "" : senderName.trim(),
 		});
 		setAddedClosing(false);
@@ -302,10 +302,13 @@ export default function GiftCardBuy({ intro, physicalFee }: { intro: string; phy
 				)}
 				{!forSelf && (
 					<>
-						<label className="gift-field">
+						{!physical && <label className="gift-field">
 							<span className="gift-label">Message (optional)</span>
-							<textarea value={message} maxLength={400} rows={3} onChange={(event) => setMessage(event.target.value)} />
-						</label>
+							<span className="gift-textarea-wrap">
+								<textarea value={message} maxLength={400} rows={3} onChange={(event) => setMessage(event.target.value)} />
+								<small className="gift-char-count">{message.length}/400</small>
+							</span>
+						</label>}
 						<label className="gift-field">
 							<span className="gift-label">From (optional)</span>
 							<input value={senderName} maxLength={60} onChange={(event) => setSenderName(event.target.value)} autoComplete="off" />
