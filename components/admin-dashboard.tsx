@@ -47,7 +47,7 @@ type Order = {
   manual?: boolean;
   createdAt?: string;
   customer?: { name?: string; email?: string; phone?: string };
-  fulfilment?: "pickup" | "delivery";
+  fulfilment?: "pickup" | "delivery" | "postage";
   deliverySlot?: { date?: string; window?: string };
   delivery?: { name?: string; street?: string; suburb?: string; postcode?: string; source?: "autofill" | "manual" };
   paymentStatus?: string;
@@ -60,6 +60,8 @@ type Order = {
   stopOrder?: number | null;
   pickedUpAt?: string | null;
   deliveredAt?: string | null;
+  postageDate?: string;
+  postageFee?: number;
   invoice?: { number: string; to: string; sentAt: string; due?: string };
   invoices?: { number: string; to: string; sentAt: string }[];
   emails?: Array<{ subject: string; message: string; sentAt: string }>;
@@ -72,7 +74,7 @@ type Order = {
     pickupDateId?: string;
     pickupDate?: string;
     pickupWindow?: string;
-    fulfilment?: "pickup" | "delivery";
+    fulfilment?: "pickup" | "delivery" | "postage";
     giftPhysical?: boolean;
     status?: string;
   }>;
@@ -81,7 +83,7 @@ const orderTotalLabel = (order: Order) => {
   const cents = typeof order.amountTotal === "number" ? order.amountTotal : Math.round(((order.lines || []).reduce((sum, line) => sum + (line.unitPrice ?? 0) * (line.quantity ?? 1), 0) + (order.card?.price ?? 0) * (order.card?.quantity ?? 0) + (order.deliveryFee ?? 0)) * 100);
   return `$${(cents / 100).toFixed(2)}`;
 };
-const isPickupLine = (order: Order, line: NonNullable<Order["lines"]>[number]) => (line.fulfilment ?? order.fulfilment) !== "delivery";
+const isPickupLine = (order: Order, line: NonNullable<Order["lines"]>[number]) => !["delivery", "postage"].includes(line.fulfilment ?? order.fulfilment ?? "pickup");
 const orderCollection = (order: Order) => {
   const lines = order.lines ?? [];
   const isGift = (line: (typeof lines)[number]) => line.fulfilment === ("gift" as string);
@@ -90,6 +92,7 @@ const orderCollection = (order: Order) => {
   if (!lines.length) modes.add(order.fulfilment ?? "pickup");
   if (modes.has("pickup")) labels.push("Pickup");
   if (modes.has("delivery")) labels.push("Delivery");
+  if (modes.has("postage")) labels.push("Postage");
   if (lines.some((line) => isGift(line) && line.giftPhysical)) labels.push("Postage");
   if (lines.some((line) => isGift(line) && !line.giftPhysical)) labels.push("Digital");
   return labels.join(", ");
@@ -4271,12 +4274,20 @@ export default function AdminDashboard() {
                   {order.manual ? <div><dt>Order type</dt><dd>Custom order</dd></div> : null}
                   <div><dt>Email</dt><dd>{order.customer?.email || "—"}</dd></div>
                   {order.customer?.phone ? <div><dt>Phone</dt><dd>{order.customer.phone}</dd></div> : null}
-                  <div><dt>Collection</dt><dd>{order.fulfilment === "delivery" ? "Delivery" : "Pickup"}</dd></div>
+                  <div><dt>Collection</dt><dd>{order.fulfilment === "delivery" ? "Delivery" : order.fulfilment === "postage" ? "Postage" : "Pickup"}</dd></div>
                   {order.fulfilment === "delivery" && order.delivery ? (
                     <>
                       <div><dt>Delivery name</dt><dd>{order.delivery.name || "—"}</dd></div>
                       <div><dt>Delivery address</dt><dd>{`${order.delivery.street}, ${order.delivery.suburb} VIC ${order.delivery.postcode}`}</dd></div>
                       <div><dt>Address entry</dt><dd>{order.delivery.source === "manual" ? "Entered manually" : order.delivery.source === "autofill" ? "Autofilled" : "—"}</dd></div>
+                    </>
+                  ) : null}
+                  {order.fulfilment === "postage" && order.delivery ? (
+                    <>
+                      <div><dt>Postage name</dt><dd>{order.delivery.name || "—"}</dd></div>
+                      <div><dt>Postage address</dt><dd>{`${order.delivery.street}, ${order.delivery.suburb} VIC ${order.delivery.postcode}`}</dd></div>
+                      {order.postageDate ? <div><dt>Postage date</dt><dd>{formatPickupDate(order.postageDate)}</dd></div> : null}
+                      {order.postageFee ? <div><dt>Postage fee</dt><dd>{`$${order.postageFee.toFixed(2)}`}</dd></div> : null}
                     </>
                   ) : null}
                   {order.fulfilment === "delivery" && order.deliverySlot?.date ? (
@@ -4292,7 +4303,7 @@ export default function AdminDashboard() {
                     </>
                   ) : null}
                   {order.fulfilment === "delivery" && typeof order.deliveryFee === "number" ? <div><dt>Delivery fee</dt><dd>{order.deliveryFee > 0 ? `$${order.deliveryFee.toFixed(2)}` : "Free"}</dd></div> : null}
-                  {order.fulfilment !== "delivery" && order.pickupFee ? <div><dt>Pickup fee</dt><dd>{`$${order.pickupFee.toFixed(2)}`}</dd></div> : null}
+                  {order.fulfilment !== "delivery" && order.fulfilment !== "postage" && order.pickupFee ? <div><dt>Pickup fee</dt><dd>{`$${order.pickupFee.toFixed(2)}`}</dd></div> : null}
                   <div><dt>Total</dt><dd>{orderTotalLabel(order)}</dd></div>
                   <div><dt>Payment</dt><dd>{order.paymentStatus ? order.paymentStatus.charAt(0).toUpperCase() + order.paymentStatus.slice(1) : "—"}</dd></div>
                   <div><dt>Created</dt><dd>{order.createdAt?.slice(0, 10)}</dd></div>

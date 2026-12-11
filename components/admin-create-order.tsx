@@ -36,11 +36,14 @@ function NumberInput({ id, value, onChange, min, max, step = 1 }: { id: string; 
   );
 }
 
+type Fulfilment = "pickup" | "delivery" | "postage";
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRec = Record<string, any>;
 
 function initialFromOrder(order: AnyRec, pickupDates: DateOption[], deliveryDates: DateOption[]) {
   const isDelivery = order.fulfilment === "delivery";
+  const isPostage = order.fulfilment === "postage";
   const lines: Line[] = (order.lines ?? []).filter((line: AnyRec) => line.fulfilment !== "gift").map((line: AnyRec) => {
     const base = emptyLine();
     base.quantity = String(line.quantity ?? 1);
@@ -52,7 +55,7 @@ function initialFromOrder(order: AnyRec, pickupDates: DateOption[], deliveryDate
       base.productId = line.productId ?? "";
       base.variantId = line.variantId ?? "";
     }
-    if (!isDelivery) {
+    if (!isDelivery && !isPostage) {
       if (pickupDates.some((d) => d.id === line.pickupDateId)) base.pickupDateId = line.pickupDateId;
       else {
         base.pickupDateId = CUSTOM;
@@ -69,7 +72,8 @@ function initialFromOrder(order: AnyRec, pickupDates: DateOption[], deliveryDate
     email: order.customer?.email ?? "",
     phone: order.customer?.phone ?? "",
     notes: order.notes ?? "",
-    fulfilment: (isDelivery ? "delivery" : "pickup") as "pickup" | "delivery",
+    fulfilment: (isDelivery ? "delivery" : isPostage ? "postage" : "pickup") as Fulfilment,
+    postageDate: isPostage ? (order.postageDate as string | undefined) ?? "" : "",
     lines,
     street: order.delivery?.street ?? "",
     suburb: order.delivery?.suburb ?? "",
@@ -77,7 +81,7 @@ function initialFromOrder(order: AnyRec, pickupDates: DateOption[], deliveryDate
     deliveryDateId: isDelivery && slot ? (match ? match.id : CUSTOM) : "",
     deliveryCustomDate: isDelivery && slot && !match ? slot.date ?? "" : "",
     deliveryCustomWindow: isDelivery && slot && !match ? slot.window ?? "" : "",
-    deliveryFee: String(order.deliveryFee ?? 0),
+    deliveryFee: String((isPostage ? order.postageFee : order.deliveryFee) ?? 0),
   };
 }
 
@@ -102,7 +106,8 @@ export default function AdminCreateOrder({
   const [email, setEmail] = useState(initial?.email ?? "");
   const [phone, setPhone] = useState(initial?.phone ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
-  const [fulfilment, setFulfilment] = useState<"pickup" | "delivery">(initial?.fulfilment ?? "pickup");
+  const [fulfilment, setFulfilment] = useState<Fulfilment>(initial?.fulfilment ?? "pickup");
+  const [postageDate, setPostageDate] = useState(initial?.postageDate ?? "");
   const [lines, setLines] = useState<Line[]>(initial?.lines.length ? initial.lines : [emptyLine()]);
   const [street, setStreet] = useState(initial?.street ?? "");
   const [suburb, setSuburb] = useState(initial?.suburb ?? "");
@@ -178,7 +183,7 @@ export default function AdminCreateOrder({
     const variant = products.find((p) => p.id === line.productId)?.variants.find((v) => v.id === line.variantId);
     return sum + (variant ? variant.price * (Number(line.quantity) || 0) : 0);
   }, 0);
-  const fee = Math.max(0, Number(fulfilment === "delivery" ? deliveryFee : 0) || 0);
+  const fee = Math.max(0, Number(fulfilment === "pickup" ? 0 : deliveryFee) || 0);
 
   const invalid = new Set<string>();
   if (!name.trim()) invalid.add("name");
@@ -197,12 +202,13 @@ export default function AdminCreateOrder({
       if (!pickupCustomWindow.trim()) invalid.add("cwin");
     }
   }
-  if (fulfilment === "delivery") {
+  if (fulfilment === "postage" && !postageDate) invalid.add("postdate");
+  if (fulfilment !== "pickup") {
     if (!street.trim() || (!manual && (!pickedText || !suburb.trim() || !postcode.trim()))) invalid.add("street");
     if (manual && !suburb.trim()) invalid.add("suburb");
     if (manual && !postcode.trim()) invalid.add("postcode");
-    if (!deliveryDateId) invalid.add("ddate-select");
-    if (deliveryDateId === CUSTOM) {
+    if (fulfilment === "delivery" && !deliveryDateId) invalid.add("ddate-select");
+    if (fulfilment === "delivery" && deliveryDateId === CUSTOM) {
       if (!deliveryCustomDate) invalid.add("ddate");
       if (!deliveryCustomWindow.trim()) invalid.add("dwin");
     }
@@ -257,7 +263,9 @@ export default function AdminCreateOrder({
           pickupDateId: fulfilment === "pickup" && pickupDateId !== CUSTOM ? pickupDateId : undefined,
           customPickup: fulfilment === "pickup" && pickupDateId === CUSTOM ? { date: pickupCustomDate, window: pickupCustomWindow.trim() } : undefined,
         })),
-        delivery: fulfilment === "delivery" ? { name, street, suburb, postcode } : undefined,
+        delivery: fulfilment !== "pickup" ? { name, street, suburb, postcode } : undefined,
+        postageDate: fulfilment === "postage" ? postageDate : undefined,
+        postageFee: fulfilment === "postage" ? fee : 0,
         deliveryDateId: fulfilment === "delivery" && deliveryDateId !== CUSTOM ? deliveryDateId : undefined,
         customDelivery: fulfilment === "delivery" && deliveryDateId === CUSTOM ? { date: deliveryCustomDate, window: deliveryCustomWindow.trim() } : undefined,
         deliveryFee: fulfilment === "delivery" ? fee : 0,
@@ -300,9 +308,9 @@ export default function AdminCreateOrder({
             <PremiumSelect
               labelId="co-fulfilment-label"
               value={fulfilment}
-              options={[{ value: "pickup", label: "Pickup" }, { value: "delivery", label: "Delivery" }]}
+              options={[{ value: "pickup", label: "Pickup" }, { value: "delivery", label: "Delivery" }, { value: "postage", label: "Postage" }]}
               placeholder="Collection"
-              onChange={(value) => setFulfilment(value as "pickup" | "delivery")}
+              onChange={(value) => setFulfilment(value as Fulfilment)}
             />
           </div>
           {fulfilment === "pickup" && (
@@ -334,10 +342,10 @@ export default function AdminCreateOrder({
               )}
             </>
           )}
-          {fulfilment === "delivery" && (
+          {fulfilment !== "pickup" && (
             <>
             <div className={fc("street", "admin-create-order-wide")}>
-              <label htmlFor="co-street">{manual ? "Street address" : "Delivery address"}</label>
+              <label htmlFor="co-street">{manual ? "Street address" : fulfilment === "postage" ? "Postage address" : "Delivery address"}</label>
               <div className="co-suggest">
                 <input
                   id="co-street"
@@ -390,6 +398,15 @@ export default function AdminCreateOrder({
             <div className="admin-create-order-wide">
               <button type="button" className="co-address-toggle" onClick={toggleManual}>{manual ? "Search for address instead" : "Enter address manually"}</button>
             </div>
+            {fulfilment === "postage" && (
+              <div className={fc("postdate")}>
+                <label htmlFor="co-postdate">Postage date</label>
+                <DatePicker id="co-postdate" value={postageDate} onChange={setPostageDate} />
+                {submitted && invalid.has("postdate") && <p className="field-error" role="alert">Choose a postage date</p>}
+              </div>
+            )}
+            {fulfilment === "delivery" && (
+            <>
             <div className={fc("ddate-select")}>
               <label id="co-delivery-date-label">Delivery date</label>
               <PremiumSelect
@@ -415,8 +432,10 @@ export default function AdminCreateOrder({
 </div>
               </>
             )}
+            </>
+            )}
             <div className="field">
-              <label htmlFor="co-fee">Delivery fee ($)</label>
+              <label htmlFor="co-fee">{fulfilment === "postage" ? "Postage fee ($)" : "Delivery fee ($)"}</label>
               <NumberInput id="co-fee" min={0} step={0.01} value={deliveryFee} onChange={setDeliveryFee} />
             </div>
             </>

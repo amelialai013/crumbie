@@ -9526,9 +9526,9 @@ td.admin-order-items, td.admin-order-customer { vertical-align: middle; }
   .admin-stack-table:not(.admin-enquiries-table) th { white-space: nowrap; }
   .admin-stack-table:not(.admin-enquiries-table) th,
   .admin-stack-table:not(.admin-enquiries-table) td { padding-left: 10px; padding-right: 10px; }
-  .admin-stack-table .admin-order-customer { white-space: nowrap; }
-  .admin-stack-table .admin-items-col { width: 200px; min-width: 170px; max-width: none; }
-  .admin-stack-table .admin-address-col { white-space: normal; min-width: 190px; }
+  .admin-stack-table .admin-order-customer { white-space: normal; overflow-wrap: anywhere; min-width: 110px; }
+  .admin-stack-table .admin-items-col { white-space: normal; overflow-wrap: anywhere; min-width: 130px; max-width: none; }
+  .admin-stack-table .admin-address-col { white-space: normal; overflow-wrap: anywhere; min-width: 130px; }
 }
 
 /* Subscribers list on mobile: kebab sits level with the Status value. */

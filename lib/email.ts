@@ -27,7 +27,7 @@ type Order = {
 	card?: { label: string; price: number; quantity?: number; names?: string[]; messages?: string[]; products?: string[] } | null;
 	currency: string | null;
 	amountTotal: number | null;
-	fulfilment?: "pickup" | "delivery";
+	fulfilment?: "pickup" | "delivery" | "postage";
 	delivery?: { name: string; street: string; suburb: string; postcode: string; source?: "autofill" | "manual" } | null;
 	deliverySlot?: { date: string; window: string } | null;
 	deliveryFee?: number | null;

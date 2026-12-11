@@ -12,7 +12,7 @@ const schema = z.object({
 	email: z.string().trim().max(200).email().or(z.literal("")),
 	phone: z.string().trim().max(40).optional().default(""),
 	notes: z.string().trim().max(1000).optional().default(""),
-	fulfilment: z.enum(["pickup", "delivery"]),
+	fulfilment: z.enum(["pickup", "delivery", "postage"]),
 	lines: z
 		.array(
 			z.object({
@@ -36,6 +36,8 @@ const schema = z.object({
 		.optional(),
 	deliveryDateId: z.string().optional(),
 	customDelivery: slotSchema.optional(),
+	postageDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+	postageFee: z.number().min(0).max(1000).optional().default(0),
 	pickupFee: z.number().min(0).max(1000).optional().default(0),
 	deliveryFee: z.number().min(0).max(1000).optional().default(0),
 });
@@ -55,6 +57,11 @@ export async function POST(req: Request) {
 		const slot = input.customDelivery ?? deliveryDates.find((item) => item.id === input.deliveryDateId);
 		if (!slot) return NextResponse.json({ error: "Choose a delivery date" }, { status: 400 });
 		deliverySlot = { date: slot.date, window: slot.window };
+	}
+
+	if (input.fulfilment === "postage") {
+		if (!input.delivery) return NextResponse.json({ error: "Add a postage address" }, { status: 400 });
+		if (!input.postageDate) return NextResponse.json({ error: "Choose a postage date" }, { status: 400 });
 	}
 
 	let existing: Record<string, unknown> | null = null;
@@ -88,6 +95,10 @@ export async function POST(req: Request) {
 			lines.push({ ...base, fulfilment: "delivery" as const, deliverySlot });
 			continue;
 		}
+		if (input.fulfilment === "postage") {
+			lines.push({ ...base, fulfilment: "postage" as const, postageDate: input.postageDate });
+			continue;
+		}
 		const pickup = line.customPickup ? { id: "custom", ...line.customPickup } : pickupDates.find((item) => item.id === line.pickupDateId);
 		if (!pickup) return NextResponse.json({ error: `Choose a pickup date for ${product.name}.` }, { status: 400 });
 		lines.push({ ...base, fulfilment: "pickup" as const, pickupDateId: pickup.id, pickupDate: pickup.date, pickupWindow: pickup.window });
@@ -96,6 +107,9 @@ export async function POST(req: Request) {
 	const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
 	const deliveryFee = input.fulfilment === "delivery" ? input.deliveryFee : 0;
 	const pickupFee = input.fulfilment === "pickup" ? input.pickupFee : 0;
+	const postageFee = input.fulfilment === "postage" ? input.postageFee : 0;
+	const postageDate = input.fulfilment === "postage" ? input.postageDate : undefined;
+	const hasAddress = input.fulfilment !== "pickup";
 	if (existing && stripeOrder) {
 		const original = (existing.original as Record<string, unknown> | undefined) ?? {
 			customer: existing.customer,
@@ -106,7 +120,7 @@ export async function POST(req: Request) {
 			notes: existing.notes ?? "",
 		};
 		const delivery =
-			input.fulfilment === "delivery" && input.delivery
+			hasAddress && input.delivery
 				? { ...((existing.delivery as Record<string, unknown> | null) ?? {}), ...input.delivery, name: input.delivery.name || input.name }
 				: null;
 		const edited = {
@@ -117,6 +131,7 @@ export async function POST(req: Request) {
 			fulfilment: input.fulfilment,
 			delivery,
 			deliverySlot,
+			postageDate,
 			original,
 			editedAt: new Date().toISOString(),
 		};
@@ -137,13 +152,15 @@ export async function POST(req: Request) {
 		lines,
 		card: null,
 		fulfilment: input.fulfilment,
-		delivery: input.fulfilment === "delivery" && input.delivery ? { ...input.delivery, name: input.delivery.name || input.name, source: "manual" as const } : null,
+		delivery: hasAddress && input.delivery ? { ...input.delivery, name: input.delivery.name || input.name, source: "manual" as const } : null,
 		deliveryFee,
 		pickupFee,
+		postageFee,
+		postageDate,
 		deliverySlot,
 		paymentStatus: "manual",
 		currency: "aud",
-		amountTotal: Math.round((subtotal + deliveryFee + pickupFee) * 100),
+		amountTotal: Math.round((subtotal + deliveryFee + pickupFee + postageFee) * 100),
 		amountTax: 0,
 		automaticTaxStatus: null,
 		createdAt: (existing?.createdAt as string | undefined) ?? new Date().toISOString(),

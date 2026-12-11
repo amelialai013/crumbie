@@ -14,7 +14,7 @@ type Order = {
 	card?: null;
 	currency: string | null;
 	amountTotal: number | null;
-	fulfilment?: "pickup" | "delivery";
+	fulfilment?: "pickup" | "delivery" | "postage";
 	paymentStatus?: string;
 	pickupRemindersSent?: string[];
 };
@@ -52,7 +52,7 @@ export async function GET(req: Request) {
 		const done = new Set(order.pickupRemindersSent ?? []);
 		const slots = new Map<string, { date: string; window: string }>();
 		for (const line of order.lines ?? []) {
-			if ((line.fulfilment ?? order.fulfilment ?? "pickup") === "delivery") continue;
+			if (["delivery", "postage"].includes(line.fulfilment ?? order.fulfilment ?? "pickup")) continue;
 			if (line.pickupDate && line.pickupWindow) slots.set(`${line.pickupDate}|${line.pickupWindow}`, { date: line.pickupDate, window: line.pickupWindow });
 		}
 		const sentNow: string[] = [];

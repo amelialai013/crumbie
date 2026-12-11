@@ -259,7 +259,7 @@ export default function GiftCardsAdmin({ open, onClose }: { open: boolean; onClo
                 </td>
               </tr>
             )) : (
-              <tr><td colSpan={5}>No gift cards yet.</td></tr>
+              <tr><td colSpan={7}>No gift cards yet.</td></tr>
             )}
           </tbody>
         </table>
