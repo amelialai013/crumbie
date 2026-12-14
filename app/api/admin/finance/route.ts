@@ -46,16 +46,27 @@ export async function GET(request: Request) {
 	const sum = (rows: { amount: number }[]) => Math.round(rows.reduce((s, r) => s + r.amount, 0) * 100) / 100;
 	const exp = counted.map((r) => ({ date: r.date as string, amount: r.total as number, category: r.category }));
 
-	const months: { month: string; website: number; markets: number; expenses: number }[] = [];
-	for (let i = 5; i >= 0; i--) {
-		const month = ymd(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1))).slice(0, 7);
-		months.push({
-			month,
-			website: sum(web.filter((r) => monthKey(r.date) === month)),
-			markets: sum(markets.filter((r) => monthKey(r.date) === month)),
-			expenses: sum(exp.filter((r) => monthKey(r.date) === month)),
-		});
+	const daily = period === "month" || period === "last";
+	let keys: string[] = [];
+	if (daily) {
+		const start = new Date(`${from}T00:00:00Z`);
+		const end = new Date(`${to}T00:00:00Z`);
+		for (const d = start; d <= end; d.setUTCDate(d.getUTCDate() + 1)) keys.push(ymd(d));
+	} else {
+		const dates = [...web, ...markets, ...exp].map((r) => r.date).filter(Boolean).sort();
+		const first = period === "year" ? from.slice(0, 7) : dates.length ? dates[0].slice(0, 7) : "";
+		const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1));
+		let cursor = first ? new Date(`${first}-01T00:00:00Z`) : start;
+		if (period !== "year" && start < cursor) cursor = start;
+		for (; ymd(cursor) <= ymd(now); cursor.setUTCMonth(cursor.getUTCMonth() + 1)) keys.push(ymd(cursor).slice(0, 7));
 	}
+	const bucket = (date: string) => (daily ? date : monthKey(date));
+	const series = keys.map((key) => ({
+		key,
+		website: sum(web.filter((r) => bucket(r.date) === key)),
+		markets: sum(markets.filter((r) => bucket(r.date) === key)),
+		expenses: sum(exp.filter((r) => bucket(r.date) === key)),
+	}));
 	const categories: Record<string, number> = {};
 	for (const r of inRange(exp)) categories[r.category] = Math.round(((categories[r.category] ?? 0) + r.amount) * 100) / 100;
 
@@ -67,7 +78,8 @@ export async function GET(request: Request) {
 		from,
 		to,
 		totals: { salesCount: inRange(web).length + inRange(markets).length, website: websiteTotal, markets: marketsTotal, sales: websiteTotal + marketsTotal, expenses: expenseTotal, profit: Math.round((websiteTotal + marketsTotal - expenseTotal) * 100) / 100 },
-		months,
+		series,
+		daily,
 		categories,
 		receipts: receipts.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")),
 		status: {

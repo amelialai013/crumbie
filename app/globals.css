@@ -10424,3 +10424,18 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 .fin input:focus,.fin select:focus{outline:0;border-color:#c9ad94;box-shadow:0 0 0 4px rgba(201,173,148,.14)}
 
 @media (min-width: 641px) { .admin-grid .admin-section-heading { margin-top: -10px; } }
+
+@media (max-width: 640px) {
+  .fin-table, .fin-table tbody { display: block; }
+  .fin-table thead { display: none; }
+  .fin-table tbody tr { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "supplier amount" "date cat" "desc desc" "edit edit"; column-gap: 12px; row-gap: 4px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .fin-table tbody tr:last-child { border-bottom: 0; }
+  .fin-table tbody td { display: block; padding: 0; border: 0; width: auto; }
+  .fin-table td:nth-child(1) { grid-area: date; font-size: .8rem; opacity: .65; }
+  .fin-table td:nth-child(2) { grid-area: supplier; font-weight: 600; }
+  .fin-table td:nth-child(3) { grid-area: desc; opacity: .8; }
+  .fin-table td:nth-child(4) { grid-area: cat; justify-self: end; font-size: .8rem; opacity: .65; }
+  .fin-table td:nth-child(5) { grid-area: amount; justify-self: end; }
+  .fin-table td:nth-child(6) { grid-area: edit; }
+  .fin-table td.fin-edit-cell { padding-top: 0; }
+}

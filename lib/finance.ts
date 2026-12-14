@@ -17,6 +17,7 @@ export type Receipt = {
 	tries?: number;
 	edited?: boolean;
 	description?: string;
+	descTries?: number;
 };
 
 type Tokens = { id: string; refreshToken: string; email?: string; folderId?: string; folderName?: string };
@@ -202,7 +203,7 @@ export async function syncReceipts(limit = 6, retryAll = false) {
 	}
 	const queue = files.filter((f) => {
 		const seen = existing.get(f.id);
-		return !seen || (!seen.edited && seen.modifiedTime !== f.modifiedTime) || (seen.status === "approved" && seen.description === undefined && (seen.tries ?? 1) < MAX_TRIES) || (seen.status === "review" && !seen.edited) || (seen.status === "failed" && (retryAll || (seen.tries ?? 1) < MAX_TRIES));
+		return !seen || (!seen.edited && seen.modifiedTime !== f.modifiedTime) || (seen.status === "approved" && seen.description === undefined && (seen.descTries ?? 0) < MAX_TRIES) || (seen.status === "review" && !seen.edited) || (seen.status === "failed" && (retryAll || (seen.tries ?? 1) < MAX_TRIES));
 	});
 	let processed = 0;
 	for (const file of queue.slice(0, limit)) {
@@ -215,7 +216,7 @@ export async function syncReceipts(limit = 6, retryAll = false) {
 			receipt = keep ? { ...seen, ...base, tries: seen.tries, description: read.description } : { ...base, ...read };
 		} catch (error) {
 			if (seen?.status === "approved") {
-				await setRecord("receipt", file.id, { ...seen, ...base, description: "" });
+				await setRecord("receipt", file.id, { ...seen, descTries: (seen.descTries ?? 0) + 1, ...(seen.descTries !== undefined && seen.descTries + 1 >= MAX_TRIES ? { description: "" } : {}) });
 				processed++;
 				continue;
 			}

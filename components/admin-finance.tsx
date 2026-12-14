@@ -25,7 +25,8 @@ type Summary = {
   from: string;
   to: string;
   totals: { salesCount: number; website: number; markets: number; sales: number; expenses: number; profit: number };
-  months: { month: string; website: number; markets: number; expenses: number }[];
+  series: { key: string; website: number; markets: number; expenses: number }[];
+  daily: boolean;
   categories: Record<string, number>;
   receipts: Receipt[];
   status: {
@@ -48,17 +49,19 @@ const PERIODS = [
   ["year", "This year"],
 ] as const;
 
-function Chart({ months }: { months: Summary["months"] }) {
-  const max = Math.max(1, ...months.flatMap((m) => [m.website + m.markets, m.expenses]));
+function Chart({ series, daily }: { series: Summary["series"]; daily: boolean }) {
+  const max = Math.max(1, ...series.flatMap((m) => [m.website + m.markets, m.expenses]));
   const w = 800;
   const h = 150;
-  const step = w / Math.max(1, months.length - 1);
-  const points = (pick: (m: Summary["months"][number]) => number) => months.map((m, i) => `${i * step},${h - (pick(m) / max) * (h - 10)}`).join(" ");
+  const step = w / Math.max(1, series.length - 1);
+  const points = (pick: (m: Summary["series"][number]) => number) => series.map((m, i) => `${i * step},${h - (pick(m) / max) * (h - 10)}`).join(" ");
+  const every = daily ? Math.ceil(series.length / 7) : Math.ceil(series.length / 12);
+  const label = (key: string) => (daily ? String(Number(key.slice(8))) : monthName(key));
   return (
-    <svg className="fin-chart" viewBox={`-10 0 ${w + 20} ${h + 24}`} role="img" aria-label="Sales and expenses for the last six months">
+    <svg className="fin-chart" viewBox={`-10 0 ${w + 20} ${h + 24}`} role="img" aria-label="Sales and expenses for the selected period">
       <polyline fill="none" stroke="#efcdaa" strokeWidth="2.5" points={points((m) => m.website + m.markets)} />
       <polyline fill="none" stroke="#7a6a5a" strokeWidth="2" strokeDasharray="5 5" points={points((m) => m.expenses)} />
-      {months.map((m, i) => <text key={m.month} x={i * step} y={h + 18} textAnchor={i === 0 ? "start" : i === months.length - 1 ? "end" : "middle"}>{monthName(m.month)}</text>)}
+      {series.map((m, i) => (i % every === 0 || i === series.length - 1) && <text key={m.key} x={i * step} y={h + 18} textAnchor={i === 0 ? "start" : i === series.length - 1 ? "end" : "middle"}>{label(m.key)}</text>)}
     </svg>
   );
 }
@@ -137,7 +140,9 @@ export default function AdminFinance() {
   const topCosts = Object.entries(data.categories).sort((a, b) => b[1] - a[1]).slice(0, 2);
   const costRows = <dl className="fin-split-rows">{topCosts.map(([name, amount]) => <div key={name}><dt>{name}</dt><dd>{money(amount)}</dd></div>)}</dl>;
   const review = data.receipts.filter((r) => r.status !== "approved");
-  const recent = data.receipts.filter((r) => r.status === "approved").slice(0, 10);
+  const recent = data.receipts.filter((r) => r.status === "approved" && r.date && r.date >= data.from && r.date <= data.to).slice(0, period === "all" ? 10 : undefined);
+  const chartLabel = period === "all" ? "All time" : period === "year" ? data.from.slice(0, 4) : new Date(`${data.from}T00:00:00`).toLocaleDateString("en-AU", { month: "long" });
+  const periodLabel = PERIODS.find(([key]) => key === period)?.[1] ?? "";
   const editingReceipt = data.receipts.find((r) => r.id === editing);
 
   return (
@@ -162,8 +167,8 @@ export default function AdminFinance() {
       </div>
 
       <div className="fin-panel">
-        <h2>Sales vs expenses</h2>
-        <Chart months={data.months} />
+        <h2>Sales vs expenses ({chartLabel})</h2>
+        <Chart series={data.series} daily={data.daily} />
         <p className="fin-legend"><i className="fin-dot-sales" /> Sales <i className="fin-dot-exp" /> Expenses (dashed)</p>
       </div>
 
@@ -192,8 +197,8 @@ export default function AdminFinance() {
       </div>}
 
       <div className="fin-panel">
-        <h2>Latest receipts</h2>
-        {recent.length === 0 ? <p className="fin-empty">No receipts yet.</p> : (
+        <h2>{period === "all" ? "Latest receipts" : `Receipts · ${periodLabel}`}</h2>
+        {recent.length === 0 ? <p className="fin-empty">No receipts for this period.</p> : (
           <>
           <table className="fin-table">
             <thead><tr><th>Date</th><th>Supplier</th><th>Description</th><th>Category</th><th>Amount</th><th /></tr></thead>
