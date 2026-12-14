@@ -10,6 +10,7 @@ const CATEGORIES = ["Ingredients", "Packaging", "Equipment", "Printing & marketi
 type Receipt = {
   id: string;
   name: string;
+  description?: string;
   date: string | null;
   supplier: string;
   total: number | null;
@@ -23,7 +24,7 @@ type Summary = {
   period: string;
   from: string;
   to: string;
-  totals: { website: number; markets: number; sales: number; expenses: number; profit: number };
+  totals: { salesCount: number; website: number; markets: number; sales: number; expenses: number; profit: number };
   months: { month: string; website: number; markets: number; expenses: number }[];
   categories: Record<string, number>;
   receipts: Receipt[];
@@ -155,7 +156,7 @@ export default function AdminFinance() {
       {error && <p className="field-error" role="alert">{error}</p>}
 
       <div className="fin-cards">
-        <div className="fin-card"><span>Sales</span><strong>{money(totals.sales)}</strong><dl className="fin-split-rows"><div><dt>Website</dt><dd>{money(totals.website)}</dd></div><div><dt>Markets</dt><dd>{money(totals.markets)}</dd></div></dl></div>
+        <div className="fin-card"><span>Sales</span><strong>{money(totals.sales)}</strong><small>{totals.salesCount} {totals.salesCount === 1 ? "sale" : "sales"}</small><dl className="fin-split-rows"><div><dt>Website</dt><dd>{money(totals.website)}</dd></div><div><dt>Markets</dt><dd>{money(totals.markets)}</dd></div></dl></div>
         <div className="fin-card"><span>Expenses</span><strong>{money(totals.expenses)}</strong><small>{inPeriod} {inPeriod === 1 ? "receipt" : "receipts"}</small>{costRows}</div>
         <div className="fin-card"><span>Profit</span><strong className={totals.profit < 0 ? "dn" : "up"}>{money(totals.profit)}</strong><small>{totals.sales > 0 ? `${Math.round((totals.profit / totals.sales) * 100)}% margin` : "No sales yet"}</small>{costRows}</div>
       </div>
@@ -195,10 +196,10 @@ export default function AdminFinance() {
         {recent.length === 0 ? <p className="fin-empty">No receipts yet.</p> : (
           <>
           <table className="fin-table">
-            <thead><tr><th>Date</th><th>Supplier</th><th>Category</th><th>Amount</th><th /></tr></thead>
+            <thead><tr><th>Date</th><th>Supplier</th><th>Description</th><th>Category</th><th>Amount</th><th /></tr></thead>
             <tbody>
               {recent.map((r) => (
-                <tr key={r.id}><td>{r.date}</td><td>{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.supplier}</a> : r.supplier}</td><td>{r.category}</td><td>{money(-(r.total ?? 0))}</td><td><button type="button" className="fin-link" onClick={() => setEditing(r.id)}>Edit</button></td></tr>
+                <tr key={r.id}><td>{r.date}</td><td>{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.supplier}</a> : r.supplier}</td><td>{r.description || "—"}</td><td>{r.category}</td><td>{money(-(r.total ?? 0))}</td><td><button type="button" className="fin-link" onClick={() => setEditing(r.id)}>Edit</button></td></tr>
               ))}
             </tbody>
           </table>

@@ -10401,9 +10401,10 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 .receipts-table th:nth-child(5){width:110px}
 .fin-table{table-layout:fixed}
 .fin-table th:nth-child(1){width:120px}
-.fin-table th:nth-child(3){width:190px}
-.fin-table th:nth-child(4){width:100px}
-.fin-table th:nth-child(5){width:60px}
+.fin-table th:nth-child(2){width:24%}
+.fin-table th:nth-child(4){width:170px}
+.fin-table th:nth-child(5){width:100px}
+.fin-table th:nth-child(6){width:60px}
 }
 
 .fin-edit{border-top:0;padding:8px 0 14px}
@@ -10418,3 +10419,8 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 @media(max-width:560px){.fin-modal{padding:26px 20px}.fin-modal-row{grid-template-columns:1fr}}
 .receipts-search{max-width:none}.receipts-search input{width:100%}
 .admin-subscribers .field.receipts-search{max-width:none}
+.fin input[type=number]{-moz-appearance:textfield;appearance:textfield}.fin input[type=number]::-webkit-inner-spin-button,.fin input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.fin .fin-date .date-picker-segments input,.fin .fin-date .date-picker-segments input:focus{height:auto;min-height:0;box-shadow:none;border:0;outline:0}.fin .fin-date .date-picker-segments input:focus{background:rgba(201,173,148,.18);border-radius:4px}
+.fin input:focus,.fin select:focus{outline:0;border-color:#c9ad94;box-shadow:0 0 0 4px rgba(201,173,148,.14)}
+
+@media (min-width: 641px) { .admin-grid .admin-section-heading { margin-top: -10px; } }

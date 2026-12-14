@@ -2423,7 +2423,7 @@ export default function AdminDashboard() {
       document.documentElement.style.overflow = html;
     };
   }, [authLoading]);
-  const [tab, setTab] = useState("orders");
+  const [tab, setTab] = useState("dashboard");
   const [content, setContent] = useState<Content>({ fields: {} });
   const [savedContent, setSavedContent] = useState(() => JSON.stringify({ fields: {} }));
   const [contentStatus, setContentStatus] = useState("");
@@ -3186,8 +3186,8 @@ export default function AdminDashboard() {
   async function logout() {
     await fetch("/api/admin/logout", { method: "POST" });
     localStorage.removeItem(LAST_TAB_KEY);
-    setTab("orders");
-    tabRef.current = "orders";
+    setTab("dashboard");
+    tabRef.current = "dashboard";
     setData(null);
     setConfig(null);
     setError("");

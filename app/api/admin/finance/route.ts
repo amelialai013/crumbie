@@ -66,7 +66,7 @@ export async function GET(request: Request) {
 		period,
 		from,
 		to,
-		totals: { website: websiteTotal, markets: marketsTotal, sales: websiteTotal + marketsTotal, expenses: expenseTotal, profit: Math.round((websiteTotal + marketsTotal - expenseTotal) * 100) / 100 },
+		totals: { salesCount: inRange(web).length + inRange(markets).length, website: websiteTotal, markets: marketsTotal, sales: websiteTotal + marketsTotal, expenses: expenseTotal, profit: Math.round((websiteTotal + marketsTotal - expenseTotal) * 100) / 100 },
 		months,
 		categories,
 		receipts: receipts.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")),
