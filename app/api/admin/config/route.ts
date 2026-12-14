@@ -10,6 +10,8 @@ export async function GET() {
 		stripe: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET),
 		resend: Boolean(process.env.RESEND_API_KEY),
 		openai: Boolean(process.env.OPENAI_API_KEY),
+		square: Boolean(process.env.SQUARE_ACCESS_TOKEN),
+		google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
 		r2: r2Configured(),
 		session: Boolean(process.env.ADMIN_SESSION_SECRET),
 	});

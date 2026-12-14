@@ -3,6 +3,8 @@
 import NewsletterAdmin from "./newsletter-admin";
 import SubscribersAdmin from "./subscribers-admin";
 import GiftCardsAdmin from "./gift-cards-admin";
+import ReceiptsAdmin from "./receipts-admin";
+import AdminFinance, { FinanceSettings } from "./admin-finance";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { TimePicker } from "./time-picker";
@@ -326,6 +328,8 @@ type Config = {
   stripe: boolean;
   resend: boolean;
   openai: boolean;
+  square: boolean;
+  google: boolean;
   r2: boolean;
   session: boolean;
 };
@@ -334,6 +338,8 @@ const configLabels: Record<keyof Config, string> = {
   stripe: "Stripe",
   resend: "Resend",
   openai: "OpenAI",
+  square: "Square",
+  google: "Google Drive",
   r2: "R2",
   session: "Session",
 };
@@ -358,6 +364,8 @@ type EmailTemplate = { key: string; name: string; description: string; subjectFi
 
 const LAST_TAB_KEY = "admin-last-tab";
 const adminTabs = [
+  "dashboard",
+  "receipts",
   "orders",
   "pickup schedule",
   "delivery schedule",
@@ -6258,10 +6266,12 @@ export default function AdminDashboard() {
         )}
         {tab === "newsletter" && <NewsletterAdmin composing={composingNewsletter} onClose={() => setComposingNewsletter(false)} onOpen={() => setComposingNewsletter(true)} onSuccess={(message) => finishAdminAction(message)} />}
         {tab === "subscribers" && <SubscribersAdmin />}
+        {tab === "dashboard" && <AdminFinance />}
+        {tab === "receipts" && <ReceiptsAdmin />}
         {tab === "gift cards" && <GiftCardsAdmin open={composingGift} onClose={() => setComposingGift(false)} />}
         {tab === "settings" && config && (
           <div className="admin-config-grid">
-            {Object.entries(config).map(([name, ready]) => (
+            {Object.entries(config).sort(([a], [b]) => (configLabels[a as keyof Config] || a).localeCompare(configLabels[b as keyof Config] || b)).map(([name, ready]) => (
               <div className="admin-config-item" key={name}>
                 <span>{configLabels[name as keyof Config] || name}</span>
                 <strong className={ready ? "status status-live" : "status"}>
@@ -6269,6 +6279,11 @@ export default function AdminDashboard() {
                 </strong>
               </div>
             ))}
+          </div>
+        )}
+        {tab === "settings" && config && (
+          <div className="admin-config-finance">
+            <FinanceSettings />
           </div>
         )}
       </section>

@@ -1,0 +1,102 @@
+import { NextResponse } from "next/server";
+import { isAdmin } from "@/lib/session";
+import { listRecords } from "@/lib/store";
+import { disconnectGoogle, getGoogle, googleConfigured, openaiConfigured, setDriveFolder, squareConfigured, squareSales, syncReceipts, type Receipt } from "@/lib/finance";
+
+type OrderRow = { paymentStatus?: string; paidAt?: string | null; createdAt?: string; amountTotal?: number | null; manual?: boolean };
+
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const monthKey = (date: string) => date.slice(0, 7);
+
+function range(period: string) {
+	const now = new Date();
+	const y = now.getUTCFullYear();
+	const m = now.getUTCMonth();
+	if (period === "month" || period === "last" || period === "year") { /* below */ } else return { from: "2020-01-01", to: "9999-12-31" };
+	if (period === "year") return { from: `${y}-01-01`, to: ymd(now) };
+	if (period === "last") return { from: ymd(new Date(Date.UTC(y, m - 1, 1))), to: ymd(new Date(Date.UTC(y, m, 0))) };
+	return { from: ymd(new Date(Date.UTC(y, m, 1))), to: ymd(now) };
+}
+
+export async function GET(request: Request) {
+	if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+	const period = new URL(request.url).searchParams.get("period") ?? "all";
+	const { from, to } = range(period);
+	const now = new Date();
+	const sixMonthsAgo = ymd(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1)));
+	const chartFrom = from < sixMonthsAgo ? from : sixMonthsAgo;
+
+	const [orders, receipts, google] = await Promise.all([listRecords<OrderRow>("order"), listRecords<Receipt>("receipt"), getGoogle()]);
+	const web = orders
+		.filter((o) => o.paymentStatus === "paid" || (o.manual && o.paidAt))
+		.map((o) => ({ date: (o.paidAt ?? o.createdAt ?? "").slice(0, 10), amount: (o.amountTotal ?? 0) / 100 }))
+		.filter((o) => o.date);
+
+	let markets: { date: string; amount: number }[] = [];
+	let squareError = "";
+	if (squareConfigured()) {
+		try {
+			markets = await squareSales(`${chartFrom}T00:00:00Z`);
+		} catch (error) {
+			squareError = error instanceof Error ? error.message : "Square failed";
+		}
+	}
+	const counted = receipts.filter((r) => r.status === "approved" && r.date && r.total !== null);
+	const inRange = <T extends { date?: string | null }>(rows: T[]) => rows.filter((r) => r.date && r.date >= from && r.date <= to);
+	const sum = (rows: { amount: number }[]) => Math.round(rows.reduce((s, r) => s + r.amount, 0) * 100) / 100;
+	const exp = counted.map((r) => ({ date: r.date as string, amount: r.total as number, category: r.category }));
+
+	const months: { month: string; website: number; markets: number; expenses: number }[] = [];
+	for (let i = 5; i >= 0; i--) {
+		const month = ymd(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1))).slice(0, 7);
+		months.push({
+			month,
+			website: sum(web.filter((r) => monthKey(r.date) === month)),
+			markets: sum(markets.filter((r) => monthKey(r.date) === month)),
+			expenses: sum(exp.filter((r) => monthKey(r.date) === month)),
+		});
+	}
+	const categories: Record<string, number> = {};
+	for (const r of inRange(exp)) categories[r.category] = Math.round(((categories[r.category] ?? 0) + r.amount) * 100) / 100;
+
+	const websiteTotal = sum(inRange(web));
+	const marketsTotal = sum(inRange(markets));
+	const expenseTotal = sum(inRange(exp));
+	return NextResponse.json({
+		period,
+		from,
+		to,
+		totals: { website: websiteTotal, markets: marketsTotal, sales: websiteTotal + marketsTotal, expenses: expenseTotal, profit: Math.round((websiteTotal + marketsTotal - expenseTotal) * 100) / 100 },
+		months,
+		categories,
+		receipts: receipts.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")),
+		status: {
+			googleConfigured: googleConfigured(),
+			googleEmail: google?.email ?? null,
+			googleConnected: Boolean(google),
+			folder: google?.folderId ?? google?.folderName ?? "Expenses",
+			squareConfigured: squareConfigured(),
+			squareError,
+			openaiConfigured: openaiConfigured(),
+		},
+	});
+}
+
+export async function POST(request: Request) {
+	if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+	const body = (await request.json().catch(() => null)) as { action?: string; folder?: string; retry?: boolean } | null;
+	try {
+		if (body?.action === "sync") return NextResponse.json(await syncReceipts(6, Boolean(body.retry)));
+		if (body?.action === "folder") {
+			await setDriveFolder(String(body.folder ?? ""));
+			return NextResponse.json({ ok: true });
+		}
+		if (body?.action === "disconnect") {
+			await disconnectGoogle();
+			return NextResponse.json({ ok: true });
+		}
+	} catch (error) {
+		return NextResponse.json({ error: error instanceof Error ? error.message : "Failed" }, { status: 400 });
+	}
+	return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+}

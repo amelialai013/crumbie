@@ -1,0 +1,21 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { isAdmin } from "@/lib/session";
+import { RECEIPT_CATEGORIES, updateReceipt } from "@/lib/finance";
+
+const patch = z.object({
+	date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+	supplier: z.string().max(120).optional(),
+	total: z.number().min(0).max(1000000).nullable().optional(),
+	category: z.enum(RECEIPT_CATEGORIES).optional(),
+	description: z.string().max(200).optional(),
+	status: z.enum(["approved", "review"]).optional(),
+});
+
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+	if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+	const parsed = patch.safeParse(await request.json().catch(() => null));
+	if (!parsed.success) return NextResponse.json({ error: "Invalid receipt" }, { status: 400 });
+	const receipt = await updateReceipt((await params).id, parsed.data);
+	return receipt ? NextResponse.json({ receipt }) : NextResponse.json({ error: "Not found" }, { status: 404 });
+}

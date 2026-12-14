@@ -1,0 +1,264 @@
+import "server-only";
+import { deleteRecord, getRecord, listRecords, saveRecord, setRecord } from "@/lib/store";
+
+export const RECEIPT_CATEGORIES = ["Ingredients", "Packaging", "Equipment", "Printing & marketing", "Fees", "Other"] as const;
+
+export type Receipt = {
+	id: string;
+	name: string;
+	date: string | null;
+	supplier: string;
+	total: number | null;
+	category: string;
+	status: "approved" | "review" | "failed";
+	note?: string;
+	modifiedTime?: string;
+	link?: string;
+	tries?: number;
+	edited?: boolean;
+	description?: string;
+};
+
+type Tokens = { id: string; refreshToken: string; email?: string; folderId?: string; folderName?: string };
+
+const GOOGLE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+const GOOGLE_DOC = /^application\/vnd\.google-apps\.(document|spreadsheet|presentation)$/;
+const MAX_TRIES = 3;
+
+export const googleConfigured = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+export const squareConfigured = () => Boolean(process.env.SQUARE_ACCESS_TOKEN);
+export const openaiConfigured = () => Boolean(process.env.OPENAI_API_KEY);
+
+export function googleAuthUrl(redirectUri: string, state: string) {
+	const params = new URLSearchParams({
+		client_id: process.env.GOOGLE_CLIENT_ID ?? "",
+		redirect_uri: redirectUri,
+		response_type: "code",
+		scope: `${GOOGLE_SCOPE} email`,
+		access_type: "offline",
+		prompt: "consent",
+		state,
+	});
+	return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
+}
+
+export async function exchangeGoogleCode(code: string, redirectUri: string) {
+	const response = await fetch("https://oauth2.googleapis.com/token", {
+		method: "POST",
+		headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		body: new URLSearchParams({
+			code,
+			client_id: process.env.GOOGLE_CLIENT_ID ?? "",
+			client_secret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+			redirect_uri: redirectUri,
+			grant_type: "authorization_code",
+		}),
+	});
+	const data = (await response.json().catch(() => null)) as { refresh_token?: string; access_token?: string } | null;
+	if (!response.ok || !data?.refresh_token || !data.access_token) throw new Error("Google sign-in failed");
+	const profile = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", { headers: { Authorization: `Bearer ${data.access_token}` } })
+		.then((r) => r.json() as Promise<{ email?: string }>)
+		.catch(() => ({}) as { email?: string });
+	await setRecord<Tokens>("finance", "google", { id: "google", refreshToken: data.refresh_token, email: profile.email });
+}
+
+export const getGoogle = () => getRecord<Tokens>("finance", "google");
+
+export async function setDriveFolder(folder: string) {
+	const tokens = await getGoogle();
+	if (!tokens) throw new Error("Connect Google first");
+	const trimmed = folder.trim();
+	const id = trimmed.match(/folders\/([\w-]+)/)?.[1] ?? (/^[\w-]{20,}$/.test(trimmed) ? trimmed : undefined);
+	await setRecord<Tokens>("finance", "google", { ...tokens, folderId: id, folderName: id ? undefined : trimmed || undefined });
+}
+
+export async function disconnectGoogle() {
+	const tokens = await getGoogle();
+	if (tokens) await fetch(`https://oauth2.googleapis.com/revoke?token=${tokens.refreshToken}`, { method: "POST" }).catch(() => null);
+	await setRecord("finance", "google", null);
+}
+
+async function accessToken(tokens: Tokens) {
+	const response = await fetch("https://oauth2.googleapis.com/token", {
+		method: "POST",
+		headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		body: new URLSearchParams({
+			client_id: process.env.GOOGLE_CLIENT_ID ?? "",
+			client_secret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+			refresh_token: tokens.refreshToken,
+			grant_type: "refresh_token",
+		}),
+	});
+	const data = (await response.json().catch(() => null)) as { access_token?: string } | null;
+	if (!response.ok || !data?.access_token) throw new Error("Google access expired. Reconnect Google Drive.");
+	return data.access_token;
+}
+
+type DriveFile = { id: string; name: string; mimeType: string; modifiedTime: string; webViewLink?: string; thumbnailLink?: string };
+
+async function drive<T>(token: string, path: string, params: Record<string, string>) {
+	const response = await fetch(`https://www.googleapis.com/drive/v3/${path}?${new URLSearchParams(params)}`, { headers: { Authorization: `Bearer ${token}` } });
+	if (!response.ok) throw new Error(`Google Drive error (${response.status})`);
+	return (await response.json()) as T;
+}
+
+async function resolveFolders(token: string, tokens: Tokens) {
+	const ids = new Set<string>();
+	if (tokens.folderId) ids.add(tokens.folderId);
+	const name = (tokens.folderName || "").replace(/['\\]/g, "");
+	const found = await drive<{ files: { id: string }[] }>(token, "files", {
+		q: `(${name ? `name = '${name}' or ` : ""}name contains 'expense') and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+		fields: "files(id)",
+		pageSize: "50",
+	});
+	for (const folder of found.files) ids.add(folder.id);
+	if (!ids.size) throw new Error("No Drive folder with \"expenses\" in its name found. Set the folder in Finances.");
+	return [...ids];
+}
+
+async function listFiles(token: string, folderId: string, depth = 0): Promise<DriveFile[]> {
+	const out: DriveFile[] = [];
+	let pageToken = "";
+	do {
+		const page: { files: DriveFile[]; nextPageToken?: string } = await drive(token, "files", {
+			q: `'${folderId}' in parents and trashed = false`,
+			fields: "nextPageToken,files(id,name,mimeType,modifiedTime,webViewLink,thumbnailLink)",
+			pageSize: "200",
+			...(pageToken ? { pageToken } : {}),
+		});
+		for (const file of page.files) {
+			if (file.mimeType === "application/vnd.google-apps.folder") {
+				if (depth < 2) out.push(...(await listFiles(token, file.id, depth + 1)));
+			} else out.push(file);
+		}
+		pageToken = page.nextPageToken ?? "";
+	} while (pageToken);
+	return out;
+}
+
+const PROMPT = `You read a business receipt or invoice for a small Australian cookie bakery. Return JSON only: {"date":"YYYY-MM-DD or null","supplier":"string","total":number or null (GST-inclusive total paid, in AUD),"category":"one of ${RECEIPT_CATEGORIES.join(", ")}","description":"max 8 words, a plain guess at what was bought, e.g. Flour, butter and sugar","confidence":0-1}. Use null when unreadable. Do not guess.`;
+
+async function download(token: string, file: DriveFile) {
+	const result = await fetchOriginal(token, file);
+	if (result && result.bytes.length <= 30 * 1024 * 1024) return result;
+	const thumb = file.thumbnailLink && (await fetch(file.thumbnailLink.replace(/=s\d+$/, "=s2000"), { headers: { Authorization: `Bearer ${token}` } }));
+	if (thumb && thumb.ok) return { bytes: Buffer.from(await thumb.arrayBuffer()), mimeType: "image/jpeg" };
+	throw new Error(result ? "File is too large" : "Unsupported file type");
+}
+
+async function fetchOriginal(token: string, file: DriveFile) {
+	const auth = { headers: { Authorization: `Bearer ${token}` } };
+	if (/^(image\/(jpeg|png|webp|gif)|application\/pdf)$/.test(file.mimeType)) {
+		const media = await fetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`, auth);
+		if (media.ok) return { bytes: Buffer.from(await media.arrayBuffer()), mimeType: file.mimeType };
+	} else if (GOOGLE_DOC.test(file.mimeType)) {
+		const exported = await fetch(`https://www.googleapis.com/drive/v3/files/${file.id}/export?mimeType=application/pdf`, auth);
+		if (exported.ok) return { bytes: Buffer.from(await exported.arrayBuffer()), mimeType: "application/pdf" };
+	}
+	return null;
+}
+
+async function readReceipt(token: string, file: DriveFile) {
+	const { bytes, mimeType } = await download(token, file);
+	const dataUrl = `data:${mimeType};base64,${bytes.toString("base64")}`;
+	const part =
+		mimeType === "application/pdf"
+			? { type: "file", file: { filename: file.name.replace(/[^\w. -]/g, "_").replace(/(\.pdf)?$/i, ".pdf"), file_data: dataUrl } }
+			: { type: "image_url", image_url: { url: dataUrl } };
+	const response = await fetch("https://api.openai.com/v1/chat/completions", {
+		method: "POST",
+		headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+		body: JSON.stringify({
+			model: process.env.RECEIPT_MODEL || "gpt-5.4-mini",
+			response_format: { type: "json_object" },
+			messages: [{ role: "user", content: [{ type: "text", text: PROMPT }, part] }],
+		}),
+		signal: AbortSignal.timeout(60000),
+	});
+	const data = (await response.json().catch(() => null)) as { choices?: { message?: { content?: string } }[]; error?: { message?: string } } | null;
+	if (!response.ok) throw new Error(`Receipt reader failed: ${(data?.error?.message ?? response.status).toString().slice(0, 140)}`);
+	const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}") as { date?: string | null; supplier?: string; total?: number | null; category?: string; description?: string; confidence?: number };
+	const date = parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : null;
+	const total = typeof parsed.total === "number" && Number.isFinite(parsed.total) && parsed.total >= 0 ? Math.round(parsed.total * 100) / 100 : null;
+	const category = (RECEIPT_CATEGORIES as readonly string[]).includes(parsed.category ?? "") ? (parsed.category as string) : "Other";
+	const supplier = String(parsed.supplier ?? "").slice(0, 120);
+	// Best guess: never queue for review. Missing dates fall back to when the file was added.
+	const description = String(parsed.description ?? "").trim().slice(0, 100);
+	return { date: date ?? file.modifiedTime.slice(0, 10), description, total, category, supplier: supplier || file.name.replace(/\.[^.]+$/, ""), status: "approved" as const, note: total === null ? "No amount found" : undefined };
+}
+
+// Reads at most `limit` new receipts per call so the request stays within the serverless time limit.
+export async function syncReceipts(limit = 6, retryAll = false) {
+	const tokens = await getGoogle();
+	if (!tokens) throw new Error("Connect Google Drive first");
+	if (!openaiConfigured()) throw new Error("OPENAI_API_KEY is not set");
+	const token = await accessToken(tokens);
+	const roots = await resolveFolders(token, tokens);
+	const files = [...new Map((await Promise.all(roots.map((root) => listFiles(token, root)))).flat().map((f) => [f.id, f])).values()];
+	const existing = new Map((await listRecords<Receipt>("receipt")).map((r) => [r.id, r]));
+	if (files.length) {
+		const live = new Set(files.map((f) => f.id));
+		for (const id of existing.keys()) if (!live.has(id)) { await deleteRecord("receipt", id); existing.delete(id); }
+	}
+	const queue = files.filter((f) => {
+		const seen = existing.get(f.id);
+		return !seen || (!seen.edited && seen.modifiedTime !== f.modifiedTime) || (seen.status === "approved" && seen.description === undefined && (seen.tries ?? 1) < MAX_TRIES) || (seen.status === "review" && !seen.edited) || (seen.status === "failed" && (retryAll || (seen.tries ?? 1) < MAX_TRIES));
+	});
+	let processed = 0;
+	for (const file of queue.slice(0, limit)) {
+		const seen = existing.get(file.id);
+		const base = { id: file.id, name: file.name, modifiedTime: file.modifiedTime, link: file.webViewLink, tries: (seen?.tries ?? 0) + 1 };
+		let receipt: Receipt;
+		try {
+			const read = await readReceipt(token, file);
+			const keep = seen && (seen.edited || (seen.status === "approved" && seen.modifiedTime === file.modifiedTime));
+			receipt = keep ? { ...seen, ...base, tries: seen.tries, description: read.description } : { ...base, ...read };
+		} catch (error) {
+			if (seen?.status === "approved") {
+				await setRecord("receipt", file.id, { ...seen, ...base, description: "" });
+				processed++;
+				continue;
+			}
+			receipt = { ...base, date: file.modifiedTime.slice(0, 10), supplier: file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "), total: null, category: "Other", status: "failed", note: error instanceof Error ? error.message : "Could not read" };
+		}
+		if (seen) await setRecord("receipt", file.id, receipt);
+		else await saveRecord("receipt", receipt);
+		processed++;
+	}
+	return { processed, remaining: Math.max(0, queue.length - processed), total: files.length };
+}
+
+export async function updateReceipt(id: string, patch: Partial<Pick<Receipt, "date" | "supplier" | "total" | "category" | "status" | "description">>) {
+	const current = await getRecord<Receipt>("receipt", id);
+	if (!current) return null;
+	const next = { ...current, ...patch, note: undefined, edited: true } as Receipt;
+	await setRecord("receipt", id, next);
+	return next;
+}
+
+export type SquareSale = { date: string; amount: number };
+
+export async function squareSales(fromIso: string): Promise<SquareSale[]> {
+	const out: SquareSale[] = [];
+	let cursor = "";
+	for (let page = 0; page < 30; page++) {
+		const params = new URLSearchParams({ begin_time: fromIso, limit: "100", sort_order: "ASC" });
+		if (process.env.SQUARE_LOCATION_ID) params.set("location_id", process.env.SQUARE_LOCATION_ID);
+		if (cursor) params.set("cursor", cursor);
+		const base = process.env.SQUARE_ENVIRONMENT === "sandbox" ? "https://connect.squareupsandbox.com" : "https://connect.squareup.com";
+		const response = await fetch(`${base}/v2/payments?${params}`, {
+			headers: { Authorization: `Bearer ${process.env.SQUARE_ACCESS_TOKEN}`, "Square-Version": "2025-10-16" },
+			cache: "no-store",
+		});
+		if (!response.ok) throw new Error(`Square error (${response.status})`);
+		const data = (await response.json()) as { payments?: { status: string; created_at: string; amount_money?: { amount?: number }; refunded_money?: { amount?: number } }[]; cursor?: string };
+		for (const payment of data.payments ?? []) {
+			if (payment.status !== "COMPLETED") continue;
+			const cents = (payment.amount_money?.amount ?? 0) - (payment.refunded_money?.amount ?? 0);
+			out.push({ date: payment.created_at.slice(0, 10), amount: cents / 100 });
+		}
+		cursor = data.cursor ?? "";
+		if (!cursor) break;
+	}
+	return out;
+}

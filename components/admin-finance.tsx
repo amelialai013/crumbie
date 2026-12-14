@@ -1,0 +1,259 @@
+"use client";
+
+import PremiumSelect from "./premium-select";
+import { DatePicker } from "./date-picker";
+import ReceiptEditor from "./receipt-editor";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+const CATEGORIES = ["Ingredients", "Packaging", "Equipment", "Printing & marketing", "Fees", "Other"];
+
+type Receipt = {
+  id: string;
+  name: string;
+  date: string | null;
+  supplier: string;
+  total: number | null;
+  category: string;
+  status: "approved" | "review" | "failed";
+  note?: string;
+  link?: string;
+  modifiedTime?: string;
+};
+type Summary = {
+  period: string;
+  from: string;
+  to: string;
+  totals: { website: number; markets: number; sales: number; expenses: number; profit: number };
+  months: { month: string; website: number; markets: number; expenses: number }[];
+  categories: Record<string, number>;
+  receipts: Receipt[];
+  status: {
+    googleConfigured: boolean;
+    googleConnected: boolean;
+    googleEmail: string | null;
+    folder: string;
+    squareConfigured: boolean;
+    squareError: string;
+    openaiConfigured: boolean;
+  };
+};
+
+const money = (n: number) => `${n < 0 ? "−" : ""}$${Math.abs(n).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString("en-AU", { month: "short" });
+const PERIODS = [
+  ["all", "All time"],
+  ["month", "This month"],
+  ["last", "Last month"],
+  ["year", "This year"],
+] as const;
+
+function Chart({ months }: { months: Summary["months"] }) {
+  const max = Math.max(1, ...months.flatMap((m) => [m.website + m.markets, m.expenses]));
+  const w = 800;
+  const h = 150;
+  const step = w / Math.max(1, months.length - 1);
+  const points = (pick: (m: Summary["months"][number]) => number) => months.map((m, i) => `${i * step},${h - (pick(m) / max) * (h - 10)}`).join(" ");
+  return (
+    <svg className="fin-chart" viewBox={`-10 0 ${w + 20} ${h + 24}`} role="img" aria-label="Sales and expenses for the last six months">
+      <polyline fill="none" stroke="#efcdaa" strokeWidth="2.5" points={points((m) => m.website + m.markets)} />
+      <polyline fill="none" stroke="#7a6a5a" strokeWidth="2" strokeDasharray="5 5" points={points((m) => m.expenses)} />
+      {months.map((m, i) => <text key={m.month} x={i * step} y={h + 18} textAnchor={i === 0 ? "start" : i === months.length - 1 ? "end" : "middle"}>{monthName(m.month)}</text>)}
+    </svg>
+  );
+}
+
+export default function AdminFinance() {
+  const [period, setPeriod] = useState<"all" | "month" | "last" | "year">("all");
+  const [data, setData] = useState<Summary | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [editing, setEditing] = useState("");
+  const [edits, setEdits] = useState<Record<string, Partial<Receipt>>>({});
+
+  const load = useCallback(async () => {
+    const response = await fetch(`/api/admin/finance?period=${period}`, { cache: "no-store" });
+    if (!response.ok) return setError("Unable to load dashboard");
+    setError("");
+    setData(await response.json());
+  }, [period]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const autoSynced = useRef(false);
+  const connected = data?.status.googleConnected;
+  useEffect(() => {
+    if (!connected || autoSynced.current) return;
+    autoSynced.current = true;
+    void (async () => {
+      setBusy("sync");
+      for (let round = 0; round < 20; round++) {
+        const response = await fetch("/api/admin/finance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "sync" }) });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) {
+          setError(result?.error || "Receipt sync failed");
+          break;
+        }
+        if (result.processed > 0) await load();
+        if (!result.remaining || !result.processed) break;
+      }
+      setBusy("");
+      await load();
+    })();
+  }, [connected, load]);
+
+  async function act(action: string, extra: Record<string, string | boolean> = {}) {
+    setBusy(action);
+    setError("");
+    const response = await fetch("/api/admin/finance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
+    const result = await response.json().catch(() => null);
+    if (!response.ok) setError(result?.error || "Something went wrong");
+    else if (action === "sync" && result.remaining > 0 && result.processed > 0) return act("sync", extra);
+    setBusy("");
+    await load();
+  }
+
+  async function saveReceipt(receipt: Receipt, patch: Partial<Receipt>) {
+    const response = await fetch(`/api/admin/finance/receipts/${receipt.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+    if (!response.ok) {
+      setError("Could not save that receipt. Check the date, amount and category.");
+      return false;
+    }
+    setError("");
+    setEdits((current) => {
+      const { [receipt.id]: _drop, ...rest } = current;
+      void _drop;
+      return rest;
+    });
+    await load();
+    return true;
+  }
+
+  if (!data) return <p className="admin-sync-note" role="status">{error || "Loading dashboard…"}</p>;
+  const { totals, status } = data;
+  const inPeriod = data.receipts.filter((r) => r.status === "approved" && r.date && r.date >= data.from && r.date <= data.to).length;
+  const topCosts = Object.entries(data.categories).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const costRows = <dl className="fin-split-rows">{topCosts.map(([name, amount]) => <div key={name}><dt>{name}</dt><dd>{money(amount)}</dd></div>)}</dl>;
+  const review = data.receipts.filter((r) => r.status !== "approved");
+  const recent = data.receipts.filter((r) => r.status === "approved").slice(0, 10);
+  const editingReceipt = data.receipts.find((r) => r.id === editing);
+
+  return (
+    <div className="fin">
+      <div className="fin-bar">
+        <div className="fin-periods" role="group" aria-label="Period">
+          {PERIODS.map(([key, label]) => (
+            <button key={key} type="button" className={period === key ? "on" : ""} aria-pressed={period === key} onClick={() => setPeriod(key)}>{label}</button>
+          ))}
+        </div>
+        <button type="button" className="btn btn-light" disabled={busy === "sync" || !status.googleConnected} onClick={() => act("sync", { retry: true })}>
+          {busy === "sync" ? "Reading receipts…" : "Sync now"}
+        </button>
+      </div>
+      {(!status.googleConnected || !status.squareConfigured || status.squareError) && <p className="fin-conn"><span>Finish connecting Google Drive and Square in Settings.</span></p>}
+      {error && <p className="field-error" role="alert">{error}</p>}
+
+      <div className="fin-cards">
+        <div className="fin-card"><span>Sales</span><strong>{money(totals.sales)}</strong><dl className="fin-split-rows"><div><dt>Website</dt><dd>{money(totals.website)}</dd></div><div><dt>Markets</dt><dd>{money(totals.markets)}</dd></div></dl></div>
+        <div className="fin-card"><span>Expenses</span><strong>{money(totals.expenses)}</strong><small>{inPeriod} {inPeriod === 1 ? "receipt" : "receipts"}</small>{costRows}</div>
+        <div className="fin-card"><span>Profit</span><strong className={totals.profit < 0 ? "dn" : "up"}>{money(totals.profit)}</strong><small>{totals.sales > 0 ? `${Math.round((totals.profit / totals.sales) * 100)}% margin` : "No sales yet"}</small>{costRows}</div>
+      </div>
+
+      <div className="fin-panel">
+        <h2>Sales vs expenses</h2>
+        <Chart months={data.months} />
+        <p className="fin-legend"><i className="fin-dot-sales" /> Sales <i className="fin-dot-exp" /> Expenses (dashed)</p>
+      </div>
+
+      {review.length > 0 && <div className="fin-panel">
+        <h2>Receipts to review · {review.length}</h2>
+        {review.map((r) => {
+          const e = { ...r, date: r.date ?? r.modifiedTime?.slice(0, 10) ?? new Date().toLocaleDateString("en-CA"), supplier: r.supplier || r.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "), ...edits[r.id] };
+          const set = (patch: Partial<Receipt>) => setEdits((c) => ({ ...c, [r.id]: { ...c[r.id], ...patch } }));
+          return (
+            <div key={r.id} className="fin-review">
+              <div className="fin-review-head">
+                {r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.name}</a> : r.name}
+                <small>{r.status === "failed" ? r.note || "Could not read" : "Check these details"}</small>
+              </div>
+              <input aria-label="Supplier" placeholder="Supplier" value={e.supplier} onChange={(x) => set({ supplier: x.target.value })} />
+              <div className="fin-date"><DatePicker id={`date-${r.id}`} value={e.date ?? ""} onChange={(date) => set({ date: date || null })} /></div>
+              <input aria-label="Total" type="number" min="0" step="0.01" placeholder="Total" value={e.total ?? ""} onChange={(x) => set({ total: x.target.value === "" ? null : Number(x.target.value) })} />
+              <div className="fin-select">
+                <span id={`cat-${r.id}`} hidden>Category</span>
+                <PremiumSelect labelId={`cat-${r.id}`} value={e.category} options={CATEGORIES.map((c) => ({ value: c, label: c }))} placeholder="Category" onChange={(category) => set({ category })} />
+              </div>
+              <button type="button" className="btn btn-dark" disabled={!e.date || e.total === null || !e.supplier.trim()} onClick={() => saveReceipt(r, { date: e.date, total: e.total, supplier: e.supplier, category: e.category, status: "approved" })}>Approve</button>
+            </div>
+          );
+        })}
+      </div>}
+
+      <div className="fin-panel">
+        <h2>Latest receipts</h2>
+        {recent.length === 0 ? <p className="fin-empty">No receipts yet.</p> : (
+          <>
+          <table className="fin-table">
+            <thead><tr><th>Date</th><th>Supplier</th><th>Category</th><th>Amount</th><th /></tr></thead>
+            <tbody>
+              {recent.map((r) => (
+                <tr key={r.id}><td>{r.date}</td><td>{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.supplier}</a> : r.supplier}</td><td>{r.category}</td><td>{money(-(r.total ?? 0))}</td><td><button type="button" className="fin-link" onClick={() => setEditing(r.id)}>Edit</button></td></tr>
+              ))}
+            </tbody>
+          </table>
+          </>
+        )}
+      </div>
+      {editingReceipt && <ReceiptEditor receipt={editingReceipt} onCancel={() => setEditing("")} onSave={async (patch) => { if (await saveReceipt(editingReceipt, { ...patch, status: "approved" })) setEditing(""); }} />}
+    </div>
+  );
+}
+
+export function FinanceSettings() {
+  const [status, setStatus] = useState<Summary["status"] | null>(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    const response = await fetch("/api/admin/finance?period=month", { cache: "no-store" });
+    if (!response.ok) return setError("Unable to load status");
+    setStatus((await response.json()).status);
+  }, []);
+  useEffect(() => {
+    void fetch("/api/admin/finance?period=month", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => body && setStatus(body.status));
+  }, []);
+
+  async function act(action: string, extra: Record<string, string> = {}) {
+    setBusy(action);
+    setError("");
+    const response = await fetch("/api/admin/finance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
+    const result = await response.json().catch(() => null);
+    if (!response.ok) setError(result?.error || "Something went wrong");
+    setBusy("");
+    await load();
+  }
+
+  if (!status) return <p className="admin-sync-note" role="status">Loading…</p>;
+  return (
+    <div className="fin">
+      <p className="fin-conn">
+        <span>Square: {status.squareError ? <span className="dn">{status.squareError}</span> : status.squareConfigured ? "connected" : "not connected"}</span>
+      </p>
+      {!status.googleConfigured && <p className="fin-conn"><span>Google Drive credentials are missing.</span></p>}
+      {status.googleConfigured && !status.googleConnected && <p className="fin-conn"><a className="fin-link" href="/api/admin/finance/google">Sign in with Google to read receipts</a></p>}
+      {status.googleConnected && (
+        <p className="fin-conn">
+          <span>Drive: {status.googleEmail || "connected"}</span>
+          <button type="button" className="fin-link" disabled={Boolean(busy)} onClick={() => {
+            const folder = window.prompt("Paste a Google Drive folder link (leave empty to use folders with “expenses” in the name)", "");
+            if (folder !== null) void act("folder", { folder });
+          }}>Change folder</button>
+          <button type="button" className="fin-link" disabled={Boolean(busy)} onClick={() => act("disconnect")}>Disconnect</button>
+        </p>
+      )}
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </div>
+  );
+}
