@@ -10602,3 +10602,5 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 @media (prefers-reduced-motion:reduce){.ambient-orbs-contained .ambient-orb{animation:none}}
 .ambient-orbs-contained .ambient-orb-a{animation-duration:18s}
 .ambient-orbs-contained .ambient-orb-b{animation-duration:23s}
+.home-product-catalog .product-cookie-image{-webkit-mask-image:linear-gradient(#000 88%,transparent 100%);mask-image:linear-gradient(#000 88%,transparent 100%)}
+.ambient-orbs:not(.ambient-orbs-contained) .ambient-orb{opacity:.6}
