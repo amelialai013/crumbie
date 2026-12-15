@@ -237,7 +237,7 @@ export async function updateReceipt(id: string, patch: Partial<Pick<Receipt, "da
 	return next;
 }
 
-export type SquareSale = { date: string; amount: number };
+export type SquareSale = { date: string; amount: number; at?: string };
 
 export async function squareSales(fromIso: string): Promise<SquareSale[]> {
 	const out: SquareSale[] = [];
@@ -256,7 +256,7 @@ export async function squareSales(fromIso: string): Promise<SquareSale[]> {
 		for (const payment of data.payments ?? []) {
 			if (payment.status !== "COMPLETED") continue;
 			const cents = (payment.amount_money?.amount ?? 0) - (payment.refunded_money?.amount ?? 0);
-			out.push({ date: payment.created_at.slice(0, 10), amount: cents / 100 });
+			out.push({ date: payment.created_at.slice(0, 10), amount: cents / 100, at: payment.created_at });
 		}
 		cursor = data.cursor ?? "";
 		if (!cursor) break;

@@ -26,6 +26,7 @@ type Summary = {
   to: string;
   totals: { salesCount: number; website: number; markets: number; sales: number; expenses: number; profit: number };
   series: { key: string; website: number; markets: number; expenses: number }[];
+  sales: { date: string; who: string; source: string; amount: number }[];
   daily: boolean;
   categories: Record<string, number>;
   receipts: Receipt[];
@@ -71,6 +72,37 @@ export default function AdminFinance() {
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const pairRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<number | null>(null);
+  useEffect(() => {
+    const pair = pairRef.current;
+    if (!pair) return;
+    const run = () => {
+      const panel = pair.lastElementChild as HTMLElement | null;
+      if (!panel) return;
+      const rows = Array.from(panel.querySelectorAll<HTMLElement>("tbody tr"));
+      rows.forEach((row) => { row.style.display = ""; });
+      const wide = window.matchMedia("(min-width: 1101px)").matches;
+      let shown = 0;
+      if (wide) {
+        const foot = panel.querySelector<HTMLElement>(".fin-foot");
+        const limit = panel.getBoundingClientRect().bottom - parseFloat(getComputedStyle(panel).paddingBottom) - (foot?.offsetHeight ?? 0);
+        rows.forEach((row) => { if (row.getBoundingClientRect().bottom > limit) row.style.display = "none"; else shown++; });
+      } else {
+        rows.forEach((row, i) => { if (period === "all" && i >= 10) row.style.display = "none"; else shown++; });
+      }
+      const visible = rows.filter((row) => row.style.display !== "none");
+      rows.forEach((row) => { delete row.dataset.last; });
+      const last = visible[visible.length - 1];
+      if (last) last.dataset.last = "1";
+      setFit(shown);
+    };
+    run();
+    const observer = new ResizeObserver(run);
+    if (pair.firstElementChild) observer.observe(pair.firstElementChild);
+    window.addEventListener("resize", run);
+    return () => { observer.disconnect(); window.removeEventListener("resize", run); };
+  });
   const [editing, setEditing] = useState("");
   const [edits, setEdits] = useState<Record<string, Partial<Receipt>>>({});
 
@@ -140,7 +172,7 @@ export default function AdminFinance() {
   const topCosts = Object.entries(data.categories).sort((a, b) => b[1] - a[1]).slice(0, 2);
   const costRows = <dl className="fin-split-rows">{topCosts.map(([name, amount]) => <div key={name}><dt>{name}</dt><dd>{money(amount)}</dd></div>)}</dl>;
   const review = data.receipts.filter((r) => r.status !== "approved");
-  const recent = data.receipts.filter((r) => r.status === "approved" && r.date && r.date >= data.from && r.date <= data.to).slice(0, period === "all" ? 10 : undefined);
+  const recent = data.receipts.filter((r) => r.status === "approved" && r.date && r.date >= data.from && r.date <= data.to).slice(0, period === "all" ? 20 : undefined);
   const chartLabel = period === "all" ? "All time" : period === "year" ? data.from.slice(0, 4) : new Date(`${data.from}T00:00:00`).toLocaleDateString("en-AU", { month: "long" });
   const periodLabel = PERIODS.find(([key]) => key === period)?.[1] ?? "";
   const editingReceipt = data.receipts.find((r) => r.id === editing);
@@ -163,7 +195,7 @@ export default function AdminFinance() {
       <div className="fin-cards">
         <div className="fin-card"><span>Sales</span><strong>{money(totals.sales)}</strong><small>{totals.salesCount} {totals.salesCount === 1 ? "sale" : "sales"}</small><dl className="fin-split-rows"><div><dt>Website</dt><dd>{money(totals.website)}</dd></div><div><dt>Markets</dt><dd>{money(totals.markets)}</dd></div></dl></div>
         <div className="fin-card"><span>Expenses</span><strong>{money(totals.expenses)}</strong><small>{inPeriod} {inPeriod === 1 ? "receipt" : "receipts"}</small>{costRows}</div>
-        <div className="fin-card"><span>Profit</span><strong className={totals.profit < 0 ? "dn" : "up"}>{money(totals.profit)}</strong><small>{totals.sales > 0 ? `${Math.round((totals.profit / totals.sales) * 100)}% margin` : "No sales yet"}</small>{costRows}</div>
+        <div className="fin-card"><span>Profit</span><strong className={totals.profit < 0 ? "dn" : "up"}>{money(totals.profit)}</strong><small>{totals.sales > 0 ? `${Math.round((totals.profit / totals.sales) * 100)}% margin` : "No sales yet"}</small><dl className="fin-split-rows"><div><dt>Avg sale</dt><dd>{money(totals.salesCount ? totals.sales / totals.salesCount : 0)}</dd></div><div><dt>Avg expense</dt><dd>{money(inPeriod ? totals.expenses / inPeriod : 0)}</dd></div></dl></div>
       </div>
 
       <div className="fin-panel">
@@ -196,20 +228,36 @@ export default function AdminFinance() {
         })}
       </div>}
 
+      <div className="fin-pair" ref={pairRef}>
+      <div className="fin-panel">
+        <h2>{period === "all" ? "Latest sales" : `Sales · ${periodLabel}`}</h2>
+        {data.sales.length === 0 ? <p className="fin-empty">No sales for this period.</p> : (
+          <table className="fin-table fin-sales">
+            <thead><tr><th>Date</th><th>Source</th><th>Customer</th><th>Amount</th></tr></thead>
+            <tbody>
+              {data.sales.map((s, i) => <tr key={i}><td>{s.date}</td><td>{s.source === "Custom order" ? "Custom" : s.source}</td><td>{s.who || "—"}</td><td>{money(s.amount)}</td></tr>)}
+            </tbody>
+          </table>
+        )}
+        <p className="fin-foot"><span>Showing {data.sales.length} of {totals.salesCount} {totals.salesCount === 1 ? "sale" : "sales"}</span><strong>{money(totals.sales)}</strong></p>
+      </div>
+
       <div className="fin-panel">
         <h2>{period === "all" ? "Latest receipts" : `Receipts · ${periodLabel}`}</h2>
         {recent.length === 0 ? <p className="fin-empty">No receipts for this period.</p> : (
           <>
           <table className="fin-table">
-            <thead><tr><th>Date</th><th>Supplier</th><th>Description</th><th>Category</th><th>Amount</th><th /></tr></thead>
+            <thead><tr><th>Date</th><th>Supplier</th><th className="fin-hide">Description</th><th className="fin-hide">Category</th><th>Amount</th><th /></tr></thead>
             <tbody>
               {recent.map((r) => (
-                <tr key={r.id}><td>{r.date}</td><td>{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.supplier}</a> : r.supplier}</td><td>{r.description || "—"}</td><td>{r.category}</td><td>{money(-(r.total ?? 0))}</td><td><button type="button" className="fin-link" onClick={() => setEditing(r.id)}>Edit</button></td></tr>
+                <tr key={r.id}><td>{r.date}</td><td>{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.supplier}</a> : r.supplier}</td><td className="fin-hide">{r.description || "—"}</td><td className="fin-hide">{r.category}</td><td>{money(-(r.total ?? 0))}</td><td><button type="button" className="fin-link" onClick={() => setEditing(r.id)}>Edit</button></td></tr>
               ))}
             </tbody>
           </table>
           </>
         )}
+        <p className="fin-foot"><span>Showing {fit ?? Math.min(recent.length, 10)} of {inPeriod} {inPeriod === 1 ? "receipt" : "receipts"}</span><strong>{money(-totals.expenses)}</strong></p>
+      </div>
       </div>
       {editingReceipt && <ReceiptEditor receipt={editingReceipt} onCancel={() => setEditing("")} onSave={async (patch) => { if (await saveReceipt(editingReceipt, { ...patch, status: "approved" })) setEditing(""); }} />}
     </div>

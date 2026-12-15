@@ -3,7 +3,7 @@ import { isAdmin } from "@/lib/session";
 import { listRecords } from "@/lib/store";
 import { disconnectGoogle, getGoogle, googleConfigured, openaiConfigured, setDriveFolder, squareConfigured, squareSales, syncReceipts, type Receipt } from "@/lib/finance";
 
-type OrderRow = { paymentStatus?: string; paidAt?: string | null; createdAt?: string; amountTotal?: number | null; manual?: boolean };
+type OrderRow = { paymentStatus?: string; paidAt?: string | null; createdAt?: string; amountTotal?: number | null; manual?: boolean; customer?: { name?: string }; fulfilment?: string };
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const monthKey = (date: string) => date.slice(0, 7);
@@ -28,11 +28,10 @@ export async function GET(request: Request) {
 
 	const [orders, receipts, google] = await Promise.all([listRecords<OrderRow>("order"), listRecords<Receipt>("receipt"), getGoogle()]);
 	const web = orders
-		.filter((o) => o.paymentStatus === "paid" || (o.manual && o.paidAt))
-		.map((o) => ({ date: (o.paidAt ?? o.createdAt ?? "").slice(0, 10), amount: (o.amountTotal ?? 0) / 100 }))
+		.map((o) => ({ date: (o.paidAt ?? o.createdAt ?? "").slice(0, 10), amount: (o.amountTotal ?? 0) / 100, at: o.paidAt ?? o.createdAt ?? "", who: o.customer?.name ?? "", source: o.manual ? "Custom order" : "Website" }))
 		.filter((o) => o.date);
 
-	let markets: { date: string; amount: number }[] = [];
+	let markets: { date: string; amount: number; at?: string }[] = [];
 	let squareError = "";
 	if (squareConfigured()) {
 		try {
@@ -70,6 +69,10 @@ export async function GET(request: Request) {
 	const categories: Record<string, number> = {};
 	for (const r of inRange(exp)) categories[r.category] = Math.round(((categories[r.category] ?? 0) + r.amount) * 100) / 100;
 
+	const sales = [...inRange(web), ...inRange(markets.map((m) => ({ ...m, who: "", source: "Markets" })))]
+		.sort((a, b) => ((b.at ?? "") || b.date).localeCompare((a.at ?? "") || a.date))
+		.slice(0, 10)
+		.map((r) => ({ date: r.date, who: r.who, source: r.source, amount: r.amount }));
 	const websiteTotal = sum(inRange(web));
 	const marketsTotal = sum(inRange(markets));
 	const expenseTotal = sum(inRange(exp));
@@ -79,6 +82,7 @@ export async function GET(request: Request) {
 		to,
 		totals: { salesCount: inRange(web).length + inRange(markets).length, website: websiteTotal, markets: marketsTotal, sales: websiteTotal + marketsTotal, expenses: expenseTotal, profit: Math.round((websiteTotal + marketsTotal - expenseTotal) * 100) / 100 },
 		series,
+		sales,
 		daily,
 		categories,
 		receipts: receipts.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")),

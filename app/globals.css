@@ -10439,3 +10439,56 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
   .fin-table td:nth-child(6) { grid-area: edit; }
   .fin-table td.fin-edit-cell { padding-top: 0; }
 }
+
+.fin-sales th:nth-child(2){width:24%}
+.fin-sales th:nth-child(3){width:auto}
+.fin-sales th:nth-child(4){width:120px}
+
+.fin-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.fin-pair>.fin-panel{margin:0;min-width:0}
+@media(max-width:1100px){.fin-pair{grid-template-columns:1fr}}
+@media(min-width:1101px){
+.fin-pair .fin-hide{display:none}
+.fin-pair .fin-table th:nth-child(1){width:110px}
+.fin-pair .fin-table th:nth-child(2){width:auto}
+.fin-pair .fin-table th:nth-child(5){width:100px}
+.fin-pair .fin-sales th:nth-child(4){width:100px}
+}
+
+.fin-pair{align-items:stretch}
+.fin-pair>.fin-panel{display:flex;flex-direction:column}
+.fin-foot{margin:auto 0 0;padding-top:14px;display:flex;justify-content:space-between;align-items:baseline;font-size:.8rem;opacity:.75}
+.fin-foot strong{font-weight:400}
+@media(min-width:1101px){.fin-pair>.fin-panel:last-child{contain:size;min-height:260px;overflow:hidden}}
+.fin-sales th:last-child,.fin-sales td:last-child{text-align:right;padding-right:0}
+@media(min-width:1101px){.fin-pair .fin-sales th:nth-child(4){width:90px}.fin-pair .fin-sales th:nth-child(1){width:104px}.fin-pair .fin-sales th:nth-child(2){width:120px}.fin-pair .fin-sales th:nth-child(3){width:auto}}
+.fin-table:not(.fin-sales) th:last-child,.fin-table:not(.fin-sales) td:last-child{text-align:right;padding-right:0}
+@media(min-width:1101px){.fin-pair .fin-table:not(.fin-sales) th:nth-child(5){width:84px}.fin-pair .fin-table:not(.fin-sales) th:nth-child(6){width:44px}}
+@media(min-width:1101px){.fin-pair .fin-sales th:nth-child(1){width:100px}.fin-pair .fin-sales th:nth-child(2){width:84px}.fin-pair .fin-sales th:nth-child(3){width:auto}}
+@media(min-width:1101px){.fin-pair .fin-sales th:nth-child(4){width:72px}.fin-pair .fin-sales th,.fin-pair .fin-sales td{padding-left:4px;padding-right:4px}.fin-pair .fin-sales th:last-child,.fin-pair .fin-sales td:last-child{padding-right:0}}
+@media(max-width:1100px){
+.fin-pair .fin-table:not(.fin-sales) th:nth-child(1){width:104px}
+.fin-pair .fin-table:not(.fin-sales) th:nth-child(2){width:19%}
+.fin-pair .fin-table:not(.fin-sales) th:nth-child(3){width:auto}
+.fin-pair .fin-table:not(.fin-sales) th:nth-child(4){width:150px}
+.fin-pair .fin-table:not(.fin-sales) th:nth-child(5){width:84px}
+.fin-pair .fin-table:not(.fin-sales) th:nth-child(6){width:44px}
+.fin-pair .fin-table:not(.fin-sales) th,.fin-pair .fin-table:not(.fin-sales) td{padding-left:4px;padding-right:8px;overflow-wrap:break-word;hyphens:auto}
+.fin-pair .fin-table:not(.fin-sales) th:last-child,.fin-pair .fin-table:not(.fin-sales) td:last-child{padding-right:0}
+.fin-pair .fin-table:not(.fin-sales) th{white-space:nowrap}
+}
+.fin-pair .fin-sales th,.fin-pair .fin-sales td{white-space:nowrap}
+.fin-pair .fin-sales td:nth-child(3){white-space:normal}
+.fin-pair .fin-sales th:nth-child(1){width:96px}
+.fin-pair .fin-sales th:nth-child(2){width:72px}
+.fin-pair .fin-sales th:nth-child(3){width:auto}
+.fin-pair .fin-sales th:nth-child(4){width:76px}
+.fin-pair .fin-sales th,.fin-pair .fin-sales td{padding-left:4px;padding-right:8px}
+.fin-pair .fin-sales th:last-child,.fin-pair .fin-sales td:last-child{padding-right:0}
+.fin-pair .fin-table tbody tr[data-last] td{border-bottom:0}
+.fin-pair .fin-sales tbody tr:last-child td{border-bottom:0}
+@media (max-width:640px){
+.fin-pair .fin-table:not(.fin-sales) tbody td{padding:0}
+.fin-pair .fin-table:not(.fin-sales) tbody tr{width:100%}
+.fin-pair .fin-table:not(.fin-sales) td:nth-child(4),.fin-pair .fin-table:not(.fin-sales) td:nth-child(5),.fin-pair .fin-table:not(.fin-sales) td:nth-child(6){text-align:right;justify-self:end}
+}
