@@ -13,7 +13,7 @@ export default function ReviewSpotlight({ data, reviewUrl, allUrl }: { data: Goo
     if (paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => setIndex((current) => (current + 1) % REVIEWS.length), 6000);
     return () => window.clearInterval(timer);
-  }, [paused, index]);
+  }, [paused, index, REVIEWS.length]);
 
   return (
     <section
@@ -26,12 +26,12 @@ export default function ReviewSpotlight({ data, reviewUrl, allUrl }: { data: Goo
       onBlur={() => setPaused(false)}
     >
       <div className="review-spot-inner">
-        <div className="review-spot-stars" aria-label={`${data.rating} out of 5 stars`}>★★★★★ <span>{data.count} Google reviews</span></div>
+        <div className="review-spot-stars" aria-label={`${data.rating} out of 5 stars`}>★★★★★</div>
         <div className="review-spot-stage">
           {REVIEWS.map((review, i) => (
             <figure className="review-spot-slide" data-active={i === index ? "1" : undefined} aria-hidden={i !== index} key={i}>
               <blockquote>{review.quote}</blockquote>
-              <figcaption>{review.name}</figcaption>
+              <figcaption>{review.name} · Google review</figcaption>
             </figure>
           ))}
         </div>

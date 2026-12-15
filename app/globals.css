@@ -10510,7 +10510,7 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 .review-spot-dots button{width:16px;height:22px;border:0;background:none;padding:0;display:grid;place-items:center}
 .review-spot-dots button:before{content:"";width:6px;height:6px;border-radius:50%;background:#efcdaa40;transition:background-color .25s}
 .review-spot-dots button[aria-current=true]:before{background:var(--ink)}
-@media(max-width:640px){.review-spot{padding:56px 24px}.review-spot-stage{margin:10px 0 4px}.review-spot-dots{margin-bottom:20px}}
+@media(max-width:640px){.review-spot{padding:56px 24px}.review-spot-dots{margin-bottom:20px}}
 @media(prefers-reduced-motion:reduce){.review-spot-slide{transform:none}}
 .review-spot{padding-bottom:clamp(40px,5vw,64px)}
 .review-spot + .newsletter-section{padding-top:clamp(40px,5vw,64px)}
@@ -10519,3 +10519,11 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 .review-spot-all:hover{background:#efcdaa1a;border-color:var(--ink)}
 .review-spot{background:linear-gradient(#1d1812,#1d181200 55%),radial-gradient(ellipse 60% 55% at 50% 45%,#3a2f22,#1a140d 75%)}
 @media(max-width:640px){.feature-hero-copy > p{font-size:var(--t-body) !important}}
+.review-spot-slide blockquote{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+.review-spot-dots{margin-bottom:32px}
+.review-spot-stage{margin-bottom:14px}
+@media(max-width:640px){.review-spot-slide blockquote{-webkit-line-clamp:4;line-clamp:4}}
+.review-spot-stage{display:block;position:relative;margin-bottom:14px}
+.review-spot-slide{position:absolute;top:0;left:0;right:0}
+.review-spot-slide[data-active]{position:relative}
+@media(max-width:640px){.review-spot-stage{margin-top:10px}}
