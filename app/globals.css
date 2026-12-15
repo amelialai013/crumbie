@@ -83,7 +83,7 @@
   display: grid;
   align-items: start;
 }
-.admin-section:has(> .shell > form.admin-auth) { min-height: 0; padding-block: clamp(56px, 14vw, 180px); }
+.admin-section:has(> .shell > form.admin-auth) { min-height: 0; padding-block: clamp(140px, 24vw, 240px); }
 .admin-auth {
   width: min(100%, 480px);
   margin: 0 auto;
@@ -10492,3 +10492,7 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 .fin-pair .fin-table:not(.fin-sales) tbody tr{width:100%}
 .fin-pair .fin-table:not(.fin-sales) td:nth-child(4),.fin-pair .fin-table:not(.fin-sales) td:nth-child(5),.fin-pair .fin-table:not(.fin-sales) td:nth-child(6){text-align:right;justify-self:end}
 }
+.admin-section:has(> .shell > form.admin-auth){background:radial-gradient(ellipse 60% 55% at 50% 50%,#3a2f22 0%,#1a140d 75%)}
+@media(min-width:1024px){.admin-section:has(> .shell > form.admin-auth){padding-block:clamp(260px,30vh,380px)}}
+.admin-section:has(> .shell > form.admin-auth){min-height:100svh;align-content:center}
+.admin-section:has(> .shell > form.admin-auth){padding-block:0 160px}
