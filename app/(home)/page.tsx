@@ -12,10 +12,12 @@ import HeroCountdown from "@/components/hero-countdown";
 import FeatureHeroTimer from "@/components/feature-hero-timer";
 import ProductCookieImage from "@/components/product-cookie-image";
 import SectionReveal from "@/components/section-reveal";
+import ReviewSpotlight from "@/components/review-spotlight";
+import { ALL_REVIEWS_URL, getGoogleReviews, REVIEW_URL } from "@/lib/google-reviews";
 import { getRecord } from "@/lib/store";
 
 export default async function Home() {
-  const [allProducts, promo, heroImage, landingSettings, countdown, pickupDates] = await Promise.all([getProducts(), getPromo(), getHeroImage(), getLanding(), getCountdown(), getPickupDates()]);
+  const [allProducts, promo, heroImage, landingSettings, countdown, pickupDates, googleReviews] = await Promise.all([getProducts(), getPromo(), getHeroImage(), getLanding(), getCountdown(), getPickupDates(), getGoogleReviews()]);
   const featured = promo ? allProducts.find((product) => product.id === promo.productId) : undefined;
   const products = featured ? allProducts.filter((product) => product.id !== featured.id) : allProducts;
   const content = await getRecord<{ fields?: Record<string, string> }>("content", "homepage").catch(() => null);
@@ -264,6 +266,7 @@ export default async function Home() {
           </div>
         </div>
       </SectionReveal>
+      {googleReviews && <ReviewSpotlight data={googleReviews} reviewUrl={REVIEW_URL} allUrl={ALL_REVIEWS_URL} />}
       <SectionReveal className="section newsletter-section">
         <div className="shell">
           <NewsletterSignup
