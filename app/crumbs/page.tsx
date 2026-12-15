@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import ProductCookieImage from "@/components/product-cookie-image";
 import GiftCardFeature from "@/components/gift-card-feature";
+import AmbientOrbs from "@/components/ambient-orbs";
 import PromoBanner from "@/components/promo-banner";
 import { getCustomOrderCopy, getGiftPage, getProducts, getPromo } from "@/lib/catalog-store";
 
@@ -62,6 +63,7 @@ export default async function Crumbs() {
           </div>
           <GiftCardFeature feature={gift.feature} />
           <div className="explore-crumbs custom-order-banner">
+            <AmbientOrbs contained />
             <div className="explore-crumbs-copy">
               <h2>{custom.title}</h2>
               {custom.subtext && <p>{custom.subtext}</p>}
