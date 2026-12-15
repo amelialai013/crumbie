@@ -10604,3 +10604,6 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 .ambient-orbs-contained .ambient-orb-b{animation-duration:23s}
 .home-product-catalog .product-cookie-image{-webkit-mask-image:linear-gradient(#000 88%,transparent 100%);mask-image:linear-gradient(#000 88%,transparent 100%)}
 .ambient-orbs:not(.ambient-orbs-contained) .ambient-orb{opacity:.6}
+.home-product-catalog .product-card img,.home-product-catalog .product-card:hover img,.home-product-catalog .product-card:hover .product-card-render img{filter:drop-shadow(0 10px 40px rgba(26,20,13,.1))}
+.home-product-catalog .product-cookie-image{-webkit-mask-image:linear-gradient(#000 93%,transparent 100%);mask-image:linear-gradient(#000 93%,transparent 100%)}
+.home-product-catalog .product-card img,.home-product-catalog .product-card:hover img,.home-product-catalog .product-card:hover .product-card-render img{filter:drop-shadow(0 6px 30px rgba(26,20,13,.04))}
