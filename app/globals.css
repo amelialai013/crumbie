@@ -10495,4 +10495,4 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 .admin-section:has(> .shell > form.admin-auth){background:radial-gradient(ellipse 60% 55% at 50% 50%,#3a2f22 0%,#1a140d 75%)}
 @media(min-width:1024px){.admin-section:has(> .shell > form.admin-auth){padding-block:clamp(260px,30vh,380px)}}
 .admin-section:has(> .shell > form.admin-auth){min-height:100svh;align-content:center}
-.admin-section:has(> .shell > form.admin-auth){padding-block:0 160px}
+.admin-section:has(> .shell > form.admin-auth){padding-block:0 calc(160px + clamp(0px,calc((100svh - 700px) / 4),40px))}
