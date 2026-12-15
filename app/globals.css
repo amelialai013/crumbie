@@ -10517,3 +10517,5 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 .review-spot-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .review-spot-all{background:transparent;color:var(--ink);border-color:#efcdaa59}
 .review-spot-all:hover{background:#efcdaa1a;border-color:var(--ink)}
+.review-spot{background:linear-gradient(#1d1812,#1d181200 55%),radial-gradient(ellipse 60% 55% at 50% 45%,#3a2f22,#1a140d 75%)}
+@media(max-width:640px){.feature-hero-copy > p{font-size:var(--t-body) !important}}

@@ -1,5 +1,5 @@
 const PLACE_ID = "ChIJNze80C1H1moRBA4Kllda2_M";
-export const ALL_REVIEWS_URL = "https://maps.google.com/?cid=17571737703342018052";
+export const ALL_REVIEWS_URL = "https://share.google/e80PGBPPLi7oAt7Td";
 export const REVIEW_URL = "https://g.page/r/CQQOCpZXWtvzEAE/review";
 
 export type GoogleReview = { quote: string; name: string };
