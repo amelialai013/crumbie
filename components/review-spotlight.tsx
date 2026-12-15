@@ -26,12 +26,12 @@ export default function ReviewSpotlight({ data, reviewUrl, allUrl }: { data: Goo
       onBlur={() => setPaused(false)}
     >
       <div className="review-spot-inner">
-        <div className="review-spot-stars" aria-label={`${data.rating} out of 5 stars`}>★★★★★ <span>{data.rating.toFixed(1)} · {data.count} Google reviews</span></div>
+        <div className="review-spot-stars" aria-label={`${data.rating} out of 5 stars`}>★★★★★ <span>{data.count} Google reviews</span></div>
         <div className="review-spot-stage">
           {REVIEWS.map((review, i) => (
             <figure className="review-spot-slide" data-active={i === index ? "1" : undefined} aria-hidden={i !== index} key={i}>
               <blockquote>{review.quote}</blockquote>
-              <figcaption>{review.name} · Google review</figcaption>
+              <figcaption>{review.name}</figcaption>
             </figure>
           ))}
         </div>
