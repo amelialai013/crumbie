@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdmin } from "@/lib/session";
-import { RECEIPT_CATEGORIES, updateReceipt } from "@/lib/finance";
+import { RECEIPT_CATEGORIES, deleteReceipt, updateReceipt } from "@/lib/finance";
 
 const patch = z.object({
 	date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
@@ -18,4 +18,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 	if (!parsed.success) return NextResponse.json({ error: "Invalid receipt" }, { status: 400 });
 	const receipt = await updateReceipt((await params).id, parsed.data);
 	return receipt ? NextResponse.json({ receipt }) : NextResponse.json({ error: "Not found" }, { status: 404 });
+}
+
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+	if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+	try {
+		return (await deleteReceipt((await params).id)) ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Not found" }, { status: 404 });
+	} catch (error) {
+		return NextResponse.json({ error: error instanceof Error ? error.message : "Failed" }, { status: 400 });
+	}
 }

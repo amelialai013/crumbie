@@ -4,19 +4,21 @@ import { useEffect, useState } from "react";
 import CrumbLoader from "./crumb-loader";
 import PremiumSelect from "./premium-select";
 import ReceiptEditor from "./receipt-editor";
+import ReceiptMenu from "./receipt-menu";
 
 type Receipt = { id: string; date: string | null; supplier: string; total: number | null; category: string; status: string; link?: string; description?: string };
 
 const CATEGORIES = ["Ingredients", "Packaging", "Equipment", "Printing & marketing", "Fees", "Other"];
 const money = (value: number | null) => (value === null ? "—" : `−$${value.toFixed(2)}`);
 
-export default function ReceiptsAdmin() {
+export default function ReceiptsAdmin({ onDeleted }: { onDeleted?: () => void }) {
   const [receipts, setReceipts] = useState<Receipt[] | null>(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [sort, setSort] = useState("newest");
   const [editing, setEditing] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
@@ -108,14 +110,28 @@ export default function ReceiptsAdmin() {
                   <td data-label="Description">{r.description || "—"}</td>
                   <td data-label="Category">{r.category}</td>
                   <td data-label="Amount">{money(r.total)}</td>
-                  <td><button type="button" className="fin-link" onClick={() => setEditing(r.id)}>Edit</button></td>
+                  <td className="admin-table-action"><ReceiptMenu onEdit={() => { setDeleting(false); setEditing(r.id); }} onDelete={() => { setDeleting(true); setEditing(r.id); }} /></td>
                 </tr>
               )) : (
                 <tr><td colSpan={6}>No receipts match.</td></tr>
               )}
             </tbody>
           </table>
-          {editingReceipt && <ReceiptEditor receipt={editingReceipt} onCancel={() => setEditing("")} onSave={(patch) => save(editingReceipt, patch)} />}
+          {editingReceipt && <ReceiptEditor
+            key={`${editingReceipt.id}-${deleting}`}
+            startDeleting={deleting}
+            receipt={editingReceipt}
+            onCancel={() => setEditing("")}
+            onSave={(patch) => save(editingReceipt, patch)}
+            onDelete={async () => {
+              const res = await fetch(`/api/admin/finance/receipts/${editingReceipt.id}`, { method: "DELETE" });
+              if (!res.ok) return ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Could not delete that receipt.";
+              setReceipts((list) => (list || []).filter((x) => x.id !== editingReceipt.id));
+              setEditing("");
+              onDeleted?.();
+              return null;
+            }}
+          />}
         </>
       )}
     </div>

@@ -6402,8 +6402,8 @@ export default function AdminDashboard() {
         )}
         {tab === "newsletter" && <NewsletterAdmin composing={composingNewsletter} onClose={() => setComposingNewsletter(false)} onOpen={() => setComposingNewsletter(true)} onSuccess={(message) => finishAdminAction(message)} />}
         {tab === "subscribers" && <SubscribersAdmin />}
-        {tab === "dashboard" && <AdminFinance />}
-        {tab === "receipts" && <ReceiptsAdmin />}
+        {tab === "dashboard" && <AdminFinance onNavigate={(next) => void selectTab(next)} onDeleted={() => finishAdminAction("Receipt deleted")} />}
+        {tab === "receipts" && <ReceiptsAdmin onDeleted={() => finishAdminAction("Receipt deleted")} />}
         {tab === "gift cards" && <GiftCardsAdmin open={composingGift} onClose={() => setComposingGift(false)} />}
         {tab === "settings" && config && (
           <div className="admin-config-grid">

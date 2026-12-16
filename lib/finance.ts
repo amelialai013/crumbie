@@ -22,7 +22,7 @@ export type Receipt = {
 
 type Tokens = { id: string; refreshToken: string; email?: string; folderId?: string; folderName?: string };
 
-const GOOGLE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+const GOOGLE_SCOPE = "https://www.googleapis.com/auth/drive";
 const GOOGLE_DOC = /^application\/vnd\.google-apps\.(document|spreadsheet|presentation)$/;
 const MAX_TRIES = 3;
 
@@ -262,4 +262,22 @@ export async function squareSales(fromIso: string): Promise<SquareSale[]> {
 		if (!cursor) break;
 	}
 	return out;
+}
+
+export async function deleteReceipt(id: string) {
+	const receipt = await getRecord<Receipt>("receipt", id);
+	if (!receipt) return false;
+	const tokens = await getGoogle();
+	if (tokens) {
+		const token = await accessToken(tokens);
+		const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?supportsAllDrives=true`, {
+			method: "PATCH",
+			headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+			body: JSON.stringify({ trashed: true }),
+		});
+		if (response.status === 403 || response.status === 401) throw new Error("Google needs permission to trash files. Reconnect Google to allow it.");
+		if (!response.ok && response.status !== 404) throw new Error(`Google Drive error (${response.status})`);
+	}
+	await deleteRecord("receipt", id);
+	return true;
 }

@@ -3,6 +3,7 @@
 import PremiumSelect from "./premium-select";
 import { DatePicker } from "./date-picker";
 import ReceiptEditor from "./receipt-editor";
+import ReceiptMenu from "./receipt-menu";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const CATEGORIES = ["Ingredients", "Packaging", "Equipment", "Printing & marketing", "Fees", "Other"];
@@ -67,7 +68,7 @@ function Chart({ series, daily }: { series: Summary["series"]; daily: boolean })
   );
 }
 
-export default function AdminFinance() {
+export default function AdminFinance({ onNavigate, onDeleted }: { onNavigate?: (tab: string) => void; onDeleted?: () => void }) {
   const [period, setPeriod] = useState<"all" | "month" | "last" | "year">("all");
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState("");
@@ -104,6 +105,7 @@ export default function AdminFinance() {
     return () => { observer.disconnect(); window.removeEventListener("resize", run); };
   });
   const [editing, setEditing] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [edits, setEdits] = useState<Record<string, Partial<Receipt>>>({});
 
   const load = useCallback(async () => {
@@ -246,7 +248,7 @@ export default function AdminFinance() {
             </tbody>
           </table>
         )}
-        <p className="fin-foot"><span>Showing {data.sales.length} of {totals.salesCount} {totals.salesCount === 1 ? "sale" : "sales"}</span><strong>{money(totals.sales)}</strong></p>
+        <p className="fin-foot"><span>Showing {data.sales.length} of {totals.salesCount} {totals.salesCount === 1 ? "sale" : "sales"}</span><strong>{money(totals.sales)}</strong><button type="button" className="fin-viewall" onClick={() => onNavigate?.("orders")}>View all orders <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg></button></p>
       </div>
 
       <div className="fin-panel">
@@ -257,16 +259,16 @@ export default function AdminFinance() {
             <thead><tr><th>Date</th><th>Supplier</th><th className="fin-hide">Description</th><th className="fin-hide">Category</th><th>Amount</th><th /></tr></thead>
             <tbody>
               {recent.map((r) => (
-                <tr key={r.id}><td>{r.date}</td><td>{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.supplier}</a> : r.supplier}</td><td className="fin-hide">{r.description || "—"}</td><td className="fin-hide">{r.category}</td><td>{money(-(r.total ?? 0))}</td><td><button type="button" className="fin-link" onClick={() => setEditing(r.id)}>Edit</button></td></tr>
+                <tr key={r.id}><td>{r.date}</td><td>{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.supplier}</a> : r.supplier}</td><td className="fin-hide">{r.description || "—"}</td><td className="fin-hide">{r.category}</td><td>{money(-(r.total ?? 0))}</td><td className="admin-table-action"><ReceiptMenu onEdit={() => { setDeleting(false); setEditing(r.id); }} onDelete={() => { setDeleting(true); setEditing(r.id); }} /></td></tr>
               ))}
             </tbody>
           </table>
           </>
         )}
-        <p className="fin-foot"><span>Showing {fit ?? Math.min(recent.length, 10)} of {inPeriod} {inPeriod === 1 ? "receipt" : "receipts"}</span><strong>{money(-totals.expenses)}</strong></p>
+        <p className="fin-foot"><span>Showing {fit ?? Math.min(recent.length, 10)} of {inPeriod} {inPeriod === 1 ? "receipt" : "receipts"}</span><strong>{money(-totals.expenses)}</strong><button type="button" className="fin-viewall" onClick={() => onNavigate?.("receipts")}>View all receipts <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg></button></p>
       </div>
       </div>
-      {editingReceipt && <ReceiptEditor receipt={editingReceipt} onCancel={() => setEditing("")} onSave={async (patch) => { if (await saveReceipt(editingReceipt, { ...patch, status: "approved" })) setEditing(""); }} />}
+      {editingReceipt && <ReceiptEditor key={`${editingReceipt.id}-${deleting}`} startDeleting={deleting} receipt={editingReceipt} onCancel={() => setEditing("")} onSave={async (patch) => { if (await saveReceipt(editingReceipt, { ...patch, status: "approved" })) setEditing(""); }} onDelete={async () => { const response = await fetch(`/api/admin/finance/receipts/${editingReceipt.id}`, { method: "DELETE" }); if (!response.ok) return ((await response.json().catch(() => null)) as { error?: string } | null)?.error ?? "Could not delete that receipt."; setEditing(""); await load(); onDeleted?.(); return null; }} />}
     </div>
   );
 }

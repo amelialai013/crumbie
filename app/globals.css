@@ -10650,3 +10650,29 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
   .admin-postage-table td { overflow-wrap: anywhere; }
 }
 .admin-schedule-filters + .admin-sync-note { margin-top: 20px; }
+.fin-modal{box-sizing:border-box}
+.fin-modal>.field,.fin-modal .fin-modal-row{width:100%;max-width:none;min-width:0}
+.fin-modal .field input,.fin-modal .field .fin-select,.fin-modal .field .fin-date{width:100%;max-width:none;box-sizing:border-box}
+.fin-modal .fin-modal-row>.field{min-width:0}
+.fin-edit-footer{flex-wrap:wrap}
+.fin-delete-link{margin-right:auto;background:none;border:0;padding:0;color:#e8a29a;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.fin-delete-link:hover{color:#f3b9b2}
+.fin-delete-confirm p{margin:0 0 12px;color:var(--ink)}
+.fin-delete-confirm .fin-delete-error{color:#e8a29a}
+.fin-foot{flex-wrap:wrap}
+.fin-foot .fin-viewall{order:3;flex:0 0 auto;margin:0;padding:6px 0;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:var(--ink);font:inherit;font-size:.9rem;font-weight:500;cursor:pointer;opacity:1}
+.fin-foot .fin-viewall:focus-visible{outline-offset:3px}
+.fin-foot::after{content:"";order:2;flex-basis:100%;height:14px}
+.fin-foot{row-gap:0}
+.fin-viewall svg{transition:transform .2s cubic-bezier(.23,1,.32,1)}
+@media (hover:hover) and (pointer:fine){.fin-viewall:hover svg{transform:translateX(3px)}}
+@media (min-width: 641px) {
+  .receipts-table { table-layout: fixed; width: 100%; }
+  .receipts-table th:nth-child(1) { width: 112px; }
+  .receipts-table th:nth-child(2) { width: 26%; }
+  .receipts-table th:nth-child(3) { width: auto; }
+  .receipts-table th:nth-child(4) { width: 17%; }
+  .receipts-table th:nth-child(5) { width: 104px; }
+  .receipts-table th:nth-child(6) { width: 48px; }
+  .receipts-table td { overflow-wrap: anywhere; }
+}
