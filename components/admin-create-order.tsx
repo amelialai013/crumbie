@@ -322,7 +322,12 @@ export default function AdminCreateOrder({
                   value={pickupDateId}
                   options={[...pickupDates.map((d) => ({ value: d.id, label: dateLabel(d) })), { value: CUSTOM, label: "Custom date…" }]}
                   placeholder="Choose a pickup date"
-                  onChange={setPickupDateId}
+                  onChange={(value) => {
+                    setPickupDateId(value);
+                    if (value === CUSTOM && !pickupCustomDate) {
+                      setPickupCustomDate(new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Melbourne" }));
+                    }
+                  }}
                 />
                 {submitted && invalid.has("pickup") && <p className="field-error" role="alert">Choose a pickup date</p>}
               </div>

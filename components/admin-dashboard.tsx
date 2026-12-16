@@ -369,6 +369,7 @@ const adminTabs = [
   "orders",
   "pickup schedule",
   "delivery schedule",
+  "postage schedule",
   "enquiries",
   "products",
   "pickup windows",
@@ -380,6 +381,13 @@ const adminTabs = [
   "gift cards",
   "settings",
 ];
+const adminNavGroups: { label: string; items: string[] }[] = [
+  { label: "Sales", items: ["orders", "receipts", "pickup schedule", "delivery schedule", "postage schedule", "enquiries"] },
+  { label: "Catalogue", items: ["products", "pickup windows", "delivery windows", "gift cards"] },
+  { label: "Marketing", items: ["email templates", "newsletter", "subscribers"] },
+  { label: "Site", items: ["page content", "settings"] },
+];
+const navLabel = (item: string) => (item === "page content" ? "page settings" : item === "settings" ? "global settings" : item);
 const pageContentModules: [string, string][] = [
   ["homepage", "Homepage"],
   ["about", "About"],
@@ -2407,6 +2415,7 @@ export default function AdminDashboard() {
   const [showPassword, setShowPassword] = useState(false);
   const [data, setData] = useState<Data | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [openGroups, setOpenGroups] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [signingIn, setSigningIn] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -2424,6 +2433,10 @@ export default function AdminDashboard() {
     };
   }, [authLoading]);
   const [tab, setTab] = useState("dashboard");
+  useEffect(() => {
+    const group = adminNavGroups.find((g) => g.items.includes(tab));
+    if (group) setOpenGroups((open) => (open.includes(group.label) ? open : [...open, group.label]));
+  }, [tab]);
   const [content, setContent] = useState<Content>({ fields: {} });
   const [savedContent, setSavedContent] = useState(() => JSON.stringify({ fields: {} }));
   const [contentStatus, setContentStatus] = useState("");
@@ -3799,10 +3812,9 @@ export default function AdminDashboard() {
   );
 
   const todayMelbourne = new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Melbourne" });
-  const scheduleVisible = (date: string | undefined, kind: "pickup" | "delivery") => {
+  const scheduleVisible = (date: string | undefined, _kind: "pickup" | "delivery") => {
     if (scheduleFilter === "all") return true;
-    const known = kind === "delivery" ? managedDeliveryDates : managedPickupDates;
-    const current = !!date && date >= todayMelbourne && (!cardSettings || known.some((item) => item.date === date));
+    const current = !!date && date >= todayMelbourne;
     return scheduleFilter === "current" ? current : !current;
   };
   const byDate = (a = "", b = "") => a.localeCompare(b);
@@ -3882,20 +3894,53 @@ export default function AdminDashboard() {
         >
           <span aria-hidden="true">×</span>
         </button>
-        {adminTabs.map((item) => (
-          <button
-            key={item}
-            className={tab === item ? "active" : ""}
-            onClick={() => void selectTab(item)}
-          >
-            {item === "page content" ? "page settings" : item}
-            {item === "enquiries" && unreadCount > 0 && (
-              <span className="admin-nav-badge" aria-label={`${unreadCount} new`}>
-                {unreadCount}
-              </span>
-            )}
-          </button>
-        ))}
+        <button
+          type="button"
+          className={`admin-nav-top${tab === "dashboard" ? " active" : ""}`}
+          aria-current={tab === "dashboard" ? "page" : undefined}
+          onClick={() => void selectTab("dashboard")}
+        >
+          Home
+        </button>
+        {adminNavGroups.map((group) => {
+          const open = openGroups.includes(group.label);
+          const hasActive = group.items.includes(tab);
+          const badge = group.items.includes("enquiries") && unreadCount > 0;
+          const panelId = `admin-nav-group-${group.label.toLowerCase()}`;
+          return (
+            <div className={`admin-nav-group${open ? " is-open" : ""}${hasActive ? " has-active" : ""}`} key={group.label}>
+              <button
+                type="button"
+                className="admin-nav-group-head"
+                aria-expanded={open}
+                aria-controls={panelId}
+                onClick={() => setOpenGroups((current) => (open ? current.filter((l) => l !== group.label) : [...current, group.label]))}
+              >
+                <span>{group.label}</span>
+                {badge && !open && <span className="admin-nav-badge" aria-label={`${unreadCount} new`}>{unreadCount}</span>}
+                <svg className="admin-nav-chevron" aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="m6 8 4 4 4-4" /></svg>
+              </button>
+              <div className="admin-nav-group-body" id={panelId} role="group" aria-label={group.label} inert={!open}>
+                <div>
+                  {group.items.map((item) => (
+                    <button
+                      type="button"
+                      key={item}
+                      className={`admin-nav-item${tab === item ? " active" : ""}`}
+                      aria-current={tab === item ? "page" : undefined}
+                      onClick={() => void selectTab(item)}
+                    >
+                      {navLabel(item)}
+                      {item === "enquiries" && unreadCount > 0 && (
+                        <span className="admin-nav-badge" aria-label={`${unreadCount} new`}>{unreadCount}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })}
         <button
           className="btn btn-dark admin-signout"
           type="button"
@@ -4428,7 +4473,7 @@ export default function AdminDashboard() {
         )}
         <div className="admin-section-heading">
           <div className="admin-section-title">
-            <h1>{tab}</h1>
+            <h1>{tab === "dashboard" ? "Admin portal" : navLabel(tab)}</h1>
           </div>
           <div className="admin-section-actions">
             {tab === "orders" && (
@@ -4893,6 +4938,97 @@ export default function AdminDashboard() {
                               {order.card ? `${order.lines?.some((line) => !isPickupLine(order, line)) ? " + " : ""}${order.card.quantity ?? 1} × ${order.card.label || "Club Crumbie Card"}` : ""}
                             </td>
                             <td data-label="Delivery address" className="admin-address-col">{`${order.delivery?.street}, ${order.delivery?.suburb} VIC ${order.delivery?.postcode}`}</td>
+                            <td className="admin-table-action">
+                              {order.id && (
+                                <div className="admin-kebab">
+                                  <button
+                                    aria-expanded={orderMenuId === order.id}
+                                    aria-haspopup="menu"
+                                    aria-label="Order actions"
+                                    className="admin-kebab-trigger"
+                                    type="button"
+                                    onClick={() => setOrderMenuId((current) => (current === order.id ? null : order.id!))}
+                                  >
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
+                                      <circle cx="12" cy="5" r="1.8" fill="currentColor" />
+                                      <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+                                      <circle cx="12" cy="19" r="1.8" fill="currentColor" />
+                                    </svg>
+                                  </button>
+                                  {orderMenuId === order.id && (
+                                    <div className="admin-kebab-menu" role="menu">
+                                      <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
+                                      {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
+{(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
+{order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
+{order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
+{awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
+{order.invoice && order.paidAt && <button role="menuitem" type="button" onClick={() => markPaid(order, false)}>Mark as unpaid</button>}
+<button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
+        {tab === "postage schedule" && (() => {
+          const postages = orders.filter((order) => orderCollection(order).includes("Postage"));
+          const dates = Array.from(new Set(postages.map((order) => order.postageDate || ""))).sort(byDate).filter((date) => scheduleVisible(date, "delivery"));
+          if (!postages.length) return <p className="admin-sync-note" role="note">No postage orders yet</p>;
+          return (
+            <div>
+              {scheduleTabs("postage")}
+              {!dates.length && <p className="admin-sync-note" role="note">No {scheduleFilter} postage schedules</p>}
+              {!!dates.length && !postages.some((order) => dates.includes(order.postageDate || "") && scheduleStatusMatch(order)) && <p className="admin-sync-note" role="note">No postage orders match this filter</p>}
+              {dates.map((date) => {
+                const dayOrders = postages
+                  .filter((order) => (order.postageDate || "") === date)
+                  .filter(scheduleStatusMatch)
+                  .sort((a, b) => Number(isOrderDone(a)) - Number(isOrderDone(b)));
+                if (!dayOrders.length) return null;
+                return (
+                  <div className="admin-schedule-group" key={date || "unscheduled"}>
+                    <h2>{date ? formatPickupDate(date) : "No postage date"}</h2>
+                    <table className="table admin-stack-table admin-postage-table">
+                      <thead>
+                        <tr>
+                          <th className="admin-status-col"><span className="sr-only">Completed</span></th>
+                          <th>Order</th>
+                          <th>Customer</th>
+                          <th className="admin-items-col">Items</th>
+                          <th className="admin-address-col">Postage address</th>
+                          <th aria-label="Actions" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dayOrders.map((order, index) => (
+                          <tr key={order.id ?? index} className={isOrderDone(order) ? "is-completed" : undefined}>
+                            <td data-label="Completed" className="admin-status-col">
+{awaitingPayment(order) ? (
+<span className="admin-unpaid-dot" aria-label="Awaiting payment" title="Awaiting payment" role="img" />
+) : isOrderDone(order) ? (
+<svg className="admin-status-tick" aria-label="Completed" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+) : (
+<span className="admin-status-dash" aria-label="Not completed" role="img">–</span>
+)}
+</td>
+<td data-label="Order">{order.id ? order.id.slice(0, 8).toUpperCase() : "—"}</td>
+                            <td data-label="Customer" className="admin-order-customer">
+                              <strong>{order.delivery?.name || order.customer?.name}</strong>
+                            </td>
+                            <td data-label="Items" className="admin-items-col">
+                              {(order.lines || []).filter((line) => !isPickupLine(order, line)).map((line) => `${line.quantity ?? 1} × ${line.productName}`).join(", ")}
+                            </td>
+                            <td data-label="Postage address" className="admin-address-col">{order.delivery?.street ? `${order.delivery.street}, ${order.delivery.suburb} VIC ${order.delivery.postcode}` : "—"}</td>
                             <td className="admin-table-action">
                               {order.id && (
                                 <div className="admin-kebab">

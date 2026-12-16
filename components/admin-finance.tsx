@@ -180,10 +180,17 @@ export default function AdminFinance() {
   return (
     <div className="fin">
       <div className="fin-bar">
-        <div className="fin-periods" role="group" aria-label="Period">
-          {PERIODS.map(([key, label]) => (
-            <button key={key} type="button" className={period === key ? "on" : ""} aria-pressed={period === key} onClick={() => setPeriod(key)}>{label}</button>
-          ))}
+        <div className="admin-enquiry-filters admin-schedule-filters">
+          <div className="admin-enquiry-filter">
+            <span id="fin-period-label">Period</span>
+            <PremiumSelect
+              labelId="fin-period-label"
+              value={period}
+              options={PERIODS.map(([value, label]) => ({ value, label }))}
+              placeholder="All time"
+              onChange={(value) => setPeriod(value as (typeof PERIODS)[number][0])}
+            />
+          </div>
         </div>
         <button type="button" className="btn btn-light" disabled={busy === "sync" || !status.googleConnected} onClick={() => act("sync", { retry: true })}>
           {busy === "sync" ? "Reading receipts…" : "Sync now"}
