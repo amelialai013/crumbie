@@ -1,4 +1,4 @@
-import { dateCloseTime, productCardImage, productCardIsPhoto } from "@/lib/catalog";
+import { dateCloseTime, isDateClosed, productCardImage, productCardIsPhoto } from "@/lib/catalog";
 import Link from "next/link";
 import { getImageProps } from "next/image";
 import NewsletterSignup from "@/components/newsletter-signup";
@@ -17,7 +17,9 @@ import { ALL_REVIEWS_URL, getGoogleReviews, REVIEW_URL } from "@/lib/google-revi
 import { getRecord } from "@/lib/store";
 
 export default async function Home() {
-  const [allProducts, promo, heroImage, landingSettings, countdown, pickupDates, googleReviews] = await Promise.all([getProducts(), getPromo(), getHeroImage(), getLanding(), getCountdown(), getPickupDates(), getGoogleReviews()]);
+  const [loadedProducts, promo, heroImage, landingSettings, countdown, pickupDates, googleReviews] = await Promise.all([getProducts(), getPromo(), getHeroImage(), getLanding(), getCountdown(), getPickupDates(), getGoogleReviews()]);
+  // A product is sold out when flagged, or when none of its pickup windows are still open.
+  const allProducts = loadedProducts.map((product) => product.soldOut || pickupDates.some((date) => !isDateClosed(date) && !product.soldOutDates?.includes(date.id)) ? product : { ...product, soldOut: true });
   const featured = promo ? allProducts.find((product) => product.id === promo.productId) : undefined;
   const products = featured ? allProducts.filter((product) => product.id !== featured.id) : allProducts;
   const content = await getRecord<{ fields?: Record<string, string> }>("content", "homepage").catch(() => null);
