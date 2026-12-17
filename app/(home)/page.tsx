@@ -16,10 +16,8 @@ import ReviewSpotlight from "@/components/review-spotlight";
 import { ALL_REVIEWS_URL, getGoogleReviews, REVIEW_URL } from "@/lib/google-reviews";
 import { getRecord } from "@/lib/store";
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ soldout?: string }> }) {
-  const preview = process.env.NODE_ENV !== "production" && (await searchParams).soldout === "1";
-  const [loadedProducts, promo, heroImage, landingSettings, countdown, pickupDates, googleReviews] = await Promise.all([getProducts(), getPromo(), getHeroImage(), getLanding(), getCountdown(), getPickupDates(), getGoogleReviews()]);
-  const allProducts = preview ? loadedProducts.map((product) => ({ ...product, soldOut: true })) : loadedProducts;
+export default async function Home() {
+  const [allProducts, promo, heroImage, landingSettings, countdown, pickupDates, googleReviews] = await Promise.all([getProducts(), getPromo(), getHeroImage(), getLanding(), getCountdown(), getPickupDates(), getGoogleReviews()]);
   const featured = promo ? allProducts.find((product) => product.id === promo.productId) : undefined;
   const products = featured ? allProducts.filter((product) => product.id !== featured.id) : allProducts;
   const content = await getRecord<{ fields?: Record<string, string> }>("content", "homepage").catch(() => null);
