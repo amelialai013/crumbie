@@ -18,10 +18,10 @@ export default function GiftCardFeature({ feature }: { feature: ReturnType<typeo
 	const { image, tag, title, body, amounts, button } = feature;
 	return (
 		<div className="gift-feature">
-			<div className="gift-feature-frame">
-				{image && <RevealImage src={image} alt="Club Crumbie gift card" fill unoptimized sizes="(max-width: 820px) 100vw, 480px" />}
+			<Link className="gift-feature-frame" href="/crumbs/gift-card" aria-label="View gift cards">
+				{image && <span className="gift-feature-media"><RevealImage src={image} alt="Club Crumbie gift card" fill unoptimized sizes="(max-width: 820px) 100vw, 480px" /></span>}
 				<span className="gift-feature-tag">{tag}</span>
-			</div>
+			</Link>
 			<div className="gift-feature-copy">
 				<h2>{splitTitle(title).map((line, i) => <span key={i} style={{ display: "block" }}>{line}</span>)}</h2>
 				<p>{body}</p>
