@@ -137,7 +137,7 @@ async function listFiles(token: string, folderId: string, depth = 0): Promise<Dr
 	return out;
 }
 
-const PROMPT = `You read a business receipt or invoice for a small Australian cookie bakery. Return JSON only: {"date":"YYYY-MM-DD or null","supplier":"string","total":number or null (GST-inclusive total paid, in AUD),"category":"one of ${RECEIPT_CATEGORIES.join(", ")}","description":"max 8 words, a plain guess at what was bought, e.g. Flour, butter and sugar","confidence":0-1}. Use null when unreadable. Do not guess.`;
+const PROMPT = `You read a business receipt or invoice for a small Australian cookie bakery. Return JSON only: {"date":"YYYY-MM-DD or null","supplier":"string","total":number or null (GST-inclusive total paid, exactly as printed on the receipt, in its ORIGINAL currency; never convert it),"currency":"ISO 4217 code of the printed currency, e.g. AUD, USD, CNY. Infer from symbols, country and supplier; use AUD only if the receipt is truly Australian dollars","category":"one of ${RECEIPT_CATEGORIES.join(", ")}","description":"max 8 words, a plain guess at what was bought, e.g. Flour, butter and sugar","confidence":0-1}. Use null when unreadable. Do not guess.`;
 
 async function download(token: string, file: DriveFile) {
 	const result = await fetchOriginal(token, file);
@@ -159,6 +159,20 @@ async function fetchOriginal(token: string, file: DriveFile) {
 	return null;
 }
 
+const FALLBACK_AUD_PER_UNIT: Record<string, number> = { USD: 1.55, CNY: 0.215, EUR: 1.8, GBP: 2.05, NZD: 0.9, HKD: 0.2, SGD: 1.17, JPY: 0.01, CAD: 1.12 };
+
+// Converts a receipt total into AUD using the receipt-date rate, falling back to a rough rate if the lookup fails.
+async function toAud(amount: number, currency: string, date: string | null) {
+	if (currency === "AUD") return amount;
+	try {
+		const response = await fetch(`https://api.frankfurter.dev/v1/${date ?? "latest"}?base=${currency}&symbols=AUD`, { signal: AbortSignal.timeout(8000) });
+		const rate = ((await response.json()) as { rates?: { AUD?: number } }).rates?.AUD;
+		if (response.ok && typeof rate === "number" && rate > 0) return amount * rate;
+	} catch {}
+	const rate = FALLBACK_AUD_PER_UNIT[currency];
+	return rate ? amount * rate : amount;
+}
+
 async function readReceipt(token: string, file: DriveFile) {
 	const { bytes, mimeType } = await download(token, file);
 	const dataUrl = `data:${mimeType};base64,${bytes.toString("base64")}`;
@@ -178,14 +192,16 @@ async function readReceipt(token: string, file: DriveFile) {
 	});
 	const data = (await response.json().catch(() => null)) as { choices?: { message?: { content?: string } }[]; error?: { message?: string } } | null;
 	if (!response.ok) throw new Error(`Receipt reader failed: ${(data?.error?.message ?? response.status).toString().slice(0, 140)}`);
-	const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}") as { date?: string | null; supplier?: string; total?: number | null; category?: string; description?: string; confidence?: number };
+	const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}") as { date?: string | null; supplier?: string; total?: number | null; currency?: string; category?: string; description?: string; confidence?: number };
 	const date = parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : null;
-	const total = typeof parsed.total === "number" && Number.isFinite(parsed.total) && parsed.total >= 0 ? Math.round(parsed.total * 100) / 100 : null;
+	const rawTotal = typeof parsed.total === "number" && Number.isFinite(parsed.total) && parsed.total >= 0 ? parsed.total : null;
+	const currency = /^[A-Za-z]{3}$/.test(parsed.currency ?? "") ? (parsed.currency as string).toUpperCase() : "AUD";
+	const total = rawTotal === null ? null : Math.round((await toAud(rawTotal, currency, date)) * 100) / 100;
 	const category = (RECEIPT_CATEGORIES as readonly string[]).includes(parsed.category ?? "") ? (parsed.category as string) : "Other";
 	const supplier = String(parsed.supplier ?? "").slice(0, 120);
 	// Best guess: never queue for review. Missing dates fall back to when the file was added.
 	const description = String(parsed.description ?? "").trim().slice(0, 100);
-	return { date: date ?? file.modifiedTime.slice(0, 10), description, total, category, supplier: supplier || file.name.replace(/\.[^.]+$/, ""), status: "approved" as const, note: total === null ? "No amount found" : undefined };
+	return { date: date ?? file.modifiedTime.slice(0, 10), description, total, category, supplier: supplier || file.name.replace(/\.[^.]+$/, ""), status: "approved" as const, note: total === null ? "No amount found" : currency !== "AUD" ? `Converted from ${rawTotal} ${currency}` : undefined };
 }
 
 // Reads at most `limit` new receipts per call so the request stays within the serverless time limit.
