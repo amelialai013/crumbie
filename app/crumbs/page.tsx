@@ -1,16 +1,17 @@
-import { productCardImage, productCardIsPhoto } from "@/lib/catalog";
+import { isProductSoldOut, productCardImage, productCardIsPhoto } from "@/lib/catalog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import ProductCookieImage from "@/components/product-cookie-image";
 import GiftCardFeature from "@/components/gift-card-feature";
 import AmbientOrbs from "@/components/ambient-orbs";
 import PromoBanner from "@/components/promo-banner";
-import { getCustomOrderCopy, getGiftPage, getProducts, getPromo } from "@/lib/catalog-store";
+import { getCustomOrderCopy, getGiftPage, getPickupDates, getProducts, getPromo } from "@/lib/catalog-store";
 
 export const metadata: Metadata = { title: "Crumbs", description: "Browse Club Crumbie small-batch cookie boxes and order for pickup in Ivanhoe, Victoria." };
 
 export default async function Crumbs() {
-  const products = await getProducts();
+  const [loaded, pickupDates] = await Promise.all([getProducts(), getPickupDates()]);
+  const products = loaded.map((product) => (isProductSoldOut(product, pickupDates) && !product.soldOut ? { ...product, soldOut: true } : product));
   const promo = await getPromo();
   const custom = await getCustomOrderCopy();
   const gift = await getGiftPage();
@@ -34,7 +35,7 @@ export default async function Crumbs() {
         <div className="shell">
           <div className={`product-grid product-grid-${Math.min(4, gridProducts.length)}`}>
             {gridProducts.map((product) => (
-              <Link className="product-card" href={`/crumbs/${product.slug}`} key={product.id}>
+              <Link className={`product-card${product.soldOut ? " is-sold-out" : ""}`} href={`/crumbs/${product.slug}`} key={product.id}>
                 <div className="relative product-card-render">
                   <ProductCookieImage
                     eager
@@ -43,6 +44,7 @@ export default async function Crumbs() {
                     name={product.name}
                     variant={product.id === "product-seasonal" ? "biscoff" : "signature"}
                   />
+                  {product.soldOut && <span className="product-card-soldout">Sold out</span>}
                 </div>
                 <div className="product-card-body">
                   <div className="product-card-heading">

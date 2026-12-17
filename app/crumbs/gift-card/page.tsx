@@ -5,8 +5,8 @@ import GiftCardBuy from "@/components/gift-card-buy";
 import HeroCarousel from "@/components/hero-carousel";
 import ProductCarousel from "@/components/product-carousel";
 import ProductCookieImage from "@/components/product-cookie-image";
-import { productCardImage, productCardIsPhoto } from "@/lib/catalog";
-import { getGiftPage, getProducts } from "@/lib/catalog-store";
+import { isProductSoldOut, productCardImage, productCardIsPhoto } from "@/lib/catalog";
+import { getGiftPage, getPickupDates, getProducts } from "@/lib/catalog-store";
 import { absoluteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -17,8 +17,8 @@ export const metadata: Metadata = {
 
 export default async function GiftCardPage() {
   await connection();
-  const [{ intro, images, physicalFee }, products] = await Promise.all([getGiftPage(), getProducts()]);
-  const otherProducts = products.filter((item) => !item.soldOut);
+  const [{ intro, images, physicalFee }, products, pickupDates] = await Promise.all([getGiftPage(), getProducts(), getPickupDates()]);
+  const otherProducts = products;
   return (
     <section className="section section-warm product-detail-section">
       <nav className="shell breadcrumb" aria-label="Breadcrumb">
@@ -36,7 +36,7 @@ export default async function GiftCardPage() {
         <div className="shell">
           <ProductCarousel title="More from Club Crumbie">
             {otherProducts.map((other) => (
-              <Link className="product-carousel-card" href={`/crumbs/${other.slug}`} key={other.id}>
+              <Link className={`product-carousel-card${isProductSoldOut(other, pickupDates) ? " is-sold-out" : ""}`} href={`/crumbs/${other.slug}`} key={other.id}>
                 <div className="product-carousel-media">
                   <ProductCookieImage
                     image={productCardImage(other)}
@@ -44,6 +44,7 @@ export default async function GiftCardPage() {
                     name={other.name}
                     variant={other.id === "product-seasonal" ? "biscoff" : "signature"}
                   />
+                  {isProductSoldOut(other, pickupDates) && <span className="product-card-soldout">Sold out</span>}
                 </div>
                 <div className="product-carousel-body">
                   <div>

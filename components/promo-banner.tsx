@@ -4,9 +4,10 @@ import { productCardImage } from "@/lib/catalog";
 import type { Promo } from "@/lib/card";
 
 export default function PromoBanner({ promo, product }: { promo: Promo; product: Product }) {
+  const soldOut = Boolean(product.soldOut);
   const image = productCardImage(product);
   return (
-    <div className="promo-banner">
+    <div className={`promo-banner${soldOut ? " is-sold-out" : ""}`}>
       <div className="promo-banner-copy">
         {promo.label && <span className="promo-banner-label">{promo.label}</span>}
         <h2>{promo.headline || product.name}</h2>
@@ -22,6 +23,7 @@ export default function PromoBanner({ promo, product }: { promo: Promo; product:
         <Link className="promo-banner-media" href={`/crumbs/${product.slug}`} aria-label={`View ${product.name}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="promo-banner-image" src={image} alt={product.name} />
+          {soldOut && <span className="product-card-soldout">Sold out</span>}
         </Link>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { productCardImage, productCardIsPhoto, productRotationImages } from "@/lib/catalog";
+import { isProductSoldOut, productCardImage, productCardIsPhoto, productRotationImages } from "@/lib/catalog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -49,7 +49,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   }
   if (!product) notFound();
   const card = cardForProduct(defaultCard, promo, product.id);
-  const otherProducts = products.filter((item) => item.id !== product.id && !item.soldOut);
+  const otherProducts = products.filter((item) => item.id !== product.id);
   const galleryImages = sharedGallery.length > 0 ? sharedGallery : product.galleryImages || [];
 
   const productJsonLd = {
@@ -145,7 +145,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <div className="shell">
           <ProductCarousel title="More from Club Crumbie">
             {otherProducts.map((other) => (
-              <Link className="product-carousel-card" href={`/crumbs/${other.slug}`} key={other.id}>
+              <Link className={`product-carousel-card${isProductSoldOut(other, pickupDates) ? " is-sold-out" : ""}`} href={`/crumbs/${other.slug}`} key={other.id}>
                 <div className="product-carousel-media">
                   <ProductCookieImage
                     image={productCardImage(other)}
@@ -153,6 +153,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     name={other.name}
                     variant={other.id === "product-seasonal" ? "biscoff" : "signature"}
                   />
+                  {isProductSoldOut(other, pickupDates) && <span className="product-card-soldout">Sold out</span>}
                 </div>
                 <div className="product-carousel-body">
                   <div>

@@ -28,6 +28,10 @@ export function dateCloseTime(date: PickupDate) {
   if (!Number.isNaN(custom)) return custom;
   return new Date(`${date.date}T10:00:00+10:00`).getTime() - 72 * 60 * 60 * 1000;
 }
+export function isProductSoldOut(product: Product, pickupDates: PickupDate[]) {
+  return Boolean(product.soldOut) || !pickupDates.some((date) => !isDateClosed(date) && !product.soldOutDates?.includes(date.id));
+}
+
 export function isDateClosed(date: PickupDate) {
   return date.soldOut === true || Date.now() >= dateCloseTime(date);
 }
