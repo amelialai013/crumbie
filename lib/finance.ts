@@ -26,6 +26,53 @@ const GOOGLE_SCOPE = "https://www.googleapis.com/auth/drive";
 const GOOGLE_DOC = /^application\/vnd\.google-apps\.(document|spreadsheet|presentation)$/;
 const MAX_TRIES = 3;
 
+export type OpenAiUsage = { calls: number; input: number; output: number; since: string };
+// Estimated USD per 1M tokens; override with OPENAI_PRICE_IN / OPENAI_PRICE_OUT.
+const priceIn = () => Number(process.env.OPENAI_PRICE_IN) || 0.75;
+const priceOut = () => Number(process.env.OPENAI_PRICE_OUT) || 4.5;
+
+export async function openAiUsage() {
+	const usage = await getRecord<OpenAiUsage>("usage", "openai");
+	if (!usage) return null;
+	return { ...usage, cost: Math.round(((usage.input * priceIn() + usage.output * priceOut()) / 1e6) * 10000) / 10000 };
+}
+
+// Real billed spend from OpenAI. Needs a key with the api.usage.read scope (an admin key): set OPENAI_ADMIN_KEY.
+export async function openAiBilled() {
+	const key = process.env.OPENAI_ADMIN_KEY || process.env.OPENAI_API_KEY;
+	if (!key) return null;
+	try {
+		let total = 0;
+		let first = "";
+		let page = "";
+		const start = Math.floor(Date.now() / 86400000) * 86400 - 360 * 86400;
+		for (let i = 0; i < 12; i++) {
+			const params = new URLSearchParams({ start_time: String(start), bucket_width: "1d", limit: "180" });
+			if (page) params.set("page", page);
+			const response = await fetch(`https://api.openai.com/v1/organization/costs?${params}`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10000), cache: "no-store" });
+			if (!response.ok) return { error: response.status === 403 || response.status === 401 ? "Add OPENAI_ADMIN_KEY (a key with usage read access) to see real spend" : `OpenAI usage lookup failed (${response.status})` };
+			const body = (await response.json()) as { data?: { start_time: number; results?: { amount?: { value?: number } }[] }[]; has_more?: boolean; next_page?: string };
+			for (const bucket of body.data ?? []) {
+				const day = (bucket.results ?? []).reduce((sum, r) => sum + (r.amount?.value ?? 0), 0);
+				total += day;
+				if (day > 0 && !first) first = new Date(bucket.start_time * 1000).toISOString().slice(0, 10);
+			}
+			if (!body.has_more || !body.next_page) break;
+			page = body.next_page;
+		}
+		return { total: Math.round(total * 100) / 100, since: first };
+	} catch {
+		return { error: "OpenAI usage lookup failed" };
+	}
+}
+
+async function trackOpenAi(input: number, output: number) {
+	try {
+		const current = (await getRecord<OpenAiUsage>("usage", "openai")) ?? { calls: 0, input: 0, output: 0, since: new Date().toISOString().slice(0, 10) };
+		await setRecord("usage", "openai", { ...current, calls: current.calls + 1, input: current.input + input, output: current.output + output });
+	} catch {}
+}
+
 export const googleConfigured = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 export const squareConfigured = () => Boolean(process.env.SQUARE_ACCESS_TOKEN);
 export const openaiConfigured = () => Boolean(process.env.OPENAI_API_KEY);
@@ -173,6 +220,10 @@ async function toAud(amount: number, currency: string, date: string | null) {
 	return rate ? amount * rate : amount;
 }
 
+export async function usdToAud() {
+	return toAud(1, "USD", null);
+}
+
 async function readReceipt(token: string, file: DriveFile) {
 	const { bytes, mimeType } = await download(token, file);
 	const dataUrl = `data:${mimeType};base64,${bytes.toString("base64")}`;
@@ -190,7 +241,8 @@ async function readReceipt(token: string, file: DriveFile) {
 		}),
 		signal: AbortSignal.timeout(60000),
 	});
-	const data = (await response.json().catch(() => null)) as { choices?: { message?: { content?: string } }[]; error?: { message?: string } } | null;
+	const data = (await response.json().catch(() => null)) as { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number }; error?: { message?: string } } | null;
+	if (data?.usage) await trackOpenAi(data.usage.prompt_tokens ?? 0, data.usage.completion_tokens ?? 0);
 	if (!response.ok) throw new Error(`Receipt reader failed: ${(data?.error?.message ?? response.status).toString().slice(0, 140)}`);
 	const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}") as { date?: string | null; supplier?: string; total?: number | null; currency?: string; category?: string; description?: string; confidence?: number };
 	const date = parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : null;

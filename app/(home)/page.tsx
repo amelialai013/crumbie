@@ -16,8 +16,10 @@ import ReviewSpotlight from "@/components/review-spotlight";
 import { ALL_REVIEWS_URL, getGoogleReviews, REVIEW_URL } from "@/lib/google-reviews";
 import { getRecord } from "@/lib/store";
 
-export default async function Home() {
-  const [allProducts, promo, heroImage, landingSettings, countdown, pickupDates, googleReviews] = await Promise.all([getProducts(), getPromo(), getHeroImage(), getLanding(), getCountdown(), getPickupDates(), getGoogleReviews()]);
+export default async function Home({ searchParams }: { searchParams: Promise<{ soldout?: string }> }) {
+  const preview = process.env.NODE_ENV !== "production" && (await searchParams).soldout === "1";
+  const [loadedProducts, promo, heroImage, landingSettings, countdown, pickupDates, googleReviews] = await Promise.all([getProducts(), getPromo(), getHeroImage(), getLanding(), getCountdown(), getPickupDates(), getGoogleReviews()]);
+  const allProducts = preview ? loadedProducts.map((product) => ({ ...product, soldOut: true })) : loadedProducts;
   const featured = promo ? allProducts.find((product) => product.id === promo.productId) : undefined;
   const products = featured ? allProducts.filter((product) => product.id !== featured.id) : allProducts;
   const content = await getRecord<{ fields?: Record<string, string> }>("content", "homepage").catch(() => null);
@@ -67,12 +69,14 @@ export default async function Home() {
       </picture>
     </h1>
   );
+  const heroSold = !!landing?.product.soldOut;
+  const heroTag = heroSold ? <span className="fh-soldout" aria-hidden="true">Sold out</span> : null;
   const title = landing ? landing.promo.headline || landing.product.name : "";
   const blurb = landing ? landing.promo.blurb || landing.product.description : "";
   return (
     <>
       {landing && landing.promo.layout === "split" ? (
-        <section className="feature-hero fh-split" id="feature-hero" data-gate="pending">
+        <section className={`feature-hero fh-split${heroSold ? " is-sold-out" : ""}`} id="feature-hero" data-gate="pending">
           <FeatureHeroGate targetId="feature-hero" />
           <div className="feature-hero-inner">
             <div className="feature-hero-copy">
@@ -80,7 +84,7 @@ export default async function Home() {
               <h2>{title}</h2>
               <p>{blurb}</p>
               <div className="actions">
-                <Link className="btn btn-dark btn-arrow" href={`/crumbs/${landing.product.slug}`}>{landing.promo.button}{arrow}</Link>
+                {heroSold ? <a className="btn btn-dark btn-arrow" href="#newsletter">Subscribe for updates{arrow}</a> : <Link className="btn btn-dark btn-arrow" href={`/crumbs/${landing.product.slug}`}>{landing.promo.button}{arrow}</Link>}
                 <Link className="btn btn-light" href="/crumbs">{f.heroPrimaryLabel || "Explore all crumbs"}</Link>
               </div>
             </div>
@@ -88,6 +92,7 @@ export default async function Home() {
               <Link className="fh-split-main" href={`/crumbs/${landing.product.slug}`} aria-label={landing.product.name}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={landing.mainPhoto} alt={landing.product.name} fetchPriority="high" />
+                {heroTag}
               </Link>
               {landing.cardPhoto && (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -97,7 +102,7 @@ export default async function Home() {
           </div>
         </section>
       ) : landing && landing.promo.layout === "triptych" ? (
-        <section className="feature-hero fh-tri" id="feature-hero" data-gate="pending">
+        <section className={`feature-hero fh-tri${heroSold ? " is-sold-out" : ""}`} id="feature-hero" data-gate="pending">
           <FeatureHeroGate targetId="feature-hero" />
           <div className="feature-hero-inner">
             <div className="feature-hero-copy">
@@ -108,7 +113,7 @@ export default async function Home() {
               <div className="fh-tri-side fh-item">
                 <p>{blurb}</p>
                 <div className="actions">
-                  <Link className="btn btn-dark btn-arrow" href={`/crumbs/${landing.product.slug}`}>{landing.promo.button}{arrow}</Link>
+                  {heroSold ? <a className="btn btn-dark btn-arrow" href="#newsletter">Subscribe for updates{arrow}</a> : <Link className="btn btn-dark btn-arrow" href={`/crumbs/${landing.product.slug}`}>{landing.promo.button}{arrow}</Link>}
                   <Link className="btn btn-light" href="/contact-us">{f.heroSecondaryLabel || "Make an enquiry"}</Link>
                 </div>
               </div>
@@ -116,6 +121,7 @@ export default async function Home() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={landing.mainPhoto} alt={landing.product.name} fetchPriority="high" />
                 {landing.promo.pill && <span className="fh-tri-cap">{landing.promo.pill}</span>}
+                {heroTag}
               </Link>
               <div className="fh-tri-stack fh-item">
                 <div className="fh-tri-list">
@@ -128,7 +134,7 @@ export default async function Home() {
           </div>
         </section>
       ) : landing ? (
-        <section className="feature-hero" id="feature-hero" data-gate="pending">
+        <section className={`feature-hero${heroSold ? " is-sold-out" : ""}`} id="feature-hero" data-gate="pending">
           <FeatureHeroGate targetId="feature-hero" />
           <div className="feature-hero-inner">
             <div className="feature-hero-copy">
@@ -141,12 +147,21 @@ export default async function Home() {
               <h2>{landing.promo.headline || landing.product.name}</h2>
               <p>{landing.promo.blurb || landing.product.description}</p>
               <div className="actions">
+                {heroSold ? (
+                  <a className="btn btn-dark btn-arrow" href="#newsletter">
+                    Subscribe for updates
+                    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
+                      <path d="m7 4.5 5.5 5.5L7 15.5" />
+                    </svg>
+                  </a>
+                ) : (
                 <Link className="btn btn-dark btn-arrow" href={`/crumbs/${landing.product.slug}`}>
                   {landing.promo.button}
                   <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
                     <path d="m7 4.5 5.5 5.5L7 15.5" />
                   </svg>
                 </Link>
+                )}
                 <Link className="btn btn-light" href="/crumbs">{f.heroPrimaryLabel || "Explore all crumbs"}</Link>
               </div>
               {nextClose && <FeatureHeroTimer target={nextClose} />}
@@ -155,11 +170,13 @@ export default async function Home() {
               <Link className="feature-hero-photo feature-hero-main" href={`/crumbs/${landing.product.slug}`} aria-label={landing.product.name}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={landing.mainPhoto} alt={landing.product.name} fetchPriority="high" />
+                {heroTag}
               </Link>
               {landing.cardPhoto && (
                 <Link className="feature-hero-photo feature-hero-card" href={`/crumbs/${landing.product.slug}`} aria-label={landing.product.name}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={landing.cardPhoto} alt="" />
+                  {heroTag}
                 </Link>
               )}
               <div className="feature-hero-note fh-tri-list">
@@ -237,7 +254,7 @@ export default async function Home() {
           )}
           <div className={`product-grid product-grid-${Math.min(4, products.length)}`}>
             {products.map((product) => (
-              <Link className="product-card" href={`/crumbs/${product.slug}`} key={product.id}>
+              <Link className={`product-card${product.soldOut ? " is-sold-out" : ""}`} href={`/crumbs/${product.slug}`} key={product.id}>
                 <div className="relative product-card-render">
                   <ProductCookieImage
                     eager
@@ -246,6 +263,7 @@ export default async function Home() {
                     name={product.name}
                     variant={product.id === "product-seasonal" ? "biscoff" : "signature"}
                   />
+                  {product.soldOut && <span className="product-card-soldout">Sold out</span>}
                 </div>
                 <div className="product-card-body">
                   <div className="product-card-heading">
@@ -267,7 +285,7 @@ export default async function Home() {
         </div>
       </SectionReveal>
       {googleReviews && <ReviewSpotlight data={googleReviews} reviewUrl={REVIEW_URL} allUrl={ALL_REVIEWS_URL} />}
-      <SectionReveal className="section newsletter-section">
+      <SectionReveal className="section newsletter-section" id="newsletter">
         <div className="shell">
           <NewsletterSignup
             heading={f.newsletterHeading || "Join the Club"}

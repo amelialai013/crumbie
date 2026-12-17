@@ -31,6 +31,8 @@ import {
   defaultProductAllergens,
   defaultProductIngredients,
   GENERATED_IMAGE_COUNTS,
+  dateCloseTime,
+  windowStartTime,
   isDateClosed,
   RECOMMENDED_IMAGE_COUNT,
   ROTATION_FRAME_PLANS,
@@ -2482,6 +2484,13 @@ export default function AdminDashboard() {
   const [adminBusyMessage, setAdminBusyMessage] = useState("");
   const [pickupDatePendingRemoval, setPickupDatePendingRemoval] =
     useState<PickupDate | null>(null);
+  const [extendingDate, setExtendingDate] = useState<PickupDate | null>(null);
+  const [closingDate, setClosingDate] = useState<PickupDate | null>(null);
+  const [closingSaving, setClosingSaving] = useState(false);
+  const [extendDate, setExtendDate] = useState("");
+  const [extendTime, setExtendTime] = useState("10:00");
+  const [extendErrors, setExtendErrors] = useState<{ date?: string; time?: string }>({});
+  const [extendingSaving, setExtendingSaving] = useState(false);
   const [viewOrderId, setViewOrderId] = useState<string | null>(null);
   const [orderMenuId, setOrderMenuId] = useState<string | null>(null);
   const [invoicingOrderId, setInvoicingOrderId] = useState<string | null>(null);
@@ -3258,6 +3267,94 @@ export default function AdminDashboard() {
     if (pickupModalToggle instanceof HTMLInputElement) {
       pickupModalToggle.checked = false;
     }
+  }
+
+  function melbourneParts(ms: number) {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+        .formatToParts(new Date(ms))
+        .map((part) => [part.type, part.value]),
+    );
+    return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+  }
+
+  function melbourneToIso(date: string, time: string) {
+    const [y, mo, d] = date.split("-").map(Number);
+    const [h, mi] = time.split(":").map(Number);
+    const asUtc = Date.UTC(y, mo - 1, d, h, mi);
+    let guess = asUtc - 10 * 3600000;
+    const shown = melbourneParts(guess);
+    const [sy, smo, sd] = shown.date.split("-").map(Number);
+    const [sh, smi] = shown.time.split(":").map(Number);
+    guess -= Date.UTC(sy, smo - 1, sd, sh, smi) - asUtc;
+    return new Date(guess).toISOString();
+  }
+
+  function startExtendDate(pickupDate: PickupDate) {
+    const close = melbourneParts(dateCloseTime(pickupDate));
+    setExtendDate(close.date);
+    setExtendTime(close.time);
+    setExtendErrors({});
+    setExtendingDate(pickupDate);
+  }
+
+  async function saveExtendDate(event: React.FormEvent) {
+    event.preventDefault();
+    if (!extendingDate) return;
+    if (!extendDate || !extendTime) {
+      setExtendErrors({ ...(extendDate ? {} : { date: "Choose a closing date" }), ...(extendTime ? {} : { time: "Choose a closing time" }) });
+      return;
+    }
+    const closesAt = melbourneToIso(extendDate, extendTime);
+    const closesMs = new Date(closesAt).getTime();
+    const today = melbourneParts(Date.now()).date;
+    if (closesMs <= Date.now()) {
+      setExtendErrors(extendDate < today ? { date: "Choose a date that is not in the past" } : { time: "Choose a time in the future" });
+      return;
+    }
+    if (closesMs >= windowStartTime(extendingDate)) {
+      setExtendErrors(extendDate > extendingDate.date ? { date: "Choose a date on or before the window" } : { time: "Choose a time before the window starts" });
+      return;
+    }
+    setExtendingSaving(true);
+    setExtendErrors({});
+    beginAdminAction(`Extending ${dateNoun} window…`);
+    const response = await fetch(`/api/admin/${dateNoun}-dates`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: extendingDate.id, closesAt }),
+    });
+    setExtendingSaving(false);
+    if (!response.ok) {
+      finishAdminAction();
+      setExtendErrors({ date: (await response.json().catch(() => null))?.error || "Unable to extend window" });
+      return;
+    }
+    const saved = (await response.json()) as PickupDate;
+    setManagedDates((current) => current.map((date) => (date.id === saved.id ? saved : date)));
+    setExtendingDate(null);
+    finishAdminAction(`${deliveryTab ? "Delivery" : "Pickup"} window successfully extended`);
+  }
+
+  async function closeWindowNow() {
+    if (!closingDate) return;
+    setClosingSaving(true);
+    beginAdminAction(`Closing ${dateNoun} window…`);
+    const response = await fetch(`/api/admin/${dateNoun}-dates`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: closingDate.id, close: true }),
+    });
+    setClosingSaving(false);
+    if (!response.ok) {
+      finishAdminAction();
+      window.alert((await response.json().catch(() => null))?.error || "Unable to close window");
+      return;
+    }
+    const saved = (await response.json()) as PickupDate;
+    setManagedDates((current) => current.map((date) => (date.id === saved.id ? saved : date)));
+    setClosingDate(null);
+    finishAdminAction(`${deliveryTab ? "Delivery" : "Pickup"} window successfully closed`);
   }
 
   async function removePickupDate(target?: PickupDate) {
@@ -4227,6 +4324,50 @@ export default function AdminDashboard() {
                 >
                   {deletingEnquiryId && <span className="btn-spinner" aria-hidden="true" />}
                   Yes, delete it
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        {extendingDate && (
+          <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !extendingSaving) setExtendingDate(null); }}>
+            <form aria-labelledby="extend-title" aria-modal="true" className="admin-confirm-modal admin-extend-modal" role="dialog" onSubmit={saveExtendDate} noValidate>
+              <h2 id="extend-title">Extend this {dateNoun} window</h2>
+              <p>
+                Choose when orders close for <strong>{formatPickupDate(extendingDate.date)}</strong>. Customers can order until then.
+              </p>
+              <div className={`field${extendErrors.date ? " has-error" : ""}`}>
+                <label htmlFor="extend-date">Closing date</label>
+                <DatePicker id="extend-date" value={extendDate} onChange={(value) => { setExtendDate(value); setExtendErrors({}); }} />
+                {extendErrors.date && <p className="field-error" role="alert">{extendErrors.date}</p>}
+              </div>
+              <div className={`field${extendErrors.time ? " has-error" : ""}`}>
+                <label htmlFor="extend-time">Closing time (Melbourne)</label>
+                <TimePicker id="extend-time" label="Closing time" value={extendTime} onChange={(value) => { setExtendTime(value); setExtendErrors({}); }} />
+                {extendErrors.time && <p className="field-error" role="alert">{extendErrors.time}</p>}
+              </div>
+              <div className="admin-confirm-actions">
+                <button className="btn btn-light" type="button" onClick={() => setExtendingDate(null)} disabled={extendingSaving}>Cancel</button>
+                <button className={`btn btn-dark admin-confirm-danger${extendingSaving ? " btn-loading" : ""}`} type="submit" disabled={extendingSaving}>
+                  {extendingSaving && <span className="btn-spinner" aria-hidden="true" />}
+                  Extend
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+        {closingDate && (
+          <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !closingSaving) setClosingDate(null); }}>
+            <div aria-labelledby="close-window-title" aria-modal="true" className="admin-confirm-modal" role="dialog">
+              <h2 id="close-window-title">Close this {dateNoun} window?</h2>
+              <p>
+                This will close <strong>{formatPickupDate(closingDate.date)}</strong> now. Customers will no longer be able to order for this {dateNoun} window. You can extend it again later.
+              </p>
+              <div className="admin-confirm-actions">
+                <button className="btn btn-light" type="button" onClick={() => setClosingDate(null)} disabled={closingSaving}>Keep open</button>
+                <button className={`btn btn-dark admin-confirm-danger${closingSaving ? " btn-loading" : ""}`} type="button" onClick={() => void closeWindowNow()} disabled={closingSaving}>
+                  {closingSaving && <span className="btn-spinner" aria-hidden="true" />}
+                  Close window
                 </button>
               </div>
             </div>
@@ -6245,15 +6386,29 @@ export default function AdminDashboard() {
                               </span>
                             </td>
                             <td className="admin-table-action">
-                              <button
-                                className="text-button"
-                                type="button"
-                                onClick={() =>
-                                  requestPickupDateRemoval(pickupDate)
-                                }
-                              >
-                                Remove
-                              </button>
+                              <div className="admin-kebab">
+                                <button
+                                  aria-expanded={orderMenuId === `window:${pickupDate.id}`}
+                                  aria-haspopup="menu"
+                                  aria-label={`${formatPickupDate(pickupDate.date)} actions`}
+                                  className="admin-kebab-trigger"
+                                  type="button"
+                                  onClick={() => setOrderMenuId((current) => (current === `window:${pickupDate.id}` ? null : `window:${pickupDate.id}`))}
+                                >
+                                  <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
+                                    <circle cx="12" cy="5" r="1.8" fill="currentColor" />
+                                    <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+                                    <circle cx="12" cy="19" r="1.8" fill="currentColor" />
+                                  </svg>
+                                </button>
+                                {orderMenuId === `window:${pickupDate.id}` && (
+                                  <div className="admin-kebab-menu" role="menu">
+                                    <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); startExtendDate(pickupDate); }}>Extend</button>
+                                    {!closed && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setClosingDate(pickupDate); }}>Close</button>}
+                                    <button role="menuitem" type="button" className="is-danger" onClick={() => { setOrderMenuId(null); requestPickupDateRemoval(pickupDate); }}>Remove</button>
+                                  </div>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         );

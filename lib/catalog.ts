@@ -1,4 +1,4 @@
-export type PickupDate = { id: string; date: string; window: string; soldOut?: boolean };
+export type PickupDate = { id: string; date: string; window: string; soldOut?: boolean; closesAt?: string };
 export type Product = { id:string; slug:string; name:string; description:string; ingredients:string; allergens:string; images:string[]; galleryImages?:string[]; imageMode?: "gallery"; heroMode?: "carousel"; hideGallery?: boolean; heroImages?: string[]; cardImage?: string; variants:{id:string;label:string;quantity:number;price:number}[]; soldOut?:boolean; soldOutDates?:string[]; archived?:boolean };
 export function productSlugFromName(name: string) {
   return name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -16,7 +16,16 @@ export const products: Product[] = [
   { id:"product-seasonal", slug:productSlugFromName("Biscoff Caramel"), name:"Biscoff Caramel", description:"A golden cookie with buttery caramel and creamy white chocolate, finished with a generous Biscoff crumb for a rich caramelised crunch.", ingredients:defaultProductIngredients, allergens:defaultProductAllergens, images:["https://images.unsplash.com/photo-1590080875515-8a3a8dc5735e?auto=format&fit=crop&w=1400&q=88","https://images.unsplash.com/photo-1598373182133-52452f7691ef?auto=format&fit=crop&w=1400&q=88"], variants:[{id:"seasonal-6",label:"Box of 6",quantity:6,price:32},{id:"seasonal-12",label:"Box of 12",quantity:12,price:59}] },
 ];
 export const sharedKitchenWarning="Club Crumbie handles gluten, dairy, eggs, soy, peanuts and tree nuts. Cross-contact is possible, and we cannot accommodate allergy requests for standard boxes.";
+// Start of the window, in Melbourne time, from its "2:00pm–4:00pm" label.
+export function windowStartTime(date: PickupDate) {
+  const match = /^\s*(1[0-2]|[1-9]):([0-5]\d)(am|pm)/i.exec(date.window);
+  const hours = match ? (Number(match[1]) % 12) + (match[3].toLowerCase() === "pm" ? 12 : 0) : 10;
+  const minutes = match ? match[2] : "00";
+  return new Date(`${date.date}T${String(hours).padStart(2, "0")}:${minutes}:00+10:00`).getTime();
+}
 export function dateCloseTime(date: PickupDate) {
+  const custom = date.closesAt ? new Date(date.closesAt).getTime() : NaN;
+  if (!Number.isNaN(custom)) return custom;
   return new Date(`${date.date}T10:00:00+10:00`).getTime() - 72 * 60 * 60 * 1000;
 }
 export function isDateClosed(date: PickupDate) {

@@ -280,7 +280,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
           )}
         </div>
       </div>
-      {card.enabled && (
+      {card.enabled && !soldOut && (
         <div className={`card-addon${cardCount > 0 ? " is-on" : ""}`}>
           <button
             type="button"

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/session";
 import { listRecords } from "@/lib/store";
-import { disconnectGoogle, getGoogle, googleConfigured, openaiConfigured, setDriveFolder, squareConfigured, squareSales, syncReceipts, type Receipt } from "@/lib/finance";
+import { disconnectGoogle, getGoogle, googleConfigured, openaiConfigured, setDriveFolder, squareConfigured, squareSales, openAiBilled, openAiUsage, syncReceipts, usdToAud, type Receipt } from "@/lib/finance";
 
 type OrderRow = { paymentStatus?: string; paidAt?: string | null; createdAt?: string; amountTotal?: number | null; manual?: boolean; customer?: { name?: string }; fulfilment?: string };
 
@@ -26,7 +26,9 @@ export async function GET(request: Request) {
 	const sixMonthsAgo = ymd(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1)));
 	const chartFrom = from < sixMonthsAgo ? from : sixMonthsAgo;
 
-	const [orders, receipts, google] = await Promise.all([listRecords<OrderRow>("order"), listRecords<Receipt>("receipt"), getGoogle()]);
+	const [orders, receipts, google, usage, billed, rate] = await Promise.all([listRecords<OrderRow>("order"), listRecords<Receipt>("receipt"), getGoogle(), openAiUsage(), openAiBilled(), usdToAud()]);
+	const openaiUsage = usage && { ...usage, cost: usage.cost * rate };
+	const openaiBilled = billed && "total" in billed ? { ...billed, total: (billed.total ?? 0) * rate } : billed;
 	const web = orders
 		.map((o) => ({ date: (o.paidAt ?? o.createdAt ?? "").slice(0, 10), amount: (o.amountTotal ?? 0) / 100, at: o.paidAt ?? o.createdAt ?? "", who: o.customer?.name ?? "", source: o.manual ? "Custom order" : "Website" }))
 		.filter((o) => o.date);
@@ -94,6 +96,8 @@ export async function GET(request: Request) {
 			squareConfigured: squareConfigured(),
 			squareError,
 			openaiConfigured: openaiConfigured(),
+			openaiUsage,
+			openaiBilled,
 		},
 	});
 }

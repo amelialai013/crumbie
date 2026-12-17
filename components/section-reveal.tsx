@@ -14,10 +14,12 @@ const FOLLOWER_SELECTOR = ".how-it-works-cta, .prose > .btn";
 export default function SectionReveal({
   children,
   className,
+  id,
   itemSelector = ".step",
 }: {
   children: ReactNode;
   className?: string;
+  id?: string;
   itemSelector?: string;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -56,7 +58,7 @@ export default function SectionReveal({
   }, [itemSelector]);
 
   return (
-    <section ref={ref} className={className}>
+    <section ref={ref} id={id} className={className}>
       {children}
     </section>
   );

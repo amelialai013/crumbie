@@ -39,6 +39,8 @@ type Summary = {
     squareConfigured: boolean;
     squareError: string;
     openaiConfigured: boolean;
+    openaiBilled: { total: number; since: string } | { error: string } | null;
+    openaiUsage: { calls: number; input: number; output: number; since: string; cost: number } | null;
   };
 };
 
@@ -304,6 +306,19 @@ export function FinanceSettings() {
       <p className="fin-conn">
         <span>Square: {status.squareError ? <span className="dn">{status.squareError}</span> : status.squareConfigured ? "connected" : "not connected"}</span>
       </p>
+      {status.openaiConfigured && (
+        <p className="fin-conn">
+          <span>
+            OpenAI spend:{" "}
+            {status.openaiBilled && "total" in status.openaiBilled
+              ? `A$${status.openaiBilled.total.toFixed(2)} billed${status.openaiBilled.since ? ` since ${status.openaiBilled.since}` : ""}`
+              : status.openaiUsage
+                ? `about A$${status.openaiUsage.cost.toFixed(2)} estimated from ${status.openaiUsage.calls} receipts read since ${status.openaiUsage.since}`
+                : "no usage tracked yet"}
+            {status.openaiBilled && "error" in status.openaiBilled && <span className="dn"> · {status.openaiBilled.error}</span>}
+          </span>
+        </p>
+      )}
       {!status.googleConfigured && <p className="fin-conn"><span>Google Drive credentials are missing.</span></p>}
       {status.googleConfigured && !status.googleConnected && <p className="fin-conn"><a className="fin-link" href="/api/admin/finance/google">Sign in with Google to read receipts</a></p>}
       {status.googleConnected && (
