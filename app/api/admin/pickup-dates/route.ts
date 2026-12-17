@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/session";
 import { windowStartTime, type PickupDate } from "@/lib/catalog";
@@ -25,6 +26,13 @@ function validWindow(value: unknown): value is string {
 	return startMinutes !== null && endMinutes !== null && endMinutes > startMinutes;
 }
 
+function refreshPages() {
+	revalidatePath("/");
+	revalidatePath("/crumbs");
+	revalidatePath("/crumbs/[slug]", "page");
+	revalidatePath("/crumbs/gift-card");
+}
+
 export async function GET() {
 	if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	return NextResponse.json(await getPickupDates());
@@ -36,6 +44,7 @@ export async function DELETE(request: Request) {
 	if (!id) return NextResponse.json({ error: "Pickup window id is required" }, { status: 400 });
 	try {
 		await saveRecord("pickup-date", { id, date: "", window: "", removed: true });
+		refreshPages();
 		return NextResponse.json({ ok: true });
 	} catch (error) {
 		const message = error instanceof Error ? error.message : "Unable to remove pickup window";
@@ -56,6 +65,7 @@ export async function POST(request: Request) {
 	const record: PickupDate = { id: `pickup-${payload.date}`, date: payload.date, window: payload.window.trim() };
 	try {
 		await saveRecord("pickup-date", record);
+		refreshPages();
 		return NextResponse.json(record, { status: 201 });
 	} catch (error) {
 		const message = error instanceof Error ? error.message : "Unable to save pickup window";
@@ -78,6 +88,7 @@ export async function PATCH(request: Request) {
 	const record: PickupDate = { ...existing, closesAt: closesAt.toISOString() };
 	try {
 		await saveRecord("pickup-date", record);
+		refreshPages();
 		return NextResponse.json(record);
 	} catch (error) {
 		const message = error instanceof Error ? error.message : "Unable to extend Pickup window";
