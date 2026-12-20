@@ -369,6 +369,7 @@ const adminTabs = [
   "dashboard",
   "receipts",
   "orders",
+  "production",
   "pickup schedule",
   "delivery schedule",
   "postage schedule",
@@ -384,7 +385,7 @@ const adminTabs = [
   "settings",
 ];
 const adminNavGroups: { label: string; items: string[] }[] = [
-  { label: "Sales", items: ["orders", "receipts", "pickup schedule", "delivery schedule", "postage schedule", "enquiries"] },
+  { label: "Sales", items: ["orders", "production", "receipts", "pickup schedule", "delivery schedule", "postage schedule", "enquiries"] },
   { label: "Catalogue", items: ["products", "pickup windows", "delivery windows", "gift cards"] },
   { label: "Marketing", items: ["email templates", "newsletter", "subscribers"] },
   { label: "Site", items: ["page content", "settings"] },
@@ -2537,6 +2538,7 @@ export default function AdminDashboard() {
   const [dragStopId, setDragStopId] = useState<string | null>(null);
   const [dragOverStopId, setDragOverStopId] = useState<string | null>(null);
   const [scheduleStatusFilter, setScheduleStatusFilter] = useState("all");
+  const [productionDate, setProductionDate] = useState("all");
   const [scheduleFilter, setScheduleFilter] = useState<"all" | "current" | "past">("current");
   const [managedDeliveryDates, setManagedDeliveryDates] = useState<PickupDate[]>([]);
   const deliveryTab = tab === "delivery windows";
@@ -4893,6 +4895,116 @@ export default function AdminDashboard() {
             </tbody>
           </table>
           </>
+          );
+        })()}
+        {tab === "production" && (() => {
+          type Line = NonNullable<Order["lines"]>[number] & { deliverySlot?: { date?: string }; postageDate?: string };
+          const cookiesPerBox = (line: Line) => {
+            const variant = managedProducts.find((item) => item.id === (line as { productId?: string }).productId)?.variants.find((item) => item.id === (line as { variantId?: string }).variantId);
+            if (variant) return variant.quantity;
+            const match = /(\d+)/.exec(line.variantLabel ?? "");
+            return match ? Number(match[1]) : 0;
+          };
+          type Row = { boxes: Map<string, number>; cookies: number; unknown: boolean };
+          const byDay = new Map<string, Map<string, Row>>();
+          const orderIds = new Map<string, Set<string>>();
+          for (const order of orders) {
+            if (isOrderDone(order)) continue;
+            (order.lines ?? []).forEach((rawLine, index) => {
+              const line = rawLine as Line;
+              const mode = line.fulfilment ?? order.fulfilment ?? "pickup";
+              if ((mode as string) === "gift") return;
+              const date = mode === "delivery" ? line.deliverySlot?.date || order.deliverySlot?.date : mode === "postage" ? line.postageDate || order.postageDate : line.pickupDate;
+              const key = date || "";
+              const quantity = line.quantity ?? 1;
+              const perBox = cookiesPerBox(line);
+              const day = byDay.get(key) ?? new Map<string, Row>();
+              const name = line.productName || "Unnamed item";
+              const row = day.get(name) ?? { boxes: new Map<string, number>(), cookies: 0, unknown: false };
+              const label = line.variantLabel && line.variantLabel !== "Custom" ? line.variantLabel : "Custom";
+              row.boxes.set(label, (row.boxes.get(label) ?? 0) + quantity);
+              row.cookies += quantity * perBox;
+              if (!perBox) row.unknown = true;
+              day.set(name, row);
+              byDay.set(key, day);
+              const ids = orderIds.get(key) ?? new Set<string>();
+              ids.add(order.id ?? `${index}-${order.createdAt}`);
+              orderIds.set(key, ids);
+            });
+          }
+          const dates = Array.from(byDay.keys()).sort(byDate);
+          const isCurrent = (date: string) => !!date && date >= todayMelbourne;
+          const groupLabels: Record<string, string> = { current: "Current windows", past: "Past windows", all: "All dates" };
+          const dateOptions = [
+            { value: "all", label: "All dates" },
+            ...dates.map((date) => ({ value: date, label: date ? formatPickupDate(date) : "No date" })),
+          ];
+          const selected = productionDate === "all" || dates.includes(productionDate) ? productionDate : "all";
+          const isGroup = selected === "all";
+          const shown = !isGroup ? [selected] : selected === "all" ? dates : dates.filter((date) => (selected === "current") === isCurrent(date));
+          const renderTable = (day: Map<string, Row>) => {
+            const rows = Array.from(day.entries()).sort((a, b) => b[1].cookies - a[1].cookies || a[0].localeCompare(b[0]));
+            const total = rows.reduce((sum, [, row]) => sum + row.cookies, 0);
+            return (
+              <table className="table admin-stack-table admin-production-table">
+                <thead>
+                  <tr>
+                    <th>Flavour</th>
+                    <th>Boxes</th>
+                    <th className="admin-production-count">Cookies</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(([name, row]) => (
+                    <tr key={name}>
+                      <td data-label="Flavour"><strong>{name}</strong></td>
+                      <td data-label="Boxes">{Array.from(row.boxes.entries()).map(([label, count]) => `${count} × ${label}`).join(", ")}</td>
+                      <td data-label="Cookies" className="admin-production-count">{row.unknown ? `${row.cookies}+` : row.cookies}</td>
+                    </tr>
+                  ))}
+                  <tr className="admin-production-total">
+                    <td data-label="Flavour"><strong>Total</strong></td>
+                    <td data-label="Boxes">{rows.reduce((sum, [, row]) => sum + Array.from(row.boxes.values()).reduce((a, b) => a + b, 0), 0)} boxes</td>
+                    <td data-label="Cookies" className="admin-production-count"><strong>{total}</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            );
+          };
+          if (!dates.length) return <p className="admin-sync-note" role="note">Nothing to make — no incomplete orders</p>;
+          return (
+            <div>
+              <div className="admin-enquiry-filters admin-schedule-filters">
+                <div className="admin-enquiry-filter">
+                  <span id="production-date-filter-label">Date</span>
+                  <PremiumSelect labelId="production-date-filter-label" value={selected} options={dateOptions} placeholder="Current windows" onChange={setProductionDate} />
+                </div>
+                {selected !== "all" && <button type="button" className="admin-filter-reset" onClick={() => setProductionDate("all")}>Reset filters</button>}
+              </div>
+              {!shown.length && <p className="admin-sync-note" role="note">No {selected} windows with outstanding orders</p>}
+              {isGroup && shown.length > 1 && (() => {
+                const combined = new Map<string, Row>();
+                for (const date of shown) for (const [name, row] of byDay.get(date)!) {
+                  const merged = combined.get(name) ?? { boxes: new Map<string, number>(), cookies: 0, unknown: false };
+                  for (const [label, count] of row.boxes) merged.boxes.set(label, (merged.boxes.get(label) ?? 0) + count);
+                  merged.cookies += row.cookies;
+                  merged.unknown = merged.unknown || row.unknown;
+                  combined.set(name, merged);
+                }
+                return (
+                  <div className="admin-schedule-group">
+                    <h2>{groupLabels[selected]}</h2>
+                    {renderTable(combined)}
+                  </div>
+                );
+              })()}
+              {shown.map((date) => (
+                <div className="admin-schedule-group" key={date || "unscheduled"}>
+                  <h2>{date ? formatPickupDate(date) : "No date"} <span className="admin-production-orders">{orderIds.get(date)?.size ?? 0} {(orderIds.get(date)?.size ?? 0) === 1 ? "order" : "orders"}</span></h2>
+                  {renderTable(byDay.get(date)!)}
+                </div>
+              ))}
+            </div>
           );
         })()}
         {tab === "pickup schedule" && (

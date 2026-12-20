@@ -10713,3 +10713,14 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 }
 .gift-feature-frame:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 @media (prefers-reduced-motion:reduce){.gift-feature-frame img{transition:none}.gift-feature-frame:hover .gift-feature-media img{transform:none}}
+
+/* Production list */
+.admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) { table-layout: fixed; width: 100%; }
+.admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) th:nth-child(1) { width: 45%; }
+.admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) th:nth-child(2) { width: 35%; }
+.admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) th:nth-child(3) { width: 20%; }
+.admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) td, .admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) th { overflow-wrap: normal; word-break: normal; }
+.admin-production-count { white-space: nowrap; }
+.admin-production-total td { border-top: 1px solid var(--line, #4a433a); }
+.admin-production-orders { margin-left: 10px; font-size: .9rem; opacity: .6; }
+@media (max-width: 760px) { .admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) { table-layout: auto; } .admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) th:nth-child(n) { width: auto; } }
