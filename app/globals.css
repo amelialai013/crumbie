@@ -10805,3 +10805,80 @@ table.admin-stack-table th.admin-emailed-col, table.admin-stack-table td.admin-e
 .admin-bulk-check:disabled { opacity: 0.35; cursor: not-allowed; }
 
 .crumbs-catalog .gift-feature { margin-top: clamp(140px, 17vw, 240px); margin-bottom: clamp(140px, 17vw, 240px); }
+
+.admin-confirm-modal.admin-reply-modal:has(.admin-bulk-head) {
+  display: flex !important;
+  flex-direction: column;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+.admin-reply-modal .admin-bulk-head {
+  flex: 0 0 auto;
+  padding: 30px 34px 20px;
+  border-bottom: 1px solid var(--line);
+  background: #1a140d;
+}
+.admin-reply-modal .admin-bulk-head p { margin-top: 10px; }
+.admin-reply-modal .admin-bulk-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px 34px 30px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(201, 173, 148, .62) rgba(239,205,170, .04);
+}
+.admin-reply-modal .admin-bulk-body::-webkit-scrollbar { width: 8px; }
+.admin-reply-modal .admin-bulk-body::-webkit-scrollbar-track { margin-block: 10px; border-radius: 999px; background: rgba(239,205,170, .04); }
+.admin-reply-modal .admin-bulk-body::-webkit-scrollbar-thumb { min-height: 72px; border: 2px solid #1a140d; border-radius: 999px; background: rgba(201, 173, 148, .62); }
+.admin-reply-modal .admin-bulk-body::-webkit-scrollbar-thumb:hover { background: #c9ad94; }
+.admin-reply-modal .admin-bulk-body .admin-bulk-hint {
+  display: block;
+  margin: 8px 0 0 !important;
+  color: #efcdaa;
+  font-size: .72rem;
+  line-height: 1.5;
+  opacity: .7;
+}
+.admin-reply-modal .admin-bulk-body .field + .admin-bulk-hint { margin-top: 6px !important; }
+.admin-reply-modal .admin-bulk-body .field + .admin-bulk-hint { margin-top: -10px !important; }
+.admin-reply-modal .admin-bulk-body .admin-bulk-hint { font-size: .8rem; line-height: 1.4; }
+.admin-reply-modal .admin-bulk-head .admin-bulk-to { max-height: 96px; overflow-y: auto; margin-top: 10px; scrollbar-width: thin; scrollbar-color: rgba(201, 173, 148, .62) transparent; }
+.admin-reply-modal .admin-bulk-body .admin-bulk-to { max-height: none; overflow: visible; margin: 6px 0 0; }
+.admin-reply-modal .admin-bulk-body .field:has(.admin-bulk-to) { margin-bottom: 0; }
+.admin-reply-modal .admin-bulk-body .admin-bulk-to { margin: 4px 0 0 !important; line-height: 1.5; }
+.admin-reply-modal .admin-bulk-body .field:has(.admin-bulk-to) + .field { margin-top: 12px; }
+.admin-reply-modal .admin-bulk-body .field:has(.admin-bulk-to) { gap: 0 !important; }
+.admin-reply-modal .admin-bulk-body .field:has(.admin-bulk-to) label { margin: 0 !important; padding: 0 !important; }
+.admin-reply-modal .admin-bulk-body .admin-bulk-to { margin: 0 !important; }
+.admin-reply-modal .admin-bulk-body .admin-bulk-to { margin-top: 5px !important; }
+.admin-reply-modal .admin-bulk-body textarea { resize: none !important; }
+.admin-reply-modal .admin-bulk-body .field {
+  display: flex !important;
+  flex-direction: column;
+  gap: 10px !important;
+  margin: 0 0 24px !important;
+  padding: 0 !important;
+}
+.admin-reply-modal .admin-bulk-body .field > label,
+.admin-reply-modal .admin-bulk-body .field > span,
+.admin-reply-modal .admin-bulk-body label.field > span {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 1rem !important;
+  font-weight: 400 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: #efcdaa !important;
+}
+.admin-reply-modal .admin-bulk-body .field:has(.admin-bulk-to) { gap: 10px !important; }
+.admin-reply-modal .admin-bulk-body .admin-bulk-to { margin: 0 !important; }
+.admin-reply-modal .admin-bulk-body .field:has(.admin-bulk-to) + .field { margin-top: 0 !important; }
+.admin-reply-modal .admin-bulk-body .field + .admin-bulk-hint { margin-top: -14px !important; margin-bottom: 24px !important; }
+.admin-reply-modal .admin-bulk-body .field > label,
+.admin-reply-modal .admin-bulk-body .field > span,
+.admin-reply-modal .admin-bulk-body label.field > span {
+  font-size: .9rem !important;
+  font-weight: 700 !important;
+}
+.admin-reply-modal .admin-bulk-body { padding-top: 24px !important; }

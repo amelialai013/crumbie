@@ -41,7 +41,7 @@ export default function PremiumSelect({
   // Inside a clipped, scrolling modal the menu is pinned to the viewport so it can overlap the footer.
   useEffect(() => {
     const root = rootRef.current;
-    if (!open || !root?.closest(".admin-create-order")) {
+    if (!open || !root?.closest(".admin-create-order, .admin-bulk-body")) {
       setFloatingStyle(undefined);
       return;
     }

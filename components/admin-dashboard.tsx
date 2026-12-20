@@ -2534,7 +2534,7 @@ export default function AdminDashboard() {
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkTemplate, setBulkTemplate] = useState<"fulfilled" | "custom">("fulfilled");
   const [bulkSubject, setBulkSubject] = useState("");
-  const [bulkMessage, setBulkMessage] = useState("");
+  const [bulkMessage, setBulkMessage] = useState("Hi {{customerName}},\n\n\n\nThanks,\nClub Crumbie");
   const [bulkError, setBulkError] = useState("");
   const [bulkSending, setBulkSending] = useState(false);
   const [orderEmailSubject, setOrderEmailSubject] = useState("");
@@ -4640,20 +4640,32 @@ export default function AdminDashboard() {
         {bulkOpen && (
           <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeBulkEmail(); }}>
             <form aria-labelledby="bulk-email-title" aria-modal="true" className="admin-confirm-modal admin-reply-modal" role="dialog" onSubmit={sendBulkEmail} noValidate>
-              <h2 id="bulk-email-title">Email {bulkSelected.length} order{bulkSelected.length === 1 ? "" : "s"}</h2>
-              <p>Each customer gets their own email.</p>
+              <div className="admin-bulk-head">
+                <h2 id="bulk-email-title">Email {bulkSelected.length} order{bulkSelected.length === 1 ? "" : "s"}</h2>
+              </div>
+              <div className="admin-bulk-body">
               {config && !config.resend && (
                 <p className="admin-reply-error" role="alert">Email sending is not configured. Add Resend to send emails.</p>
               )}
-              <label className="field">
-                <span>Template</span>
-                <select value={bulkTemplate} onChange={(event) => setBulkTemplate(event.target.value as "fulfilled" | "custom")} disabled={bulkSending}>
-                  <option value="fulfilled">Order fulfillment</option>
-                  <option value="custom">Custom email</option>
-                </select>
-              </label>
+              <div className="field">
+                <label>Recipients</label>
+                <p className="admin-bulk-to">{bulkSelected.map((id) => orders.find((o) => o.id === id)).filter((o) => !!o).map((o, n) => (
+                  <span key={o!.id}>{n > 0 && "; "}{o!.customer?.name || o!.customer?.email || "Customer"}</span>
+                ))}</p>
+              </div>
+              <div className="field">
+                <label id="bulk-template-label">Template</label>
+                <PremiumSelect
+                  labelId="bulk-template-label"
+                  value={bulkTemplate}
+                  disabled={bulkSending}
+                  placeholder="Select a template"
+                  options={[{ value: "fulfilled", label: "Order fulfillment" }, { value: "custom", label: "Custom email" }]}
+                  onChange={(value) => setBulkTemplate(value as "fulfilled" | "custom")}
+                />
+              </div>
               {bulkTemplate === "fulfilled" ? (
-                <p>Uses your saved Order fulfillment template and marks each order as emailed.</p>
+                <small className="admin-bulk-hint">Uses your saved Order fulfillment template and marks each order as emailed.</small>
               ) : (
                 <>
                   <label className="field">
@@ -4662,15 +4674,16 @@ export default function AdminDashboard() {
                   </label>
                   <label className="field">
                     <span>Message</span>
-                    <textarea value={bulkMessage} rows={8} maxLength={10000} placeholder={"Hi {{customerName}},\n\n\n\nThanks,\nClub Crumbie"} onChange={(event) => setBulkMessage(event.target.value)} disabled={bulkSending} />
+                    <textarea value={bulkMessage} rows={8} maxLength={10000} onChange={(event) => setBulkMessage(event.target.value)} disabled={bulkSending} />
                   </label>
-                  <p>Use {"{{customerName}}"} and {"{{orderNumber}}"} to personalise.</p>
+                  <small className="admin-bulk-hint">Use {"{{customerName}}"} and {"{{orderNumber}}"} to personalise.</small>
                 </>
               )}
               {bulkError && <p className="admin-reply-error" role="alert">{bulkError}</p>}
               <div className="admin-confirm-actions">
                 <button className="btn btn-light" type="button" onClick={closeBulkEmail} disabled={bulkSending}>Cancel</button>
                 <button className={`btn btn-dark admin-confirm-danger${bulkSending ? " btn-loading" : ""}`} type="submit" disabled={bulkSending || (config ? !config.resend : false)}>{bulkSending && <span className="btn-spinner" aria-hidden="true" />}Send {bulkSelected.length} email{bulkSelected.length === 1 ? "" : "s"}</button>
+              </div>
               </div>
             </form>
           </div>
