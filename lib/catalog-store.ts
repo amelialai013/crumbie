@@ -38,6 +38,7 @@ export async function getProducts(options: { includeArchived?: boolean } = {}): 
 	return orderProducts(visible, order, options.includeArchived ? undefined : heroId).map((product) => ({
 		...product,
 		slug: productSlugFromName(product.name),
+		variants: product.variants.map((variant) => (variant.quantity === 1 && /^box of 1$/i.test(variant.label.trim()) ? { ...variant, label: "Single serve" } : variant)),
 		imageMode:
 		  product.imageMode ||
 		  (product.images.some(

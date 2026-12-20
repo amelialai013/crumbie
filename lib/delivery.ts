@@ -1,8 +1,13 @@
 import { addressError } from "@/lib/address";
 import { VIC_POSTCODES } from "@/lib/vic-postcodes";
 
+export type DeliveryMode = "off" | "delivery" | "postage";
+
 export type DeliveryOption = {
 	enabled: boolean;
+	mode: DeliveryMode;
+	noun: "Delivery" | "Postage";
+	verb: "deliver" | "post";
 	fee: number;
 	pickupFee: number;
 	freeOver: number | null;
@@ -30,6 +35,14 @@ export type DeliveryDetails = {
 
 export const defaultDeliverableMessage = "Great, we deliver to {postcode}.";
 export const defaultUndeliverableMessage = "Sorry, we don't deliver to this postcode. Please order this product through pickup.";
+export const defaultPostableMessage = "Great, we post to {postcode}.";
+export const defaultUnpostableMessage = "Sorry, we don't post to this postcode. Please order this product through pickup.";
+export const defaultPostageInfo = "We post within Victoria.";
+
+export function deliveryModeFrom(fields: Record<string, string> | undefined): DeliveryMode {
+	if (fields?.deliveryMode === "delivery" || fields?.deliveryMode === "postage") return fields.deliveryMode;
+	return fields?.deliveryMode === "off" ? "off" : fields?.deliveryEnabled === "true" ? "delivery" : "off";
+}
 
 export const defaultDeliveryInfo = "We deliver within {km} km of Melbourne CBD.";
 
@@ -45,9 +58,14 @@ function money(value: string | undefined) {
 // Delivery settings live in the "settings" content module as strings. Delivery is off until switched on.
 export function deliveryFrom(fields: Record<string, string> | undefined, slots: DeliverySlot[] = []): DeliveryOption {
 	const radiusKm = /^\d{1,3}$/.test(fields?.deliveryRadiusKm ?? "") ? fields!.deliveryRadiusKm : fields?.deliveryPostcodes ? radiusFromPostcodes(fields.deliveryPostcodes) : "";
-	const infoTemplate = fields?.deliveryInfo?.trim() || (radiusKm ? defaultDeliveryInfo : "");
+	const mode = deliveryModeFrom(fields);
+	const postage = mode === "postage";
+	const infoTemplate = fields?.deliveryInfo?.trim() || (postage ? defaultPostageInfo : radiusKm ? defaultDeliveryInfo : "");
 	return {
-		enabled: fields?.deliveryEnabled === "true",
+		enabled: mode !== "off",
+		mode,
+		noun: postage ? "Postage" : "Delivery",
+		verb: postage ? "post" : "deliver",
 		fee: money(fields?.deliveryFee) ?? 10,
 		pickupFee: money(fields?.pickupFee) ?? 0,
 		freeOver: money(fields?.deliveryFreeOver),
@@ -57,10 +75,10 @@ export function deliveryFrom(fields: Record<string, string> | undefined, slots: 
 		info: infoTemplate.replaceAll("{km}", radiusKm),
 		pickupTitle: fields?.pickupTitle?.trim() || "Pickup",
 		pickupDescription: fields?.pickupDescription === undefined ? "Free · collect in Ivanhoe" : fields.pickupDescription.trim(),
-		deliveryTitle: fields?.deliveryTitle?.trim() || "Delivery",
+		deliveryTitle: fields?.deliveryTitle?.trim() || (postage ? "Postage" : "Delivery"),
 		deliveryDescription: fields?.deliveryDescription === undefined ? "" : fields.deliveryDescription.trim(),
-		deliverableMessage: fields?.deliverableMessage?.trim() || defaultDeliverableMessage,
-		undeliverableMessage: fields?.undeliverableMessage?.trim() || defaultUndeliverableMessage,
+		deliverableMessage: fields?.deliverableMessage?.trim() || (postage ? defaultPostableMessage : defaultDeliverableMessage),
+		undeliverableMessage: fields?.undeliverableMessage?.trim() || (postage ? defaultUnpostableMessage : defaultUndeliverableMessage),
 		addressErrorMessage: fields?.addressErrorMessage?.trim() || defaultAddressErrorMessage,
 	};
 }

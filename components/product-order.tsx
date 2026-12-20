@@ -176,7 +176,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
       quantity: addedQuantity,
       variant: selectedVariant.label,
       image: productCardImage(product) || product.images[0] || "",
-      detail: `${delivering ? "Delivery" : "Pickup"} · ${formatPickupDate(when.date)}`,
+      detail: `${delivering ? delivery.noun : "Pickup"} · ${formatPickupDate(when.date)}`,
     });
   }
 
@@ -204,7 +204,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
         </div>
         <QuantityControl value={quantity} inputId="quantity" onChange={setQuantity} />
         {delivery.enabled && (
-          <div className="fulfil-toggle" role="radiogroup" aria-label="Pickup or delivery">
+          <div className="fulfil-toggle" role="radiogroup" aria-label={`Pickup or ${delivery.noun.toLowerCase()}`}>
             {(["pickup", "delivery"] as const).map((option) => (
               <button key={option} type="button" role="radio" aria-checked={fulfilment === option} className={fulfilment === option ? "is-active" : ""} onClick={() => setFulfilment(option)}>
                 <strong>{option === "pickup" ? delivery.pickupTitle : delivery.deliveryTitle}</strong>
@@ -215,7 +215,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
         )}
         {delivering && (
           <div className={`field product-postcode${(postcodeFilled && !postcodeOk) || (showPostcodeError && !postcodeOk) ? " has-error" : ""}`}>
-            <label htmlFor="delivery-postcode-check">Delivery postcode / suburb</label>
+            <label htmlFor="delivery-postcode-check">{delivery.noun} postcode / suburb</label>
             <div className="co-suggest">
               <input
                 id="delivery-postcode-check"
@@ -250,17 +250,17 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
             </div>
             {postcodeOk && <p className="checkout-status" role="status">{check}<span>{delivery.deliverableMessage.replaceAll("{postcode}", postcode)}</span></p>}
             {postcodeFilled && !postcodeOk && <p className="checkout-status is-error" role="alert">{cross}<span>{delivery.undeliverableMessage.replaceAll("{postcode}", postcode)}</span></p>}
-            {showPostcodeError && !postcodeFilled && <p className="field-error" role="alert">Enter your suburb or postcode to check we deliver to you</p>}
+            {showPostcodeError && !postcodeFilled && <p className="field-error" role="alert">Enter your suburb or postcode to check we {delivery.verb} to you</p>}
           </div>
         )}
         <div className="field product-date" key={delivering ? "delivery" : "pickup"}>
-          <span className="field-label" id="date-label">{delivering ? "Delivery window" : "Pickup window"}</span>
+          <span className="field-label" id="date-label">{delivering ? `${delivery.noun} window` : "Pickup window"}</span>
           {delivering ? (
             <PremiumSelect
               labelId="date-label"
               value={chosenSlot?.id ?? ""}
               options={slotOptions.map((slot) => ({ value: slot.id, label: formatPickupDate(slot.date), detail: slot.window }))}
-              placeholder={slotOptions.length ? "Select a delivery window" : "No delivery windows currently available"}
+              placeholder={slotOptions.length ? `Select a ${delivery.noun.toLowerCase()} window` : `No ${delivery.noun.toLowerCase()} windows currently available`}
               disabled={slotOptions.length === 0}
               onChange={setSlotId}
             />

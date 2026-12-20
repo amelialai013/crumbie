@@ -14,7 +14,7 @@ import CrumbLoader from "./crumb-loader";
 import AdminCreateOrder from "./admin-create-order";
 import PremiumSelect from "./premium-select";
 import { enquiryMessageDisplay } from "@/lib/enquiry-display";
-import { formatPickupDate } from "@/lib/format-date";
+import { formatPickupDateYear as formatPickupDate } from "@/lib/format-date";
 import AdminSwitch from "@/components/admin-switch";
 import { deliveryFrom, postcodesWithinKm } from "@/lib/delivery";
 import { routeFromIvanhoe } from "@/lib/delivery-route";
@@ -23,7 +23,7 @@ import { policyBodyMaxChars } from "@/lib/text-limits";
 import { privacyBodyMaxChars, privacyDefaultTitle, privacyDefaults } from "@/lib/privacy";
 import { termsBodyMaxChars, termsDefaultTitle, termsDefaults, termsDisplayOrder } from "@/lib/terms";
 import { defaultCardOption, defaultGiftFeature, defaultGiftImages, defaultGiftIntro, defaultGiftInvalidMessage, defaultUnavailableMessage } from "@/lib/card";
-import { defaultAddressErrorMessage, defaultDeliverableMessage, defaultDeliveryInfo, defaultUndeliverableMessage } from "@/lib/delivery";
+import { defaultAddressErrorMessage, defaultDeliverableMessage, defaultDeliveryInfo, defaultPostageInfo, defaultUndeliverableMessage } from "@/lib/delivery";
 import { subscribeConfirmDefaults, welcomeDefaults, giftDefaults, defaultEnquiryTypes, enquiryTypeLabels, enquiryTypeMaxLength, pickupAddressToken, withEnquiryType, withPickupAddress } from "@/lib/email-templates";
 
 const usesPickupAddress = (field: string) => field === "confirmationBody" || field === "pickupReminderBody";
@@ -1279,12 +1279,13 @@ function DeliverySettings({
   begin: (message: string) => void;
   finish: (message?: string) => void;
   initial: Record<string, string>;
-  onSaved: (enabled: boolean) => void;
+  onSaved: (fields: { deliveryEnabled: string; deliveryMode: string }) => void;
 }) {
   const pick = (source: Record<string, string>) => {
     const option = deliveryFrom(source);
     return {
       deliveryEnabled: option.enabled ? "true" : "false",
+      deliveryMode: option.mode as string,
       deliveryFee: option.fee.toFixed(2),
       pickupFee: option.pickupFee ? option.pickupFee.toFixed(2) : "",
       deliveryFreeOver: option.freeOver === null ? "" : option.freeOver.toFixed(2),
@@ -1303,7 +1304,11 @@ function DeliverySettings({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const changed = JSON.stringify(fields) !== saved;
-  const enabled = fields.deliveryEnabled === "true";
+  const mode = fields.deliveryMode;
+  const enabled = mode !== "off";
+  const postage = mode === "postage";
+  const noun = postage ? "postage" : "delivery";
+  const Noun = postage ? "Postage" : "Delivery";
   const plain = (key: "deliveryFee" | "deliveryFreeOver" | "pickupFee", id: string, placeholder: string) => (
     <div className="admin-card-price-input">
       {fields[key] !== "" && <span aria-hidden="true">$</span>}
@@ -1339,7 +1344,7 @@ function DeliverySettings({
     setSaving(false);
     if (response.ok) {
       setSaved(JSON.stringify(fields));
-      onSaved(enabled);
+      onSaved({ deliveryEnabled: fields.deliveryEnabled, deliveryMode: fields.deliveryMode });
       finish("Changes successfully saved");
       return;
     }
@@ -1349,30 +1354,34 @@ function DeliverySettings({
 
   return (
     <form className="enquiry-form admin-editor admin-card-settings" onSubmit={save}>
-      <div className="admin-editor-fields">
-        <label className={`${switchStyles.root} admin-promo-row`} style={{ marginBottom: 24 }}>
-          <span>
-            <strong>Offer delivery on all products</strong>
-            <small>{enabled ? "Customers choose Pickup or Delivery when they add a product to the cart." : "Every order is pickup and customers only choose a pickup window when they add a product to the cart."}</small>
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            checked={enabled}
-            onChange={(event) => setFields({ ...fields, deliveryEnabled: event.target.checked ? "true" : "false" })}
+      <div className="admin-promo-settings"><div className="admin-promo-fields"><div className="enquiry-form admin-editor"><div className="admin-editor-fields">
+        <div className="field">
+          <label id="delivery-mode-label">Delivery options</label>
+          <PremiumSelect
+            labelId="delivery-mode-label"
+            placeholder="Select an option"
+            value={mode}
+            options={[
+              { value: "off", label: "Don't offer delivery" },
+              { value: "delivery", label: "Offer delivery on all products" },
+              { value: "postage", label: "Offer postage" },
+            ]}
+            onChange={(value) => setFields({ ...fields, deliveryMode: value, deliveryEnabled: value === "off" ? "false" : "true" })}
           />
-          <span className={switchStyles.track} aria-hidden="true" />
-        </label>
+         </div>
+        <p className="admin-field-note">{mode === "off" ? "Every order is pickup and customers only choose a pickup window when they add a product to the cart." : `Customers choose Pickup or ${Noun} when they add a product to the cart.`}</p>
+      </div></div></div></div>
+      <div className="admin-editor-fields">
         <div className={enabled ? undefined : "admin-section-disabled"} inert={!enabled}>
         {(
           <>
             <div className="admin-card-pair admin-card-stack">
               <div className="field admin-card-price">
-                <label htmlFor="delivery-fee">Delivery fee (AUD)</label>
+                <label htmlFor="delivery-fee">{Noun} fee (AUD)</label>
                 {plain("deliveryFee", "delivery-fee", "Leave blank to set default of $10")}
               </div>
               <div className="field admin-card-price">
-                <label htmlFor="delivery-free-over">Free delivery over (AUD)</label>
+                <label htmlFor="delivery-free-over">Free {noun} over (AUD)</label>
                 {plain("deliveryFreeOver", "delivery-free-over", "Order total, or blank for none")}
               </div>
               <div className="field admin-card-price">
@@ -1393,20 +1402,20 @@ function DeliverySettings({
             </div>
             <div className="admin-card-pair admin-card-stack">
               <div className="field">
-                <label htmlFor="opt-delivery-title">Delivery card title</label>
-                <input id="opt-delivery-title" placeholder="Leave blank to show Delivery" maxLength={30} value={fields.deliveryTitle} onChange={(event) => setFields({ ...fields, deliveryTitle: event.target.value })} />
+                <label htmlFor="opt-delivery-title">{Noun} card title</label>
+                <input id="opt-delivery-title" placeholder={`Leave blank to show ${Noun}`} maxLength={30} value={fields.deliveryTitle} onChange={(event) => setFields({ ...fields, deliveryTitle: event.target.value })} />
               </div>
               <div className="field">
-                <label htmlFor="opt-delivery-desc">Delivery card description</label>
-                <input id="opt-delivery-desc" placeholder="e.g. Delivered to your door" maxLength={80} value={fields.deliveryDescription} onChange={(event) => setFields({ ...fields, deliveryDescription: event.target.value })} />
+                <label htmlFor="opt-delivery-desc">{Noun} card description</label>
+                <input id="opt-delivery-desc" placeholder={postage ? "e.g. Posted to your door" : "e.g. Delivered to your door"} maxLength={80} value={fields.deliveryDescription} onChange={(event) => setFields({ ...fields, deliveryDescription: event.target.value })} />
                 <small className="admin-card-hint">Always displays as [Price / Free] • your description</small>
               </div>
             </div>
             <div className="field">
-              <label htmlFor="opt-delivery-info">Delivery information text (use {"{km}"} for the radius)</label>
-              <input id="opt-delivery-info" placeholder={defaultDeliveryInfo} maxLength={200} value={fields.deliveryInfo} onChange={(event) => setFields({ ...fields, deliveryInfo: event.target.value })} />
+              <label htmlFor="opt-delivery-info">{Noun} information text{postage ? "" : <> (use {"{km}"} for the radius)</>}</label>
+              <input id="opt-delivery-info" placeholder={postage ? defaultPostageInfo : defaultDeliveryInfo} maxLength={200} value={fields.deliveryInfo} onChange={(event) => setFields({ ...fields, deliveryInfo: event.target.value })} />
             </div>
-            <div className="admin-card-pair admin-card-stack">
+            {!postage && <div className="admin-card-pair admin-card-stack">
             <div className="field admin-card-price">
               <label htmlFor="delivery-radius">Delivery radius from Melbourne CBD (km)</label>
               <div className="admin-card-price-input"><input id="delivery-radius" inputMode="numeric" maxLength={3} placeholder="Radius in km, or blank for none" value={radius} onChange={(event) => {
@@ -1415,9 +1424,9 @@ function DeliverySettings({
                 setFields({ ...fields, deliveryRadiusKm: value, deliveryPostcodes: value ? postcodesWithinKm(Number(value)) : "" });
               }} /></div>
             </div>
-            </div>
+            </div>}
             <div className="field">
-              <label htmlFor="delivery-postcodes">Delivery postcodes</label>
+              <label htmlFor="delivery-postcodes">{Noun} postcodes</label>
               <textarea id="delivery-postcodes" placeholder="Enter postcodes or ranges, separated by commas (e.g. 3000-3099, 3121)" className="admin-textarea-lines" style={{ "--lines": Math.max(2, Math.ceil(fields.deliveryPostcodes.length / 48)) } as React.CSSProperties} value={fields.deliveryPostcodes} onChange={(event) => { setRadius(""); setFields({ ...fields, deliveryRadiusKm: "", deliveryPostcodes: event.target.value }); }} />
             </div>
             
@@ -2520,6 +2529,14 @@ export default function AdminDashboard() {
   const [dueCalOpen, setDueCalOpen] = useState(false);
   const [invoiceError, setInvoiceError] = useState("");
   const [emailingOrderId, setEmailingOrderId] = useState<string | null>(null);
+  const [bulkSelecting, setBulkSelecting] = useState(false);
+  const [bulkSelected, setBulkSelected] = useState<string[]>([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkTemplate, setBulkTemplate] = useState<"fulfilled" | "custom">("fulfilled");
+  const [bulkSubject, setBulkSubject] = useState("");
+  const [bulkMessage, setBulkMessage] = useState("");
+  const [bulkError, setBulkError] = useState("");
+  const [bulkSending, setBulkSending] = useState(false);
   const [orderEmailSubject, setOrderEmailSubject] = useState("");
   const [orderEmailMessage, setOrderEmailMessage] = useState("");
   const [orderEmailError, setOrderEmailError] = useState("");
@@ -3139,6 +3156,50 @@ export default function AdminDashboard() {
     setOrderEmailSubject("Your Club Crumbie order");
     setOrderEmailMessage(`Hi ${order.customer?.name?.split(" ")[0] || "there"},\n\n\n\nThanks,\nClub Crumbie`);
     setOrderEmailError("");
+  }
+
+  function stopBulkSelecting() {
+    setBulkSelecting(false);
+    setBulkSelected([]);
+  }
+
+  function closeBulkEmail() {
+    if (bulkSending) return;
+    setBulkOpen(false);
+    setBulkError("");
+  }
+
+  async function sendBulkEmail(event: React.FormEvent) {
+    event.preventDefault();
+    if (!bulkSelected.length || bulkSending) return;
+    if (bulkTemplate === "custom" && (!bulkSubject.trim() || !bulkMessage.trim())) {
+      setBulkError("Add a subject and message");
+      return;
+    }
+    setBulkSending(true);
+    setBulkError("");
+    const response = await fetch("/api/admin/orders/bulk-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(bulkTemplate === "fulfilled" ? { template: "fulfilled", ids: bulkSelected } : { template: "custom", ids: bulkSelected, subject: bulkSubject, message: bulkMessage }),
+    }).catch(() => null);
+    setBulkSending(false);
+    const result = response?.ok ? ((await response.json().catch(() => null)) as { updated: Order[]; failed: string[] } | null) : null;
+    if (!result) {
+      setBulkError("Unable to send the emails. Please try again.");
+      return;
+    }
+    setData((current) =>
+      current ? { ...current, orders: (current.orders as Order[]).map((order) => result.updated.find((item) => item.id === order.id) ?? order) } : current,
+    );
+    if (result.failed.length) {
+      setBulkSelected(result.failed);
+      setBulkError(`${result.updated.length} sent, ${result.failed.length} failed (still selected). Try again to retry those.`);
+      return;
+    }
+    setBulkOpen(false);
+    stopBulkSelecting();
+    finishAdminAction(`${result.updated.length} email${result.updated.length === 1 ? "" : "s"} sent`);
   }
 
   function closeOrderEmail() {
@@ -4576,6 +4637,44 @@ export default function AdminDashboard() {
             </div>
           );
         })()}
+        {bulkOpen && (
+          <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeBulkEmail(); }}>
+            <form aria-labelledby="bulk-email-title" aria-modal="true" className="admin-confirm-modal admin-reply-modal" role="dialog" onSubmit={sendBulkEmail} noValidate>
+              <h2 id="bulk-email-title">Email {bulkSelected.length} order{bulkSelected.length === 1 ? "" : "s"}</h2>
+              <p>Each customer gets their own email.</p>
+              {config && !config.resend && (
+                <p className="admin-reply-error" role="alert">Email sending is not configured. Add Resend to send emails.</p>
+              )}
+              <label className="field">
+                <span>Template</span>
+                <select value={bulkTemplate} onChange={(event) => setBulkTemplate(event.target.value as "fulfilled" | "custom")} disabled={bulkSending}>
+                  <option value="fulfilled">Order fulfillment</option>
+                  <option value="custom">Custom email</option>
+                </select>
+              </label>
+              {bulkTemplate === "fulfilled" ? (
+                <p>Uses your saved Order fulfillment template and marks each order as emailed.</p>
+              ) : (
+                <>
+                  <label className="field">
+                    <span>Subject</span>
+                    <input value={bulkSubject} maxLength={200} onChange={(event) => setBulkSubject(event.target.value)} disabled={bulkSending} />
+                  </label>
+                  <label className="field">
+                    <span>Message</span>
+                    <textarea value={bulkMessage} rows={8} maxLength={10000} placeholder={"Hi {{customerName}},\n\n\n\nThanks,\nClub Crumbie"} onChange={(event) => setBulkMessage(event.target.value)} disabled={bulkSending} />
+                  </label>
+                  <p>Use {"{{customerName}}"} and {"{{orderNumber}}"} to personalise.</p>
+                </>
+              )}
+              {bulkError && <p className="admin-reply-error" role="alert">{bulkError}</p>}
+              <div className="admin-confirm-actions">
+                <button className="btn btn-light" type="button" onClick={closeBulkEmail} disabled={bulkSending}>Cancel</button>
+                <button className={`btn btn-dark admin-confirm-danger${bulkSending ? " btn-loading" : ""}`} type="submit" disabled={bulkSending || (config ? !config.resend : false)}>{bulkSending && <span className="btn-spinner" aria-hidden="true" />}Send {bulkSelected.length} email{bulkSelected.length === 1 ? "" : "s"}</button>
+              </div>
+            </form>
+          </div>
+        )}
         {viewOrderId && (() => {
           const order = orders.find((item) => item.id === viewOrderId);
           if (!order) return null;
@@ -4746,9 +4845,27 @@ export default function AdminDashboard() {
           </div>
           <div className="admin-section-actions">
             {tab === "orders" && (
-              <button type="button" className="btn btn-dark" onClick={() => setCreatingOrder(true)}>
-                Create order
-              </button>
+              <>
+                {bulkSelecting ? (
+                  <>
+                    <button type="button" className="btn btn-light" onClick={stopBulkSelecting}>
+                      Cancel
+                    </button>
+                    <button type="button" className="btn btn-dark" disabled={!bulkSelected.length} onClick={() => { setBulkError(""); setBulkOpen(true); }}>
+                      Email {bulkSelected.length || ""} selected
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className="btn btn-light" onClick={() => setBulkSelecting(true)}>
+                      Send bulk email
+                    </button>
+                    <button type="button" className="btn btn-dark" onClick={() => setCreatingOrder(true)}>
+                      Create order
+                    </button>
+                  </>
+                )}
+              </>
             )}
             {tab === "products" && (
               <>
@@ -4944,7 +5061,9 @@ export default function AdminDashboard() {
           <table className="table admin-stack-table admin-orders-table">
             <thead>
               <tr>
-                <th className="admin-status-col" title="Completed"><span className="sr-only">Completed</span><svg className="admin-head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16 9.8" /></svg></th>
+                <th className="admin-status-col" title={bulkSelecting ? "Select all" : "Completed"}>{bulkSelecting ? (
+                  <input type="checkbox" className="admin-bulk-check" aria-label="Select all orders" checked={visibleOrders.some((o) => o.customer?.email) && visibleOrders.filter((o) => o.customer?.email).every((o) => bulkSelected.includes(o.id ?? ""))} onChange={(event) => setBulkSelected(event.target.checked ? visibleOrders.filter((o) => o.customer?.email).map((o) => o.id ?? "") : [])} />
+                ) : (<><span className="sr-only">Completed</span><svg className="admin-head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16 9.8" /></svg></>)}</th>
 <th className="admin-status-col admin-emailed-col" title="Emailed"><span className="sr-only">Emailed</span><svg className="admin-head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 7 8.5 6.5L20.5 7" /></svg></th>
                 <th>Order</th>
                 <th>Customer</th>
@@ -4958,7 +5077,9 @@ export default function AdminDashboard() {
                 visibleOrders.map((order) => (
                   <tr key={order.id} className={isOrderDone(order) ? "is-completed" : undefined}>
                     <td data-label="Completed" className="admin-status-col">
-                      {awaitingPayment(order) ? (
+                      {bulkSelecting ? (
+                        <input type="checkbox" className="admin-bulk-check" aria-label={`Select order ${order.id?.slice(0, 8).toUpperCase()}`} disabled={!order.customer?.email} checked={bulkSelected.includes(order.id ?? "")} onChange={(event) => setBulkSelected((current) => (event.target.checked ? [...current, order.id ?? ""] : current.filter((id) => id !== order.id)))} />
+                      ) : awaitingPayment(order) ? (
 <span className="admin-unpaid-dot" aria-label="Awaiting payment" title="Awaiting payment" role="img" />
 ) : isOrderDone(order) ? (
                         <svg className="admin-status-tick" aria-label="Completed" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
@@ -6746,7 +6867,7 @@ export default function AdminDashboard() {
             </div>
             {deliveryTab && cardSettings && (
               <AdminAccordion title="Delivery settings">
-                <DeliverySettings begin={beginAdminAction} finish={finishAdminAction} initial={cardSettings} onSaved={(on) => setCardSettings((current) => (current ? { ...current, deliveryEnabled: on ? "true" : "false" } : current))} />
+                <DeliverySettings begin={beginAdminAction} finish={finishAdminAction} initial={cardSettings} onSaved={(next) => setCardSettings((current) => (current ? { ...current, ...next } : current))} />
               </AdminAccordion>
             )}
           </>

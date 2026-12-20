@@ -3,6 +3,7 @@
 import { DatePicker } from "./date-picker";
 import { useRef, useState } from "react";
 import PremiumSelect from "./premium-select";
+import { formatAdminDate } from "@/lib/format-date";
 
 type Variant = { id: string; label: string; price: number };
 type ProductOption = { id: string; name: string; variants: Variant[] };
@@ -28,7 +29,7 @@ const CUSTOM = "custom";
 
 const emptyLine = (): Line => ({ productId: "", variantId: "", quantity: "1", pickupDateId: "", customDate: "", customWindow: "", customName: "", customPrice: "" });
 const money = (value: number) => `$${value.toFixed(2).replace(/\.00$/, "")}`;
-const dateLabel = (item: DateOption) => `${item.date} · ${item.window}`;
+const dateLabel = (item: DateOption) => `${formatAdminDate(item.date)} · ${item.window}`;
 
 function NumberInput({ id, value, onChange, min, max, step = 1 }: { id: string; value: string; onChange: (value: string) => void; min: number; max?: number; step?: number }) {
   const nudge = (direction: 1 | -1) => {

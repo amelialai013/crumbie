@@ -4,6 +4,7 @@ import PremiumSelect from "./premium-select";
 import { DatePicker } from "./date-picker";
 import ReceiptEditor from "./receipt-editor";
 import ReceiptMenu from "./receipt-menu";
+import { formatAdminDate } from "@/lib/format-date";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const CATEGORIES = ["Ingredients", "Packaging", "Equipment", "Printing & marketing", "Fees", "Other"];
@@ -39,7 +40,7 @@ type Summary = {
     squareConfigured: boolean;
     squareError: string;
     openaiConfigured: boolean;
-    openaiBilled: { total: number; since: string } | { error: string } | null;
+    openaiBilled: { total: number; since: string; asAt?: string } | { error: string } | null;
     openaiUsage: { calls: number; input: number; output: number; since: string; cost: number } | null;
   };
 };
@@ -247,7 +248,7 @@ export default function AdminFinance({ onNavigate, onDeleted }: { onNavigate?: (
           <table className="fin-table fin-sales">
             <thead><tr><th>Date</th><th>Source</th><th>Customer</th><th>Amount</th></tr></thead>
             <tbody>
-              {data.sales.map((s, i) => <tr key={i}><td>{s.date}</td><td>{s.source === "Custom order" ? "Custom" : s.source}</td><td>{s.who || "—"}</td><td>{money(s.amount)}</td></tr>)}
+              {data.sales.map((s, i) => <tr key={i}><td>{formatAdminDate(s.date)}</td><td>{s.source === "Custom order" ? "Custom" : s.source}</td><td>{s.who || "—"}</td><td>{money(s.amount)}</td></tr>)}
             </tbody>
           </table>
         )}
@@ -262,7 +263,7 @@ export default function AdminFinance({ onNavigate, onDeleted }: { onNavigate?: (
             <thead><tr><th>Date</th><th>Supplier</th><th className="fin-hide">Description</th><th className="fin-hide">Category</th><th>Amount</th><th /></tr></thead>
             <tbody>
               {recent.map((r) => (
-                <tr key={r.id}><td>{r.date}</td><td>{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.supplier}</a> : r.supplier}</td><td className="fin-hide">{r.description || "—"}</td><td className="fin-hide">{r.category}</td><td>{money(-(r.total ?? 0))}</td><td className="admin-table-action"><ReceiptMenu onEdit={() => { setDeleting(false); setEditing(r.id); }} onDelete={() => { setDeleting(true); setEditing(r.id); }} /></td></tr>
+                <tr key={r.id}><td>{formatAdminDate(r.date ?? "")}</td><td>{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.supplier}</a> : r.supplier}</td><td className="fin-hide">{r.description || "—"}</td><td className="fin-hide">{r.category}</td><td>{money(-(r.total ?? 0))}</td><td className="admin-table-action"><ReceiptMenu onEdit={() => { setDeleting(false); setEditing(r.id); }} onDelete={() => { setDeleting(true); setEditing(r.id); }} /></td></tr>
               ))}
             </tbody>
           </table>
@@ -312,9 +313,9 @@ export function FinanceSettings() {
           <span>
             OpenAI spend:{" "}
             {status.openaiBilled && "total" in status.openaiBilled
-              ? `A$${status.openaiBilled.total.toFixed(2)} billed${status.openaiBilled.since ? ` since ${status.openaiBilled.since}` : ""}`
+              ? `A$${status.openaiBilled.total.toFixed(2)} billed${status.openaiBilled.since ? ` since ${formatAdminDate(status.openaiBilled.since)}` : ""}${status.openaiBilled.asAt ? ` (as at ${formatAdminDate(status.openaiBilled.asAt)})` : ""}`
               : status.openaiUsage
-                ? `about A$${status.openaiUsage.cost.toFixed(2)} estimated from ${status.openaiUsage.calls} receipts read since ${status.openaiUsage.since}`
+                ? `about A$${status.openaiUsage.cost.toFixed(2)} estimated from ${status.openaiUsage.calls} receipts read since ${formatAdminDate(status.openaiUsage.since)}`
                 : "no usage tracked yet"}
             {status.openaiBilled && "error" in status.openaiBilled && <span className="dn"> · {status.openaiBilled.error}</span>}
           </span>

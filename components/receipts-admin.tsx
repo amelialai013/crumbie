@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import CrumbLoader from "./crumb-loader";
 import PremiumSelect from "./premium-select";
 import ReceiptEditor from "./receipt-editor";
+import { formatAdminDate } from "@/lib/format-date";
 import ReceiptMenu from "./receipt-menu";
 
 type Receipt = { id: string; date: string | null; supplier: string; total: number | null; category: string; status: string; link?: string; description?: string };
@@ -105,7 +106,7 @@ export default function ReceiptsAdmin({ onDeleted }: { onDeleted?: () => void })
             <tbody>
               {rows.length ? rows.map((r) => (
                 <tr key={r.id}>
-                  <td data-label="Date">{r.date}</td>
+                  <td data-label="Date">{r.date ? formatAdminDate(r.date) : ""}</td>
                   <td data-label="Supplier">{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.supplier}</a> : r.supplier}</td>
                   <td data-label="Description">{r.description || "—"}</td>
                   <td data-label="Category">{r.category}</td>

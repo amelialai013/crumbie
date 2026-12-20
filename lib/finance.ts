@@ -60,7 +60,7 @@ export async function openAiBilled() {
 			if (!body.has_more || !body.next_page) break;
 			page = body.next_page;
 		}
-		return { total: Math.round(total * 100) / 100, since: first };
+		return { total: Math.round(total * 100) / 100, since: first, asAt: new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne" }).format(new Date()) };
 	} catch {
 		return { error: "OpenAI usage lookup failed" };
 	}

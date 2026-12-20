@@ -271,12 +271,12 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
     <div className="checkout-stack">
       <div className={`field${touched && !form.name.trim() ? " has-error" : ""}`}>
         <label htmlFor="delivery-name">Full name</label>
-        <input id="delivery-name" autoComplete="name" maxLength={80} placeholder="Name for the delivery" value={form.name} onChange={set("name")} />
+        <input id="delivery-name" autoComplete="name" maxLength={80} placeholder={`Name for the ${delivery.noun.toLowerCase()}`} value={form.name} onChange={set("name")} />
         {touched && !form.name.trim() && <p className="field-error" role="alert">Enter full name</p>}
       </div>
       <div className="co-address-swap" key={manual ? "manual" : "search"}>
       <div className={`field${touched && (manual ? form.street.trim().length < 3 : !pickedText) ? " has-error" : ""}`}>
-        <label htmlFor="delivery-street">{manual ? "Street address" : "Delivery address"}</label>
+        <label htmlFor="delivery-street">{manual ? "Street address" : `${delivery.noun} address`}</label>
         <div className="co-suggest">
           <input
             id="delivery-street"
@@ -320,7 +320,7 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
         <div className={`field${outOfRange || (touched && !postcodeOk) ? " has-error" : ""}`}>
           <label htmlFor="delivery-postcode">Postcode</label>
           <input id="delivery-postcode" inputMode="numeric" autoComplete="postal-code" maxLength={4} value={form.postcode} onChange={(event) => { const value = event.target.value.replace(/\D/g, ""); setForm((current) => ({ ...current, postcode: value })); }} />
-          {touched && !postcodeOk && <p className="field-error" role="alert">{postcodeFilled ? "Sorry, we don't deliver to this postcode" : "Enter postcode"}</p>}
+          {touched && !postcodeOk && <p className="field-error" role="alert">{postcodeFilled ? `Sorry, we don't ${delivery.verb} to this postcode` : "Enter postcode"}</p>}
         </div>
       </div>
       )}
@@ -407,7 +407,7 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
       )}
       {groups.pickup.lines.length > 0 && pickupFee > 0 && <p><span>Pickup fee</span><span>{money(pickupFee)}</span></p>}
       {gifts.length > 0 && <p><span>Gift cards · {gifts.length}</span><span>${giftsSum.toFixed(2)}</span></p>}
-      {hasDelivery && <p><span>Delivery fee</span><span>{money(deliveryFee)}</span></p>}
+      {hasDelivery && <p><span>{delivery.noun} fee</span><span>{money(deliveryFee)}</span></p>}
       {hasDelivery && deliveryAddress && (manual || pickedText) && <p className="co-totals-note">{deliveryAddress}</p>}
       {gift ? (
         <p className="co-gift-applied">
@@ -447,7 +447,7 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
 
   const deliverPanel = hasDelivery && (
     <section className="co-deliver">
-      <h2>Delivery information</h2>
+      <h2>{delivery.noun} information</h2>
       {delivery.info && <p className="co-deliver-info">{delivery.info}</p>}
       {deliveryForm}
     </section>

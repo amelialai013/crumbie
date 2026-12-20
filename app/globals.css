@@ -10801,3 +10801,5 @@ table.admin-stack-table th.admin-emailed-col, table.admin-stack-table td.admin-e
   table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(2), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(2) { width: 44px !important; }
   table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(3), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(3) { padding-left: 12px !important; }
 }
+.admin-bulk-check { width: 16px; height: 16px; accent-color: #efcdaa; cursor: pointer; margin: 0; vertical-align: middle; }
+.admin-bulk-check:disabled { opacity: 0.35; cursor: not-allowed; }

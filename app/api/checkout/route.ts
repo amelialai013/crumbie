@@ -223,7 +223,7 @@ export async function POST(req: Request) {
 					currency: "aud",
 					unit_amount: Math.round(deliveryFee * 100),
 					tax_behavior: tax.enabled ? tax.taxBehavior : undefined,
-					product_data: { name: "Delivery", ...(delivery ? { description: `${delivery.name}, ${delivery.street}, ${delivery.suburb} VIC ${delivery.postcode}` } : {}), tax_code: tax.enabled ? tax.productTaxCode : undefined },
+					product_data: { name: deliveryOption.noun, ...(delivery ? { description: `${delivery.name}, ${delivery.street}, ${delivery.suburb} VIC ${delivery.postcode}` } : {}), tax_code: tax.enabled ? tax.productTaxCode : undefined },
 				},
 			});
 		}

@@ -204,6 +204,11 @@ export async function sendOrderEmail(email: { to: string; subject: string; messa
 	await sendTextEmail({ to: email.to, subject: email.subject, text: email.message, replyTo: enquiryMailbox, bcc: enquiryMailbox, signature: true });
 }
 
+export async function sendCustomOrderEmail(order: Order, to: string, subject: string, message: string) {
+	const values = { customerName: order.customer.name?.split(/\s+/)[0] || "there", orderNumber: order.id.slice(0, 8).toUpperCase() };
+	await sendOrderEmail({ to, subject: singleLine(renderTemplate(subject, values)), message: renderTemplate(message, values) });
+}
+
 function orderRecap(order: Order, currency: string, mixed = false) {
 	const money = new Intl.NumberFormat("en-AU", { style: "currency", currency });
 	const item = (line: Record<string, unknown>) => {
