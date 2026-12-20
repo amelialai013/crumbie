@@ -16,7 +16,8 @@ export async function POST(req: Request) {
 
 	try {
 		await sendOrderFulfilledEmail({ ...order, id: parsed.data.id, customer: { name: order.customer?.name ?? "", email: parsed.data.email } } as never, parsed.data.email);
-		const updated = { ...order, fulfilledEmailSentAt: new Date().toISOString() };
+		const now = new Date().toISOString();
+		const updated = { ...order, fulfilledEmailSentAt: now, completedAt: order.completedAt || now };
 		await setRecord("order", parsed.data.id, updated);
 		return NextResponse.json(updated);
 	} catch (error) {

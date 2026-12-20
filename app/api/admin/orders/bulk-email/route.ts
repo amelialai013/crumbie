@@ -37,7 +37,8 @@ export async function POST(req: Request) {
 			let updated: Order;
 			if (data.template === "fulfilled") {
 				await sendOrderFulfilledEmail(full, to);
-				updated = { ...order, fulfilledEmailSentAt: new Date().toISOString() };
+				const now = new Date().toISOString();
+				updated = { ...order, fulfilledEmailSentAt: now, completedAt: order.completedAt || now };
 			} else {
 				const subject = data.subject.replace(/[\r\n]+/g, " ");
 				await sendCustomOrderEmail(full, to, subject, data.message);
