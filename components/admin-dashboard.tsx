@@ -3712,6 +3712,9 @@ export default function AdminDashboard() {
     setManagedProducts(list);
   }
 
+  const moveProductRef = useRef(moveProduct);
+  moveProductRef.current = moveProduct;
+
   async function saveProductOrder() {
     const response = await fetch("/api/admin/products", {
       method: "PUT",
@@ -6526,29 +6529,31 @@ export default function AdminDashboard() {
                               onPointerDown={(event) => {
                                 if (event.pointerType === "mouse" && event.button !== 0) return;
                                 event.preventDefault();
+                                if (touchDragRef.current) return;
                                 touchDragRef.current = true;
-                                event.currentTarget.setPointerCapture(event.pointerId);
                                 setDraggedProduct(product.id);
-                              }}
-                              onPointerMove={(event) => {
-                                if (!touchDragRef.current) return;
-                                if (event.clientY < 80) window.scrollBy(0, -24);
-                                else if (event.clientY > window.innerHeight - 80) window.scrollBy(0, 24);
-                                const row = document
-                                  .elementFromPoint(event.clientX, event.clientY)
-                                  ?.closest<HTMLElement>("tr[data-product-id]");
-                                const targetId = row?.dataset.productId;
-                                if (targetId) moveProduct(product.id, targetId);
-                              }}
-                              onPointerUp={() => {
-                                if (!touchDragRef.current) return;
-                                touchDragRef.current = false;
-                                setDraggedProduct(null);
-                                void saveProductOrder();
-                              }}
-                              onPointerCancel={() => {
-                                touchDragRef.current = false;
-                                setDraggedProduct(null);
+                                const onMove = (move: PointerEvent) => {
+                                  if (move.clientY < 80) window.scrollBy(0, -24);
+                                  else if (move.clientY > window.innerHeight - 80) window.scrollBy(0, 24);
+                                  const row = document
+                                    .elementFromPoint(move.clientX, move.clientY)
+                                    ?.closest<HTMLElement>("tr[data-product-id]");
+                                  const targetId = row?.dataset.productId;
+                                  if (targetId) moveProductRef.current(product.id, targetId);
+                                };
+                                const finish = (save: boolean) => {
+                                  window.removeEventListener("pointermove", onMove);
+                                  window.removeEventListener("pointerup", onUp);
+                                  window.removeEventListener("pointercancel", onCancel);
+                                  touchDragRef.current = false;
+                                  setDraggedProduct(null);
+                                  if (save) void saveProductOrder();
+                                };
+                                const onUp = () => finish(true);
+                                const onCancel = () => finish(false);
+                                window.addEventListener("pointermove", onMove);
+                                window.addEventListener("pointerup", onUp);
+                                window.addEventListener("pointercancel", onCancel);
                               }}
                               onKeyDown={(event) => {
                                 const offset = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
