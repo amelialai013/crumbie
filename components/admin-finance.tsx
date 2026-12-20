@@ -196,8 +196,9 @@ export default function AdminFinance({ onNavigate, onDeleted }: { onNavigate?: (
             />
           </div>
         </div>
-        <button type="button" className="btn btn-light" disabled={busy === "sync" || !status.googleConnected} onClick={() => act("sync", { retry: true })}>
-          {busy === "sync" ? "Reading receipts…" : "Sync now"}
+        <button type="button" className={`btn btn-light${busy === "sync" ? " btn-loading" : ""}`} disabled={busy === "sync" || !status.googleConnected} onClick={() => act("sync", { retry: true })}>
+          {busy === "sync" && <span className="btn-spinner" aria-hidden="true" />}
+          Sync now
         </button>
       </div>
       {(!status.googleConnected || !status.squareConfigured || status.squareError) && <p className="fin-conn"><span>Finish connecting Google Drive and Square in Settings.</span></p>}
