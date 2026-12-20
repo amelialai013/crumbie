@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getImageProps } from "next/image";
 import NewsletterSignup from "@/components/newsletter-signup";
 import PromoBanner from "@/components/promo-banner";
-import { getCountdown, getHeroImage, getLanding, getPickupDates, getProducts, getPromo } from "@/lib/catalog-store";
+import { getCountdown, getGiftPage, getHeroImage, getLanding, getPickupDates, getProducts, getPromo } from "@/lib/catalog-store";
 import whiteLogo from "@/brand/latest-logos/new-text-logo/text-white.png";
 import whiteVerticalLogo from "@/brand/latest-logos/new-text-logo/white-vertical-logo.png";
 import FeatureHeroGate from "@/components/feature-hero-gate";
@@ -11,6 +11,7 @@ import HeroMedia from "@/components/hero-media";
 import HeroCountdown from "@/components/hero-countdown";
 import FeatureHeroTimer from "@/components/feature-hero-timer";
 import ProductCookieImage from "@/components/product-cookie-image";
+import { GiftCardTile } from "@/components/gift-card-buy";
 import SectionReveal from "@/components/section-reveal";
 import ReviewSpotlight from "@/components/review-spotlight";
 import { ALL_REVIEWS_URL, getGoogleReviews, REVIEW_URL } from "@/lib/google-reviews";
@@ -22,6 +23,7 @@ export default async function Home() {
   const allProducts = loadedProducts.map((product) => (isProductSoldOut(product, pickupDates) && !product.soldOut ? { ...product, soldOut: true } : product));
   const featured = promo ? allProducts.find((product) => product.id === promo.productId) : undefined;
   const products = (featured ? allProducts.filter((product) => product.id !== featured.id) : [...allProducts]).sort((a, b) => Number(!!a.soldOut) - Number(!!b.soldOut));
+  const giftImage = (await getGiftPage().catch(() => null))?.feature.image;
   const content = await getRecord<{ fields?: Record<string, string> }>("content", "homepage").catch(() => null);
   const f = content?.fields || {};
   const catalogHeading = f.catalogHeading && f.catalogHeading !== "Crumbs for every craving" ? f.catalogHeading : null;
@@ -73,6 +75,34 @@ export default async function Home() {
   const heroTag = heroSold ? <span className="fh-soldout" aria-hidden="true">Sold out</span> : null;
   const title = landing ? landing.promo.headline || landing.product.name : "";
   const blurb = landing ? landing.promo.blurb || landing.product.description : "";
+  const renderProduct = (product: (typeof products)[number]) => (
+    <Link className={`product-card${product.soldOut ? " is-sold-out" : ""}`} href={`/crumbs/${product.slug}`} key={product.id}>
+      <div className="relative product-card-render">
+        <ProductCookieImage
+          eager
+          image={productCardImage(product)}
+          photo={productCardIsPhoto(product)}
+          name={product.name}
+          variant={product.id === "product-seasonal" ? "biscoff" : "signature"}
+        />
+        {product.soldOut && <span className="product-card-soldout">Sold out</span>}
+      </div>
+      <div className="product-card-body">
+        <div className="product-card-heading">
+          <h2>{product.name}</h2>
+        </div>
+        <div className="product-card-footer">
+          <span className="price">Boxes from ${boxesFromPrice(product)}</span>
+          <span className="product-card-action">
+            Order now
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
+              <path d="m7 4.5 5.5 5.5L7 15.5" />
+            </svg>
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
   return (
     <>
       {landing && landing.promo.layout === "split" ? (
@@ -252,35 +282,9 @@ export default async function Home() {
               <PromoBanner promo={promo} product={featured} />
             </div>
           )}
-          <div className={`product-grid product-grid-${Math.min(4, products.length)}`}>
-            {products.map((product) => (
-              <Link className={`product-card${product.soldOut ? " is-sold-out" : ""}`} href={`/crumbs/${product.slug}`} key={product.id}>
-                <div className="relative product-card-render">
-                  <ProductCookieImage
-                    eager
-                    image={productCardImage(product)}
-                    photo={productCardIsPhoto(product)}
-                    name={product.name}
-                    variant={product.id === "product-seasonal" ? "biscoff" : "signature"}
-                  />
-                  {product.soldOut && <span className="product-card-soldout">Sold out</span>}
-                </div>
-                <div className="product-card-body">
-                  <div className="product-card-heading">
-                    <h2>{product.name}</h2>
-                  </div>
-                  <div className="product-card-footer">
-                    <span className="price">Boxes from ${boxesFromPrice(product)}</span>
-                    <span className="product-card-action">
-                      Order now
-                      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
-                        <path d="m7 4.5 5.5 5.5L7 15.5" />
-                      </svg>
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            ))}
+          <div className={`product-grid product-grid-${Math.min(4, products.length + 1)}`}>
+            {products.map(renderProduct)}
+            <GiftCardTile image={giftImage} />
           </div>
         </div>
       </SectionReveal>

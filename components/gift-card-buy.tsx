@@ -36,9 +36,9 @@ export function GiftCardTile({ image }: { image?: string }) {
 					<h2>Gift card</h2>
 				</div>
 				<div className="product-card-footer">
-					<span className="price">From $25</span>
+					<span className="price">From $10</span>
 					<span className="product-card-action">
-						Send one
+						Order now
 						<svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
 							<path d="m7 4.5 5.5 5.5L7 15.5" />
 						</svg>

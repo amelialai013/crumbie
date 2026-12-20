@@ -9909,7 +9909,7 @@ main > .section.admin-section > .shell { min-width: 0; }
 .gift-switch-note { margin: -10px 0 0; color: #c9ad94; font-size: .9rem; }
 @media (prefers-reduced-motion: reduce) { .gift-switch-thumb { transition: none; } }
 
-.cookie-catalog .gift-card-tile .product-card-render img.product-cookie-image-photo { object-fit: contain; }
+.cookie-catalog .gift-card-tile .product-card-render img.product-cookie-image-photo { object-fit: cover; }
 
 .gift-feature { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(40px, 6vw, 72px); align-items: center; margin-top: clamp(64px, 8vw, 112px); }
 .gift-feature-frame { position: relative; aspect-ratio: 1 / 1; border: 1px solid var(--line); border-radius: 32px; padding: 18px; }
@@ -10904,3 +10904,5 @@ table.admin-stack-table th.admin-emailed-col, table.admin-stack-table td.admin-e
 .co-group .co-items > li + li { margin-top: 16px; }
 .co-group-head .co-title { align-items: flex-start; }
 .co-group-head .co-title h2 { align-self: flex-start; margin-top: -3.5px; }
+
+.home-product-catalog .product-cookie-image.product-cookie-image-photo{-webkit-mask-image:none !important;mask-image:none !important}
