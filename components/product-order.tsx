@@ -138,7 +138,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
   function submit() {
     const date = pickupDates.find((item) => item.id === dateId);
     if (!date) return;
-    if (delivering && !postcodeOk) {
+    if (delivering && !postage && !postcodeOk) {
       setShowPostcodeError(true);
       document.getElementById("delivery-postcode-check")?.focus();
       return;
@@ -215,7 +215,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
             ))}
           </div>
         )}
-        {delivering && (
+        {delivering && !postage && (
           <div className={`field product-postcode${(postcodeFilled && !postcodeOk) || (showPostcodeError && !postcodeOk) ? " has-error" : ""}`}>
             <label htmlFor="delivery-postcode-check">{delivery.noun} postcode / suburb</label>
             <div className="co-suggest">
@@ -372,7 +372,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
       )}
       <div className="product-order-total" aria-live="polite">
         <strong>${Number.isInteger(orderTotal) ? orderTotal : orderTotal.toFixed(2)} <span>AUD</span></strong>
-        <button type="button" className="btn btn-dark" onClick={submit} disabled={soldOut || !dateId || (delivering && !chosenSlot)}>
+        <button type="button" className="btn btn-dark" onClick={submit} disabled={soldOut || !dateId || (delivering && !postage && !chosenSlot)}>
           {soldOut ? "Sold out" : "Add to cart"}
         </button>
       </div>

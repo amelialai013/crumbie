@@ -10883,3 +10883,5 @@ table.admin-stack-table th.admin-emailed-col, table.admin-stack-table td.admin-e
 }
 .admin-reply-modal .admin-bulk-body { padding-top: 24px !important; }
 .admin-product-table tr.is-dragging, .admin-product-table tr.is-dragging * { user-select: none; cursor: grabbing; }
+.premium-select.open { z-index: 1000 !important; }
+.premium-select-menu { z-index: 1000 !important; background: #1d1812 !important; }
