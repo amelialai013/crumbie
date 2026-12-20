@@ -4919,7 +4919,7 @@ export default function AdminDashboard() {
           const cookiesPerBox = (line: Line) => {
             const variant = managedProducts.find((item) => item.id === (line as { productId?: string }).productId)?.variants.find((item) => item.id === (line as { variantId?: string }).variantId);
             if (variant) return variant.quantity;
-            const match = /(\d+)/.exec(line.variantLabel ?? "");
+            const match = /(\d+)/.exec(line.variantLabel ?? "") ?? /box of (\d+)/i.exec(line.productName ?? "");
             return match ? Number(match[1]) : 0;
           };
           type Row = { boxes: Map<string, number>; cookies: number; unknown: boolean };

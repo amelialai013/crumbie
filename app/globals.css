@@ -10722,10 +10722,20 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 .admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) td, .admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) th { overflow-wrap: normal; word-break: normal; }
 .admin-production-count { white-space: nowrap; }
 .admin-production-total td { border-top: 1px solid var(--line, #4a433a); }
-.admin-production-orders { margin-left: 10px; font-size: .9rem; opacity: .6; }
+.admin-production-orders { display: inline-block; margin-left: 10px; padding: 3px 9px; border: 1px solid #c9ad94; border-radius: 999px; font-size: .68rem; font-weight: 500; letter-spacing: .08em; line-height: 1; text-transform: uppercase; vertical-align: middle; }
 @media (max-width: 760px) { .admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) { table-layout: auto; } .admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) th:nth-child(n) { width: auto; } }
 
 
 .admin-product-name .admin-soldout-name { text-decoration: line-through; text-decoration-thickness: 1px; opacity: .55; }
 .admin-product-name .admin-soldout-tag { margin-left: 6px; font-style: italic; font-weight: 400; color: var(--ink, #efcdaa); opacity: .85; }
 .admin-product-name .admin-soldout-tag::before { content: "— "; }
+@media (max-width: 760px) {
+  .admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; row-gap: 8px; align-items: start; padding: 14px 0; }
+  .admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) td { width: auto; padding: 0; border: 0; }
+  .admin-schedule-group .admin-stack-table.admin-production-table td:first-child { grid-column: 1 / -1; font-size: 1rem; }
+  .admin-schedule-group .admin-stack-table.admin-production-table td:first-child::before { display: none; }
+  .admin-schedule-group .admin-stack-table.admin-production-table td:last-child { text-align: right; }
+  .admin-schedule-group .admin-stack-table.admin-production-table td[data-label]:not(:first-child)::before { margin-bottom: 4px; font-size: .64rem; opacity: .7; }
+  .admin-schedule-group .admin-stack-table.admin-production-table .admin-production-total { border-bottom: 0; padding-bottom: 0; }
+  .admin-schedule-group .admin-production-orders { display: block; width: fit-content; margin: 12px 0 0; padding: 3px 9px; border: 1px solid #c9ad94; border-radius: 999px; color: #efcdaa; font-size: .68rem; font-weight: 500; letter-spacing: .08em; line-height: 1; text-transform: uppercase; opacity: 1; }
+}
