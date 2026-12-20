@@ -3547,9 +3547,10 @@ export default function AdminDashboard() {
   }
 
   const heroProductId = cardSettings?.promoEnabled === "true" ? cardSettings.promoProductId : "";
-  const orderedProducts = managedProducts.some((product) => product.id === heroProductId)
-    ? [...managedProducts.filter((product) => product.id === heroProductId), ...managedProducts.filter((product) => product.id !== heroProductId)]
-    : managedProducts;
+  const availableFirst = [...managedProducts].sort((a, b) => Number(!!a.soldOut) - Number(!!b.soldOut));
+  const orderedProducts = availableFirst.some((product) => product.id === heroProductId)
+    ? [...availableFirst.filter((product) => product.id === heroProductId), ...availableFirst.filter((product) => product.id !== heroProductId)]
+    : availableFirst;
 
   const [draggedProduct, setDraggedProduct] = useState<string | null>(null);
   const orderedProductsRef = useRef(orderedProducts);
@@ -3651,6 +3652,11 @@ export default function AdminDashboard() {
     }
     setManagedProducts((current) => current.map((item) => (item.id === product.id ? { ...item, soldOut: soldOut ? true : undefined } : item)));
     setProductStatus("");
+    fetch("/api/admin/products", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [...orderedProductsRef.current.map((item) => ({ ...item, soldOut: item.id === product.id ? soldOut : item.soldOut }))].sort((a, b) => Number(!!a.soldOut) - Number(!!b.soldOut)).map((item) => item.id) }),
+    });
     finishAdminAction(soldOut ? "Marked as sold out" : "Marked as available");
   }
 

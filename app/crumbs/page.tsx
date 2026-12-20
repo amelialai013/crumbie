@@ -16,7 +16,7 @@ export default async function Crumbs() {
   const custom = await getCustomOrderCopy();
   const gift = await getGiftPage();
   const featured = promo ? products.find((product) => product.id === promo.productId) : undefined;
-  const gridProducts = featured ? products.filter((product) => product.id !== featured.id) : products;
+  const gridProducts = (featured ? products.filter((product) => product.id !== featured.id) : products).sort((a, b) => Number(!!a.soldOut) - Number(!!b.soldOut));
   return (
     <>
       <section className="page-hero">

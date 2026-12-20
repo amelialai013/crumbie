@@ -21,7 +21,7 @@ export default async function Home() {
   // A product is sold out when flagged, or when none of its pickup windows are still open.
   const allProducts = loadedProducts.map((product) => (isProductSoldOut(product, pickupDates) && !product.soldOut ? { ...product, soldOut: true } : product));
   const featured = promo ? allProducts.find((product) => product.id === promo.productId) : undefined;
-  const products = featured ? allProducts.filter((product) => product.id !== featured.id) : allProducts;
+  const products = (featured ? allProducts.filter((product) => product.id !== featured.id) : [...allProducts]).sort((a, b) => Number(!!a.soldOut) - Number(!!b.soldOut));
   const content = await getRecord<{ fields?: Record<string, string> }>("content", "homepage").catch(() => null);
   const f = content?.fields || {};
   const catalogHeading = f.catalogHeading && f.catalogHeading !== "Crumbs for every craving" ? f.catalogHeading : null;
