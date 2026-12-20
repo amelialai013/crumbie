@@ -42,7 +42,7 @@ export async function POST(request: Request) {
 				"Content-Type": "application/json",
 			},
 			body: JSON.stringify({
-				model: "gpt-5-mini",
+				model: process.env.DESCRIPTION_MODEL || process.env.RECEIPT_MODEL || "gpt-5.4-mini",
 				messages: [{ role: "user", content: prompt }],
 			}),
 		});

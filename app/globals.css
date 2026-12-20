@@ -10739,3 +10739,6 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
   .admin-schedule-group .admin-stack-table.admin-production-table .admin-production-total { border-bottom: 0; padding-bottom: 0; }
   .admin-schedule-group .admin-production-orders { display: block; width: fit-content; margin: 12px 0 0; padding: 3px 9px; border: 1px solid #c9ad94; border-radius: 999px; color: #efcdaa; font-size: .68rem; font-weight: 500; letter-spacing: .08em; line-height: 1; text-transform: uppercase; opacity: 1; }
 }
+
+:is(.admin-product-form, .admin-confirm-modal, .admin-create-order, .admin-modal) .field > .admin-number-stepper > :is(.admin-price-wrap, input) { flex: 1 1 auto; min-width: 0; }
+:is(.admin-product-form, .admin-confirm-modal, .admin-create-order, .admin-modal) .field > .admin-number-stepper > .quantity-stepper-controls { flex: none; margin-left: auto; }
