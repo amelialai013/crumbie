@@ -10882,3 +10882,4 @@ table.admin-stack-table th.admin-emailed-col, table.admin-stack-table td.admin-e
   font-weight: 700 !important;
 }
 .admin-reply-modal .admin-bulk-body { padding-top: 24px !important; }
+.admin-product-table tr.is-dragging, .admin-product-table tr.is-dragging * { user-select: none; cursor: grabbing; }

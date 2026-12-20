@@ -67,3 +67,8 @@ export function productCardIsPhoto(product: Product) {
 export function productRotationImages(product: Product) {
   return product.images.length > 1 ? product.images.slice(PRODUCT_BIRDS_EYE_INDEX) : product.images;
 }
+
+export function boxesFromPrice(product: { variants: Array<{ quantity: number; price: number }> }) {
+	const boxes = product.variants.filter((variant) => variant.quantity > 1);
+	return Math.min(...(boxes.length ? boxes : product.variants).map((variant) => variant.price));
+}

@@ -5,7 +5,7 @@ import GiftCardBuy from "@/components/gift-card-buy";
 import HeroCarousel from "@/components/hero-carousel";
 import ProductCarousel from "@/components/product-carousel";
 import ProductCookieImage from "@/components/product-cookie-image";
-import { isProductSoldOut, productCardImage, productCardIsPhoto } from "@/lib/catalog";
+import { boxesFromPrice, isProductSoldOut, productCardImage, productCardIsPhoto } from "@/lib/catalog";
 import { getGiftPage, getPickupDates, getProducts } from "@/lib/catalog-store";
 import { absoluteUrl } from "@/lib/site";
 
@@ -49,7 +49,7 @@ export default async function GiftCardPage() {
                 <div className="product-carousel-body">
                   <div>
                     <h3>{other.name}</h3>
-                    <span>Boxes from ${other.variants[0].price}</span>
+                    <span>Boxes from ${boxesFromPrice(other)}</span>
                   </div>
                   <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5L6 12.5" /></svg>
                 </div>

@@ -1,4 +1,4 @@
-import { dateCloseTime, isProductSoldOut, productCardImage, productCardIsPhoto } from "@/lib/catalog";
+import { boxesFromPrice, dateCloseTime, isProductSoldOut, productCardImage, productCardIsPhoto } from "@/lib/catalog";
 import Link from "next/link";
 import { getImageProps } from "next/image";
 import NewsletterSignup from "@/components/newsletter-signup";
@@ -270,7 +270,7 @@ export default async function Home() {
                     <h2>{product.name}</h2>
                   </div>
                   <div className="product-card-footer">
-                    <span className="price">Boxes from ${product.variants[0].price}</span>
+                    <span className="price">Boxes from ${boxesFromPrice(product)}</span>
                     <span className="product-card-action">
                       Order now
                       <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">

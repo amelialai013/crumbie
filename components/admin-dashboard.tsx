@@ -6522,16 +6522,18 @@ export default function AdminDashboard() {
                             <button
                               className="admin-drag-handle"
                               type="button"
-                              draggable
                               aria-label={`Reorder ${product.name}. Use arrow keys to move.`}
                               onPointerDown={(event) => {
-                                if (event.pointerType === "mouse") return;
+                                if (event.pointerType === "mouse" && event.button !== 0) return;
+                                event.preventDefault();
                                 touchDragRef.current = true;
                                 event.currentTarget.setPointerCapture(event.pointerId);
                                 setDraggedProduct(product.id);
                               }}
                               onPointerMove={(event) => {
                                 if (!touchDragRef.current) return;
+                                if (event.clientY < 80) window.scrollBy(0, -24);
+                                else if (event.clientY > window.innerHeight - 80) window.scrollBy(0, 24);
                                 const row = document
                                   .elementFromPoint(event.clientX, event.clientY)
                                   ?.closest<HTMLElement>("tr[data-product-id]");
@@ -6547,21 +6549,6 @@ export default function AdminDashboard() {
                               onPointerCancel={() => {
                                 touchDragRef.current = false;
                                 setDraggedProduct(null);
-                              }}
-                              onDragStart={(event) => {
-                                if (touchDragRef.current) {
-                                  event.preventDefault();
-                                  return;
-                                }
-                                const row = event.currentTarget.closest("tr");
-                                if (row) event.dataTransfer.setDragImage(row, 24, row.offsetHeight / 2);
-                                event.dataTransfer.effectAllowed = "move";
-                                event.dataTransfer.setData("text/plain", product.id);
-                                setDraggedProduct(product.id);
-                              }}
-                              onDragEnd={() => {
-                                setDraggedProduct(null);
-                                void saveProductOrder();
                               }}
                               onKeyDown={(event) => {
                                 const offset = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;

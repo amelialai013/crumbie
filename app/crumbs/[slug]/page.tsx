@@ -1,4 +1,4 @@
-import { isProductSoldOut, productCardImage, productCardIsPhoto, productRotationImages } from "@/lib/catalog";
+import { boxesFromPrice, isProductSoldOut, productCardImage, productCardIsPhoto, productRotationImages } from "@/lib/catalog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -158,7 +158,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <div className="product-carousel-body">
                   <div>
                     <h3>{other.name}</h3>
-                    <span>Boxes from ${other.variants[0].price}</span>
+                    <span>Boxes from ${boxesFromPrice(other)}</span>
                   </div>
                   <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5L6 12.5" /></svg>
                 </div>
