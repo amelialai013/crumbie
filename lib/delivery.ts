@@ -69,7 +69,7 @@ export function deliveryFrom(fields: Record<string, string> | undefined, slots: 
 		fee: money(fields?.deliveryFee) ?? 10,
 		pickupFee: money(fields?.pickupFee) ?? 0,
 		freeOver: money(fields?.deliveryFreeOver),
-		postcodes: fields?.deliveryPostcodes?.trim() || defaultDeliveryPostcodes,
+		postcodes: fields?.deliveryPostcodes?.trim() || (postage ? "0200-9999" : defaultDeliveryPostcodes),
 		radiusKm,
 		slots,
 		info: infoTemplate.replaceAll("{km}", radiusKm),

@@ -1289,7 +1289,7 @@ function DeliverySettings({
       deliveryFee: option.fee.toFixed(2),
       pickupFee: option.pickupFee ? option.pickupFee.toFixed(2) : "",
       deliveryFreeOver: option.freeOver === null ? "" : option.freeOver.toFixed(2),
-      deliveryPostcodes: option.postcodes,
+      deliveryPostcodes: option.mode === "postage" && !initial.deliveryPostcodes?.trim() ? "" : option.postcodes,
       deliveryRadiusKm: option.radiusKm,
       pickupTitle: initial.pickupTitle ?? "",
       pickupDescription: option.pickupDescription.replace(/^\s*(free|\$\s*\d+(\.\d+)?)\s*[•·\-–—:]?\s*/i, "").trim(),
@@ -1427,7 +1427,7 @@ function DeliverySettings({
             </div>}
             <div className="field">
               <label htmlFor="delivery-postcodes">{Noun} postcodes</label>
-              <textarea id="delivery-postcodes" placeholder="Enter postcodes or ranges, separated by commas (e.g. 3000-3099, 3121)" className="admin-textarea-lines" style={{ "--lines": Math.max(2, Math.ceil(fields.deliveryPostcodes.length / 48)) } as React.CSSProperties} value={fields.deliveryPostcodes} onChange={(event) => { setRadius(""); setFields({ ...fields, deliveryRadiusKm: "", deliveryPostcodes: event.target.value }); }} />
+              <textarea id="delivery-postcodes" placeholder={postage ? "Leave blank to post anywhere in Australia, or enter postcodes or ranges (e.g. 3000-3099, 3121)" : "Enter postcodes or ranges, separated by commas (e.g. 3000-3099, 3121)"} className="admin-textarea-lines" style={{ "--lines": Math.max(2, Math.ceil(fields.deliveryPostcodes.length / 48)) } as React.CSSProperties} value={fields.deliveryPostcodes} onChange={(event) => { setRadius(""); setFields({ ...fields, deliveryRadiusKm: "", deliveryPostcodes: event.target.value }); }} />
             </div>
             
           </>
@@ -6865,11 +6865,6 @@ export default function AdminDashboard() {
               );
             })()}
             </div>
-            {deliveryTab && cardSettings && (
-              <AdminAccordion title="Delivery settings">
-                <DeliverySettings begin={beginAdminAction} finish={finishAdminAction} initial={cardSettings} onSaved={(next) => setCardSettings((current) => (current ? { ...current, ...next } : current))} />
-              </AdminAccordion>
-            )}
           </>
         )}
         {tab === "email templates" && !emailTemplateKey && (
@@ -6971,6 +6966,7 @@ export default function AdminDashboard() {
                         <CardSettings part="banner" begin={beginAdminAction} finish={finishAdminAction} initial={cardSettings} />
                       </Fragment>,
                     ],
+                    ["Delivery", <DeliverySettings key="delivery" begin={beginAdminAction} finish={finishAdminAction} initial={cardSettings} onSaved={(next) => setCardSettings((current) => (current ? { ...current, ...next } : current))} />],
                     ["Gift card", <CardSettings key="gift" part="gift" begin={beginAdminAction} finish={finishAdminAction} initial={cardSettings} />],
                     ["Checkout", <MessageSettings key="checkout" begin={beginAdminAction} finish={finishAdminAction} initial={cardSettings} />],
                     ["Google listing", <CardSettings key="google" part="search" begin={beginAdminAction} finish={finishAdminAction} initial={cardSettings} />],
