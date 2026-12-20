@@ -7,7 +7,7 @@ import { PRODUCT_IMAGE_COUNT, productSlugFromName } from "@/lib/catalog";
 
 export const maxDuration = 300;
 
-const MAX_REFERENCE_IMAGES = 5;
+const MAX_REFERENCE_IMAGES = 10;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_GENERATED_IMAGES = PRODUCT_IMAGE_COUNT;
 
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
 		)
 	) {
 		return NextResponse.json(
-			{ error: "Use up to five image files, each under 10MB" },
+			{ error: "Use up to ten image files, each under 10MB" },
 			{ status: 400 },
 		);
 	}

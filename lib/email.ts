@@ -69,6 +69,14 @@ Pickup address: {{pickupAddress}}
 Please arrive during your pickup window so we can hand over your box while it is fresh.
 
 Club Crumbie`,
+	fulfilledSubject: "Your Club Crumbie order has been fulfilled",
+	fulfilledBody: `Hi {{customerName}},
+
+Your Club Crumbie order {{orderNumber}} has been fulfilled. Thank you so much for ordering with us, we hope you love every crumb.
+
+Want to stay up to date with our next collections? Subscribe to our newsletter: https://clubcrumbie.com/#newsletter
+
+Club Crumbie`,
 	enquirySubject: "New Club Crumbie enquiry from {{customerName}}",
 	enquiryBody: `A new enquiry has been submitted through the Club Crumbie Contact Us form.
 
@@ -316,6 +324,18 @@ export async function sendPickupReminder(order: Order, slot: { date: string; win
 		subject: renderTemplate(templates.pickupReminderSubject || defaultTemplates.pickupReminderSubject, values),
 		text: mergePickupWindow(renderTemplate(withPickupAddress(templates.pickupReminderBody || defaultTemplates.pickupReminderBody), values)),
 		replyTo: enquiryMailbox,
+	});
+}
+
+export async function sendOrderFulfilledEmail(order: Order, to: string) {
+	const templates = await contentFields("email templates").catch(() => ({}) as Record<string, string>);
+	const values = { customerName: order.customer.name?.split(/\s+/)[0] || "there", orderNumber: order.id.slice(0, 8).toUpperCase() };
+	await sendTextEmail({
+		to,
+		subject: singleLine(renderTemplate(templates.fulfilledSubject || defaultTemplates.fulfilledSubject, values)),
+		text: renderTemplate(templates.fulfilledBody || defaultTemplates.fulfilledBody, values),
+		replyTo: enquiryMailbox,
+		signature: true,
 	});
 }
 

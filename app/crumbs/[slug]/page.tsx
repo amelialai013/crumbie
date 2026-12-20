@@ -49,7 +49,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   }
   if (!product) notFound();
   const card = cardForProduct(defaultCard, promo, product.id);
-  const otherProducts = products.filter((item) => item.id !== product.id);
+  const otherProducts = products.filter((item) => item.id !== product.id).sort((a, b) => Number(isProductSoldOut(a, pickupDates)) - Number(isProductSoldOut(b, pickupDates)));
   const galleryImages = sharedGallery.length > 0 ? sharedGallery : product.galleryImages || [];
 
   const productJsonLd = {

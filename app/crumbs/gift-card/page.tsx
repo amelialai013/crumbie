@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 export default async function GiftCardPage() {
   await connection();
   const [{ intro, images, physicalFee }, products, pickupDates] = await Promise.all([getGiftPage(), getProducts(), getPickupDates()]);
-  const otherProducts = products;
+  const otherProducts = [...products].sort((a, b) => Number(isProductSoldOut(a, pickupDates)) - Number(isProductSoldOut(b, pickupDates)));
   return (
     <section className="section section-warm product-detail-section">
       <nav className="shell breadcrumb" aria-label="Breadcrumb">

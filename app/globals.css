@@ -10752,3 +10752,23 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
   .admin-order-modal .admin-sent-table td + td { margin-top: 4px; opacity: .75; }
 }
 .admin-dmy-cal button:disabled { opacity: .3; cursor: not-allowed; pointer-events: none; }
+
+.admin-product-form .admin-custom-serving { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.admin-product-form .admin-custom-serving > .field { grid-column: auto; min-width: 0; }
+@media (min-width: 981px) {
+  .admin-product-form-grid > .field:nth-child(n + 5) { grid-column: 1 / -1; }
+}
+
+.admin-product-form .admin-custom-serving { gap: 20px 16px; }
+@media (max-width: 760px) {
+  .admin-product-form .admin-custom-serving { grid-template-columns: minmax(0, 1fr); row-gap: 20px; }
+}
+
+@media (min-width: 641px) {
+  .admin-product-form .admin-product-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-product-form .admin-product-form-grid > .field { grid-column: 1 / -1; }
+  .admin-product-form .admin-product-form-grid > .field:nth-child(n + 2):nth-child(-n + 5) { grid-column: auto; }
+}
+@media (min-width: 981px) {
+  .admin-product-form .admin-product-form-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

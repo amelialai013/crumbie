@@ -66,6 +66,7 @@ type Order = {
   deliveredAt?: string | null;
   postageDate?: string;
   postageFee?: number;
+  fulfilledEmailSentAt?: string;
   invoice?: { number: string; to: string; sentAt: string; due?: string };
   invoices?: { number: string; to: string; sentAt: string }[];
   emails?: Array<{ subject: string; message: string; sentAt: string }>;
@@ -404,6 +405,7 @@ const pageContentModules: [string, string][] = [
 const emailTemplates: EmailTemplate[] = [
   { key: "confirmation", name: "Order confirmation", description: "Sent immediately after a successful order.", subjectField: "confirmationSubject", bodyField: "confirmationBody" },
   { key: "pickupReminder", name: "Pickup reminder", description: "Sent automatically 48 hours before the pickup window, with date, time, and collection information.", subjectField: "pickupReminderSubject", bodyField: "pickupReminderBody" },
+  { key: "fulfilled", name: "Order fulfilled", description: "Sent manually from an order\u2019s menu (Send fulfilled email) to let the customer know their order is done. Use {{customerName}} and {{orderNumber}}.", subjectField: "fulfilledSubject", bodyField: "fulfilledBody" },
   { key: "enquiryNotification", name: "Enquiry notification", description: "Sent when a customer submits the Contact Us form.", subjectField: "enquirySubject", bodyField: "enquiryBody" },
   { key: "invoice", name: "Invoice email", description: "Sent with the PDF invoice when you send an invoice from an order. Use {{customerName}}, {{invoiceNumber}}, {{orderTotal}} and {{dueDate}}.", subjectField: "invoiceSubject", bodyField: "invoiceBody" },
   { key: "gift", name: "Gift card email", description: "Sent when someone buys a gift card. Use {{senderName}}, {{recipientName}}, {{amount}} and {{greeting}}. The photo, code and message are added automatically.", subjectField: "giftSubject", bodyField: "giftBody" },
@@ -592,6 +594,8 @@ const contentModules: Record<string, ContentModule> = {
       { key: "confirmationBody", label: "Body copy", maxLength: 3000, multiline: true },
       { key: "pickupReminderSubject", label: "Subject", maxLength: 140 },
       { key: "pickupReminderBody", label: "Body copy", maxLength: 3000, multiline: true },
+      { key: "fulfilledSubject", label: "Subject", maxLength: 140 },
+      { key: "fulfilledBody", label: "Body copy", maxLength: 3000, multiline: true },
       { key: "enquirySubject", label: "Subject", maxLength: 140 },
       { key: "enquiryBody", label: "Body copy", maxLength: 3000, multiline: true },
       { key: "invoiceSubject", label: "Subject", maxLength: 140 },
@@ -646,6 +650,14 @@ Pickup address: {{pickupAddress}}
 Please arrive during your pickup window so we can hand over your box while it is fresh.
 
 See you soon,
+Club Crumbie`,
+        fulfilledSubject: "Your Club Crumbie order has been fulfilled",
+        fulfilledBody: `Hi {{customerName}},
+
+Your Club Crumbie order {{orderNumber}} has been fulfilled. Thank you so much for ordering with us, we hope you love every crumb.
+
+Want to stay up to date with our next collections? Subscribe to our newsletter: https://clubcrumbie.com/#newsletter
+
 Club Crumbie`,
         enquirySubject: "New Club Crumbie enquiry from {{customerName}}",
         enquiryBody: `A new enquiry has been submitted through the Club Crumbie Contact Us form.
@@ -2495,6 +2507,10 @@ export default function AdminDashboard() {
   const [viewOrderId, setViewOrderId] = useState<string | null>(null);
   const [orderMenuId, setOrderMenuId] = useState<string | null>(null);
   const [invoicingOrderId, setInvoicingOrderId] = useState<string | null>(null);
+  const [fulfilledOrder, setFulfilledOrder] = useState<Order | null>(null);
+  const [fulfilledEmail, setFulfilledEmail] = useState("");
+  const [fulfilledError, setFulfilledError] = useState("");
+  const [fulfilledSending, setFulfilledSending] = useState(false);
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
   const [invoiceEmail, setInvoiceEmail] = useState("");
   const [invoiceDue, setInvoiceDue] = useState("");
@@ -2559,9 +2575,12 @@ export default function AdminDashboard() {
     description: "",
     ingredients: defaultProductIngredients,
     allergens: defaultProductAllergens,
+    price1: "",
     price4: "",
     price6: "",
     price12: "",
+    customQty: "",
+    customPrice: "",
   });
   const [productImages, setProductImages] = useState<string[]>([]);
   const [galleryImages, setGalleryImages] = useState<string[]>([]);
@@ -2917,6 +2936,40 @@ export default function AdminDashboard() {
     );
     if (viewingEnquiryId === enquiry.id) setViewingEnquiryId(null);
     finishAdminAction("Enquiry deleted");
+  }
+
+  function openFulfilled(order: Order) {
+    setOrderMenuId(null);
+    setFulfilledEmail(order.customer?.email || "");
+    setFulfilledError("");
+    setFulfilledOrder(order);
+  }
+
+  async function sendFulfilled(event: React.FormEvent) {
+    event.preventDefault();
+    const order = fulfilledOrder;
+    if (!order?.id) return;
+    const email = fulfilledEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setFulfilledError("Enter a valid email address.");
+      return;
+    }
+    setFulfilledError("");
+    setFulfilledSending(true);
+    const response = await fetch("/api/admin/orders/fulfilled", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: order.id, email }),
+    }).catch(() => null);
+    setFulfilledSending(false);
+    if (!response?.ok) {
+      setFulfilledError((await response?.json().catch(() => null))?.error || "Unable to send the email. Please try again.");
+      return;
+    }
+    setFulfilledOrder(null);
+    const updated = (await response.json()) as Order;
+    setData((current) => (current ? { ...current, orders: (current.orders as Order[]).map((item) => (item.id === updated.id ? updated : item)) } : current));
+    finishAdminAction(`Fulfilled email sent to ${email}`);
   }
 
   function openInvoice(order: Order) {
@@ -3421,8 +3474,15 @@ export default function AdminDashboard() {
       fieldErrors.allergens = "Enter allergen information";
     // A box size with no price isn't offered on the storefront.
     const hasPrice = (value: string) => value.trim() !== "" && Number(value) > 0;
-    if (!hasPrice(newProduct.price4) && !hasPrice(newProduct.price6) && !hasPrice(newProduct.price12))
-      fieldErrors.price4 = "Enter a price for at least one box size";
+    const customQty = Math.floor(Number(newProduct.customQty));
+    const hasCustom = newProduct.customQty.trim() !== "" || newProduct.customPrice.trim() !== "";
+    if (hasCustom) {
+      if (!(customQty >= 1 && customQty <= 99)) fieldErrors.customQty = "Enter a box size from 1 to 99";
+      else if ([1, 4, 6, 12].includes(customQty)) fieldErrors.customQty = "That size already exists above";
+      if (!hasPrice(newProduct.customPrice)) fieldErrors.customPrice = "Enter a price";
+    }
+    if (!hasPrice(newProduct.price1) && !hasPrice(newProduct.price4) && !hasPrice(newProduct.price6) && !hasPrice(newProduct.price12) && !hasCustom)
+      fieldErrors.price1 = "Enter a price for at least one box size";
     setProductFieldErrors(fieldErrors);
     if (Object.keys(fieldErrors).length > 0) return;
     const wasEditing = Boolean(editingProductId);
@@ -3446,6 +3506,9 @@ export default function AdminDashboard() {
       heroImages,
       cardImage: cardImage || undefined,
       variants: [
+        ...(hasPrice(newProduct.price1)
+          ? [{ id: `${slug}-1`, label: "Single serve", quantity: 1, price: Number(newProduct.price1) }]
+          : []),
         ...(hasPrice(newProduct.price4)
           ? [{ id: `${slug}-4`, label: "Box of 4", quantity: 4, price: Number(newProduct.price4) }]
           : []),
@@ -3455,7 +3518,10 @@ export default function AdminDashboard() {
         ...(hasPrice(newProduct.price12)
           ? [{ id: `${slug}-12`, label: "Box of 12", quantity: 12, price: Number(newProduct.price12) }]
           : []),
-      ],
+        ...(hasCustom
+          ? [{ id: `${slug}-${customQty}`, label: `Box of ${customQty}`, quantity: customQty, price: Number(newProduct.customPrice) }]
+          : []),
+      ].sort((a, b) => a.quantity - b.quantity),
     };
     formData.set("product", JSON.stringify(product));
     for (const file of await compressReferenceImages(galleryFiles)) formData.append("galleryFiles", file);
@@ -3483,9 +3549,12 @@ export default function AdminDashboard() {
       description: "",
       ingredients: defaultProductIngredients,
       allergens: defaultProductAllergens,
+      price1: "",
       price4: "",
       price6: "",
       price12: "",
+      customQty: "",
+      customPrice: "",
     });
     setEditingProductId(null);
     setProductImages([]);
@@ -3500,14 +3569,18 @@ export default function AdminDashboard() {
   }
 
   function editProduct(product: Product) {
+    const customVariant = product.variants.find((variant) => ![1, 4, 6, 12].includes(variant.quantity));
     const productForm = {
       name: product.name,
       description: product.description,
       ingredients: product.ingredients,
       allergens: product.allergens,
+      price1: formatPriceInput(String(product.variants.find((variant) => variant.quantity === 1)?.price || "")),
       price4: formatPriceInput(String(product.variants.find((variant) => variant.quantity === 4)?.price || "")),
       price6: formatPriceInput(String(product.variants.find((variant) => variant.quantity === 6)?.price || "")),
       price12: formatPriceInput(String(product.variants.find((variant) => variant.quantity === 12)?.price || "")),
+      customQty: String(customVariant?.quantity ?? ""),
+      customPrice: formatPriceInput(String(customVariant?.price || "")),
     };
     setEditingProductId(product.id);
     setProductFieldErrors({});
@@ -3531,7 +3604,7 @@ export default function AdminDashboard() {
   function startNewProduct() {
     setEditingProductId(null);
     setProductFieldErrors({});
-    setNewProduct({ name: "", description: "", ingredients: defaultProductIngredients, allergens: defaultProductAllergens, price4: "", price6: "", price12: "" });
+    setNewProduct({ name: "", description: "", ingredients: defaultProductIngredients, allergens: defaultProductAllergens, price1: "", price4: "", price6: "", price12: "", customQty: "", customPrice: "" });
     setProductImages([]);
     setGalleryImages([]);
     setGalleryFiles([]);
@@ -3552,6 +3625,13 @@ export default function AdminDashboard() {
     ? [...availableFirst.filter((product) => product.id === heroProductId), ...availableFirst.filter((product) => product.id !== heroProductId)]
     : availableFirst;
 
+  const sizeColumns = [
+    { key: 1, label: "Single" },
+    { key: 4, label: "Four" },
+    { key: 6, label: "Six" },
+    { key: 12, label: "Twelve" },
+    { key: "custom", label: "Custom" },
+  ].filter((column) => orderedProducts.some((product) => product.variants.some((variant) => (column.key === "custom" ? ![1, 4, 6, 12].includes(variant.quantity) : variant.quantity === column.key))));
   const [draggedProduct, setDraggedProduct] = useState<string | null>(null);
   const orderedProductsRef = useRef(orderedProducts);
   orderedProductsRef.current = orderedProducts;
@@ -3660,7 +3740,7 @@ export default function AdminDashboard() {
     finishAdminAction(soldOut ? "Marked as sold out" : "Marked as available");
   }
 
-  function adjustProductPrice(field: "price4" | "price6" | "price12", amount: number) {
+  function adjustProductPrice(field: "price1" | "price4" | "price6" | "price12", amount: number) {
     const current = Number(newProduct[field]) || 0;
     setNewProduct({
       ...newProduct,
@@ -3676,10 +3756,10 @@ export default function AdminDashboard() {
 
   function setReferenceImages(files: File[]) {
     const images = files.filter((file) => file.type.startsWith("image/"));
-    const selected = images.slice(0, 5);
+    const selected = images.slice(0, 10);
     setReferenceImageFiles(selected);
-    if (files.length > 5) {
-      setGenerationStatus("Use up to five reference photos.");
+    if (files.length > 10) {
+      setGenerationStatus("Use up to ten reference photos.");
     } else if (files.length !== images.length) {
       setGenerationStatus("Only image files can be used as reference photos.");
     } else {
@@ -4181,6 +4261,26 @@ export default function AdminDashboard() {
                 >
                   {sendingReply && <span className="btn-spinner" aria-hidden="true" />}
                   Send reply
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+        {fulfilledOrder && (
+          <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !fulfilledSending) setFulfilledOrder(null); }}>
+            <form aria-labelledby="fulfilled-title" aria-modal="true" className="admin-confirm-modal" role="dialog" onSubmit={sendFulfilled} noValidate>
+              <h2 id="fulfilled-title">{fulfilledOrder.fulfilledEmailSentAt ? "Resend fulfilled email" : "Send fulfilled email"}</h2>
+              <p>Lets the customer know their order has been fulfilled, using your Order fulfilled email template.</p>
+              <label className="field">
+                <span>Email to send to</span>
+                <input type="email" autoFocus autoComplete="off" placeholder="name@example.com" maxLength={200} value={fulfilledEmail} onChange={(event) => setFulfilledEmail(event.target.value)} disabled={fulfilledSending} />
+              </label>
+              {fulfilledError && <p className="admin-reply-error" role="alert">{fulfilledError}</p>}
+              <div className="admin-confirm-actions">
+                <button className="btn btn-light" type="button" onClick={() => setFulfilledOrder(null)} disabled={fulfilledSending}>Cancel</button>
+                <button className={`btn btn-dark admin-confirm-danger${fulfilledSending ? " btn-loading" : ""}`} type="submit" disabled={fulfilledSending}>
+                  {fulfilledSending && <span className="btn-spinner" aria-hidden="true" />}
+                  Send email
                 </button>
               </div>
             </form>
@@ -4899,6 +4999,7 @@ export default function AdminDashboard() {
 {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
+{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend fulfilled email" : "Send fulfilled email"}</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
 {order.invoice && order.paidAt && <button role="menuitem" type="button" onClick={() => markPaid(order, false)}>Mark as unpaid</button>}
@@ -5104,6 +5205,7 @@ export default function AdminDashboard() {
 {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
+{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend fulfilled email" : "Send fulfilled email"}</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
 {order.invoice && order.paidAt && <button role="menuitem" type="button" onClick={() => markPaid(order, false)}>Mark as unpaid</button>}
@@ -5237,6 +5339,7 @@ export default function AdminDashboard() {
                                       {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
+{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend fulfilled email" : "Send fulfilled email"}</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
 {order.invoice && order.paidAt && <button role="menuitem" type="button" onClick={() => markPaid(order, false)}>Mark as unpaid</button>}
@@ -5328,6 +5431,7 @@ export default function AdminDashboard() {
                                       {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
+{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend fulfilled email" : "Send fulfilled email"}</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
 {order.invoice && order.paidAt && <button role="menuitem" type="button" onClick={() => markPaid(order, false)}>Mark as unpaid</button>}
@@ -5647,6 +5751,46 @@ export default function AdminDashboard() {
                     <p className="field-error" role="alert">{productFieldErrors.name}</p>
                   )}
                 </div>
+                <div className={`field${productFieldErrors.price1 ? " has-error" : ""}`}>
+                  <label htmlFor="product-price-1">Single serve price</label>
+                  <div className="quantity-stepper admin-number-stepper">
+                    <div className="admin-price-wrap">
+                    {newProduct.price1.trim() && <span className="admin-price-prefix" aria-hidden="true">$</span>}
+                    <input
+                      id="product-price-1"
+                      inputMode="decimal"
+                      maxLength={8}
+                      value={newProduct.price1}
+                      onChange={(event) => setNewProduct({ ...newProduct, price1: cleanPriceInput(event.target.value) })}
+                      onBlur={() => setNewProduct({ ...newProduct, price1: formatPriceInput(newProduct.price1) })}
+                    />
+                    </div>
+                    <div className="quantity-stepper-controls">
+                      <button
+                        type="button"
+                        onClick={() => adjustProductPrice("price1", -1)}
+                        disabled={Number(newProduct.price1) <= 0}
+                        aria-label="Decrease single serve price"
+                      >
+                        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                          <path d="M3 8h10" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => adjustProductPrice("price1", 1)}
+                        aria-label="Increase single serve price"
+                      >
+                        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none">
+                          <path d="M8 3v10M3 8h10" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                  {productFieldErrors.price1 && (
+                    <p className="field-error" role="alert">{productFieldErrors.price1}</p>
+                  )}
+                </div>
                 <div className={`field${productFieldErrors.price4 ? " has-error" : ""}`}>
                   <label htmlFor="product-price-4">Box of 4 price</label>
                   <div className="quantity-stepper admin-number-stepper">
@@ -5767,6 +5911,33 @@ export default function AdminDashboard() {
                     <p className="field-error" role="alert">{productFieldErrors.price12}</p>
                   )}
                 </div>
+                <div className="admin-custom-serving">
+                <div className={`field${productFieldErrors.customQty ? " has-error" : ""}`}>
+                  <label htmlFor="product-custom-qty">Custom box size</label>
+                  <input
+                    id="product-custom-qty"
+                    inputMode="numeric"
+                    maxLength={2}
+                    placeholder="e.g. 2"
+                    value={newProduct.customQty}
+                    onChange={(event) => setNewProduct({ ...newProduct, customQty: event.target.value.replace(/\D/g, "") })}
+                  />
+                  {productFieldErrors.customQty && <p className="field-error" role="alert">{productFieldErrors.customQty}</p>}
+                </div>
+                <div className={`field${productFieldErrors.customPrice ? " has-error" : ""}`}>
+                  <label htmlFor="product-custom-price">Custom box price</label>
+                  <input
+                    id="product-custom-price"
+                    inputMode="decimal"
+                    maxLength={8}
+                    placeholder="$0.00"
+                    value={newProduct.customPrice}
+                    onChange={(event) => setNewProduct({ ...newProduct, customPrice: cleanPriceInput(event.target.value) })}
+                    onBlur={() => setNewProduct({ ...newProduct, customPrice: formatPriceInput(newProduct.customPrice) })}
+                  />
+                  {productFieldErrors.customPrice && <p className="field-error" role="alert">{productFieldErrors.customPrice}</p>}
+                </div>
+                </div>
                 <div className={`field${productFieldErrors.description ? " has-error" : ""}`}>
                   <label htmlFor="product-description">Description</label>
                   <textarea
@@ -5840,16 +6011,22 @@ export default function AdminDashboard() {
                 </div>
                 <fieldset className="admin-image-generator">
                   <legend>Product imagery</legend>
-                  <AdminSwitch
-                    checked={!hideGallery}
-                    onChange={(checked) => setHideGallery(!checked)}
-                    label="Show the photo gallery section on this product page"
-                  />
-                  <AdminSwitch
-                    checked={heroMode === "carousel"}
-                    onChange={(checked) => setHeroMode(checked ? "carousel" : "cookie")}
-                    label="Use a photo carousel instead of the 3D cookie"
-                  />
+                  <div className="field">
+                    <label id="product-imagery-label">Product page imagery</label>
+                    <PremiumSelect
+                      labelId="product-imagery-label"
+                      value={heroMode}
+                      options={[
+                        { value: "cookie", label: "3D cookie" },
+                        { value: "carousel", label: "Photo carousel" },
+                      ]}
+                      placeholder="Choose a layout"
+                      onChange={(value) => {
+                        setHeroMode(value === "carousel" ? "carousel" : "cookie");
+                        setHideGallery(value === "carousel");
+                      }}
+                    />
+                  </div>
                   {heroMode === "carousel" && (
                     <div className="admin-hero-carousel-panel">
                       <p>Upload photos to show as a swipeable carousel on this product page in place of the 3D cookie. The first photo appears first, and you can reorder or remove photos below.</p>
@@ -5972,7 +6149,7 @@ export default function AdminDashboard() {
                   )}
                   {heroMode === "cookie" && (<>
                   <p>
-                    Add up to five reference photos and generate the complete
+                    Add up to ten reference photos and generate the complete
                     storefront image set. OpenAI automatically creates a
                     side-profile image, like the Signature Crumbie, as the
                     storefront cover; any additional images, opening bird’s-eye, become the
@@ -6096,7 +6273,7 @@ export default function AdminDashboard() {
                       onClick={generateProductImage}
                     >
                       <span className="admin-generate-label">
-                        Generate {generatedImageCount} image{generatedImageCount === 1 ? "" : "s"} with OpenAI
+                        Generate
                       </span>
                     </button>
                   )}
@@ -6170,9 +6347,9 @@ export default function AdminDashboard() {
               <thead>
                 <tr>
                   <th>Product</th>
-                  <th className="admin-product-price">Four</th>
-                  <th className="admin-product-price">Six</th>
-                  <th className="admin-product-price">Twelve</th>
+                  {sizeColumns.map((column) => (
+                    <th className="admin-product-price" key={column.key}>{column.label}</th>
+                  ))}
                   <th className="admin-table-action">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -6277,17 +6454,13 @@ export default function AdminDashboard() {
                           </div>
                         </div>
                       </td>
-                      {[4, 6, 12].map((quantity) => {
-                        const variant = product.variants.find(
-                          (item) => item.quantity === quantity,
+                      {sizeColumns.map((column) => {
+                        const variant = product.variants.find((item) =>
+                          column.key === "custom" ? ![1, 4, 6, 12].includes(item.quantity) : item.quantity === column.key,
                         );
                         return (
-                          <td
-                            className="admin-product-price"
-                            data-label={quantity === 4 ? "Four" : quantity === 6 ? "Six" : "Twelve"}
-                            key={quantity}
-                          >
-                            {variant ? `$${variant.price}` : "—"}
+                          <td className="admin-product-price" data-label={column.label} key={column.key}>
+                            {variant ? (column.key === "custom" ? `${variant.quantity} · $${variant.price}` : `$${variant.price}`) : "—"}
                           </td>
                         );
                       })}
