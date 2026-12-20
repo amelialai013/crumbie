@@ -10803,3 +10803,5 @@ table.admin-stack-table th.admin-emailed-col, table.admin-stack-table td.admin-e
 }
 .admin-bulk-check { width: 16px; height: 16px; accent-color: #efcdaa; cursor: pointer; margin: 0; vertical-align: middle; }
 .admin-bulk-check:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.crumbs-catalog .gift-feature { margin-top: clamp(140px, 17vw, 240px); margin-bottom: clamp(140px, 17vw, 240px); }
