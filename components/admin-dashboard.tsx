@@ -2629,9 +2629,10 @@ export default function AdminDashboard() {
   const [productImages, setProductImages] = useState<string[]>([]);
   const [galleryImages, setGalleryImages] = useState<string[]>([]);
   const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
-  const [heroMode, setHeroMode] = useState<"cookie" | "carousel">("cookie");
+  const [heroMode, setHeroMode] = useState<"cookie" | "carousel" | "dimensions">("cookie");
   const [hideGallery, setHideGallery] = useState(false);
   const [heroImages, setHeroImages] = useState<string[]>([]);
+  const [heroWeight, setHeroWeight] = useState("");
   const [heroFiles, setHeroFiles] = useState<File[]>([]);
   const [heroDragActive, setHeroDragActive] = useState(false);
   const [cardImage, setCardImage] = useState("");
@@ -2671,7 +2672,7 @@ export default function AdminDashboard() {
   const [savedProduct, setSavedProduct] = useState<string | null>(null);
   const contentChanged = JSON.stringify(content) !== savedContent;
   const productChanged =
-    !editingProductId || JSON.stringify({ newProduct, productImages, galleryImages, galleryFiles: galleryFiles.map((file) => file.name + file.size), heroMode, hideGallery, heroImages, heroFiles: heroFiles.map((file) => file.name + file.size), cardImage, cardFile: cardFile ? cardFile.name + cardFile.size : "" }) !== savedProduct;
+    !editingProductId || JSON.stringify({ newProduct, productImages, galleryImages, galleryFiles: galleryFiles.map((file) => file.name + file.size), heroMode, heroWeight, hideGallery, heroImages, heroFiles: heroFiles.map((file) => file.name + file.size), cardImage, cardFile: cardFile ? cardFile.name + cardFile.size : "" }) !== savedProduct;
 
   function loadContent(next: Content) {
     setContent(next);
@@ -3644,10 +3645,11 @@ export default function AdminDashboard() {
       images: productImages,
       imageMode: productImages.length > 0 ? "gallery" : undefined,
       galleryImages,
-      heroMode: heroMode === "carousel" && (heroImages.length > 0 || heroFiles.length > 0) ? "carousel" : undefined,
+      heroMode: heroMode !== "cookie" && (heroImages.length > 0 || heroFiles.length > 0) ? heroMode : undefined,
       hideGallery: hideGallery || undefined,
       heroImages,
-      cardImage: cardImage || undefined,
+      heroWeight: heroMode === "dimensions" ? heroWeight.trim() : undefined,
+      cardImage: heroMode === "dimensions" ? undefined : cardImage || undefined,
       variants: [
         ...(hasPrice(newProduct.price1)
           ? [{ id: `${slug}-1`, label: "Single serve", quantity: 1, price: Number(newProduct.price1) }]
@@ -3669,7 +3671,7 @@ export default function AdminDashboard() {
     formData.set("product", JSON.stringify(product));
     for (const file of await compressReferenceImages(galleryFiles)) formData.append("galleryFiles", file);
     for (const file of await compressReferenceImages(heroFiles)) formData.append("heroFiles", file);
-    if (cardFile) formData.append("cardFile", (await compressReferenceImages([cardFile]))[0]);
+    if (cardFile && heroMode !== "dimensions") formData.append("cardFile", (await compressReferenceImages([cardFile]))[0]);
     const response = await fetch("/api/admin/products", {
       method: "POST",
       body: formData,
@@ -3731,13 +3733,14 @@ export default function AdminDashboard() {
     setProductImages(product.images);
     setGalleryImages(product.galleryImages || []);
     setGalleryFiles([]);
-    setHeroMode(product.heroMode === "carousel" ? "carousel" : "cookie");
+    setHeroMode(product.heroMode === "carousel" || product.heroMode === "dimensions" ? product.heroMode : "cookie");
     setHideGallery(!!product.hideGallery);
     setHeroImages(product.heroImages || []);
+    setHeroWeight(product.heroWeight || "");
     setHeroFiles([]);
     setCardImage(product.cardImage || "");
     setCardFile(null);
-    setSavedProduct(JSON.stringify({ newProduct: productForm, productImages: product.images, galleryImages: product.galleryImages || [], galleryFiles: [], heroMode: product.heroMode === "carousel" ? "carousel" : "cookie", hideGallery: !!product.hideGallery, heroImages: product.heroImages || [], heroFiles: [], cardImage: product.cardImage || "", cardFile: "" }));
+    setSavedProduct(JSON.stringify({ newProduct: productForm, productImages: product.images, galleryImages: product.galleryImages || [], galleryFiles: [], heroMode: product.heroMode === "carousel" || product.heroMode === "dimensions" ? product.heroMode : "cookie", heroWeight: product.heroWeight || "", hideGallery: !!product.hideGallery, heroImages: product.heroImages || [], heroFiles: [], cardImage: product.cardImage || "", cardFile: "" }));
     setReferenceImageFiles([]);
     setImageDirection("");
     setGenerationStatus("");
@@ -3754,6 +3757,7 @@ export default function AdminDashboard() {
     setHeroMode("cookie");
     setHideGallery(false);
     setHeroImages([]);
+    setHeroWeight("");
     setHeroFiles([]);
     setCardImage("");
     setCardFile(null);
@@ -6319,17 +6323,24 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                       options={[
                         { value: "cookie", label: "3D cookie" },
                         { value: "carousel", label: "Photo carousel" },
+                        { value: "dimensions", label: "Cookie dimensions" },
                       ]}
                       placeholder="Choose a layout"
                       onChange={(value) => {
-                        setHeroMode(value === "carousel" ? "carousel" : "cookie");
-                        setHideGallery(value === "carousel");
+                        setHeroMode(value === "carousel" || value === "dimensions" ? value : "cookie");
+                        setHideGallery(value === "carousel" || value === "dimensions");
                       }}
                     />
                   </div>
-                  {heroMode === "carousel" && (
+                  {heroMode !== "cookie" && (
                     <div className="admin-hero-carousel-panel">
-                      <p>Upload photos to show as a swipeable carousel on this product page in place of the 3D cookie. The first photo appears first, and you can reorder or remove photos below.</p>
+                      <p>{heroMode === "dimensions" ? "Upload three photos of the cookie in this order: bird’s eye, side on, then underside. They show on the product page with 10 cm × 10 cm × 2 cm and the weight you enter flagged." : "Upload photos to show as a swipeable carousel on this product page in place of the 3D cookie. The first photo appears first, and you can reorder or remove photos below."}</p>
+                      {heroMode === "dimensions" && (
+                        <div className="field">
+                          <label htmlFor="product-hero-weight">Cookie weight (enter every time)</label>
+                          <input id="product-hero-weight" value={heroWeight} onChange={(event) => setHeroWeight(event.target.value)} placeholder="e.g. 180 g" maxLength={12} required />
+                        </div>
+                      )}
                       <label
                         className={`admin-reference-dropzone admin-gallery-dropzone${heroDragActive ? " is-active" : ""}`}
                         htmlFor="product-hero-photos"
@@ -6374,12 +6385,12 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                         <PhotoReorderList
                           images={heroImages}
                           files={heroFiles}
-                          label={(index) => (index === 0 ? "First photo" : `Photo ${index + 1}`)}
+                          label={(index) => (heroMode === "dimensions" ? ["Bird’s eye", "Side on", "Underside"][index] ?? `Photo ${index + 1}` : index === 0 ? "First photo" : `Photo ${index + 1}`)}
                           onImagesChange={setHeroImages}
                           onFilesChange={setHeroFiles}
                         />
                       )}
-                      <div className="admin-card-image-field">
+                      {heroMode === "carousel" && (<div className="admin-card-image-field">
                         <strong>Crumbs page image</strong>
                         <p>Optional. Shown only on the Crumbs page and homepage card, never on this product page. Leave empty to use the default cookie.</p>
                         <label
@@ -6444,7 +6455,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                             </li>
                           </ol>
                         )}
-                      </div>
+                      </div>)}
                     </div>
                   )}
                   {heroMode === "cookie" && (<>

@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import PhotoCarousel from "@/components/photo-carousel";
 import CookieExplorer from "@/components/cookie-explorer";
 import HeroCarousel from "@/components/hero-carousel";
+import { CookieViews } from "@/components/cookie-views";
 import { cardForProduct } from "@/lib/card";
 import { absoluteUrl, siteName } from "@/lib/site";
 import ProductCarousel from "@/components/product-carousel";
@@ -43,7 +44,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   await connection();
   const { slug } = await params;
   const [products, pickupDates, defaultCard, galleryCopy, sharedGallery, promo, delivery, giftPage] = await Promise.all([getProducts(), getPickupDates(), getCardOption(), getGalleryCopy(), getGalleryImages(), getPromo(), getDelivery(), getGiftPage()]);
-  const product = products.find((item) => item.slug === slug);
+  const found = products.find((item) => item.slug === slug);
+  const product = found;
   if (!product && legacyProductSlugs[slug]) {
     redirect(`/crumbs/${legacyProductSlugs[slug]}`);
   }
@@ -113,7 +115,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <span aria-current="page">{product.name}</span>
       </nav>
       <div className="shell product-detail-layout">
-        {product.heroMode === "carousel" && (product.heroImages?.length ?? 0) > 0 ? (
+        {product.heroMode === "dimensions" && (product.heroImages?.length ?? 0) > 0 ? (
+          <CookieViews key={product.slug} images={product.heroImages ?? []} name={product.name} weight={product.heroWeight} />
+        ) : product.heroMode === "carousel" && (product.heroImages?.length ?? 0) > 0 ? (
           <HeroCarousel key={product.slug} images={product.cardImage ? [product.cardImage, ...(product.heroImages ?? []).filter((image) => image !== product.cardImage)] : product.heroImages ?? []} name={product.name} />
         ) : product.imageMode !== "gallery" && (product.id === "product-signature" || product.id === "product-seasonal") ? (
           <CookieExplorer

@@ -75,7 +75,8 @@ export async function POST(request: Request) {
 			soldOut: existing?.soldOut ? true : undefined,
 			soldOutDates: existing?.soldOutDates,
 			hideGallery: payload.hideGallery === true ? true : undefined,
-			heroMode: payload.heroMode === "carousel" ? "carousel" : undefined,
+			heroWeight: payload.heroMode === "dimensions" && typeof payload.heroWeight === "string" && payload.heroWeight.trim() ? payload.heroWeight.trim().slice(0, 12) : undefined,
+			heroMode: payload.heroMode === "carousel" || payload.heroMode === "dimensions" ? payload.heroMode : undefined,
 			imageMode: uploadedImages || payload.imageMode === "gallery" ? "gallery" : existing?.imageMode,
 		};
 		await saveRecord("product", product);
