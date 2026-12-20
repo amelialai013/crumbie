@@ -10724,3 +10724,8 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 .admin-production-total td { border-top: 1px solid var(--line, #4a433a); }
 .admin-production-orders { margin-left: 10px; font-size: .9rem; opacity: .6; }
 @media (max-width: 760px) { .admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) { table-layout: auto; } .admin-schedule-group .admin-stack-table.admin-production-table:not(.admin-enquiries-table):not(.admin-postage-table) th:nth-child(n) { width: auto; } }
+
+
+.admin-product-name .admin-soldout-name { text-decoration: line-through; text-decoration-thickness: 1px; opacity: .55; }
+.admin-product-name .admin-soldout-tag { margin-left: 6px; font-style: italic; font-weight: 400; color: var(--ink, #efcdaa); opacity: .85; }
+.admin-product-name .admin-soldout-tag::before { content: "— "; }

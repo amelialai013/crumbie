@@ -3637,6 +3637,23 @@ export default function AdminDashboard() {
     finishAdminAction(archived ? "Product archived" : "Product restored");
   }
 
+  async function setProductSoldOut(product: Product, soldOut: boolean) {
+    beginAdminAction(soldOut ? "Marking sold out…" : "Marking available…");
+    const response = await fetch("/api/admin/products", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: product.id, soldOut }),
+    });
+    if (!response.ok) {
+      finishAdminAction();
+      setProductStatus((await response.json().catch(() => null))?.error || "Unable to update product");
+      return;
+    }
+    setManagedProducts((current) => current.map((item) => (item.id === product.id ? { ...item, soldOut: soldOut ? true : undefined } : item)));
+    setProductStatus("");
+    finishAdminAction(soldOut ? "Marked as sold out" : "Marked as available");
+  }
+
   function adjustProductPrice(field: "price4" | "price6" | "price12", amount: number) {
     const current = Number(newProduct[field]) || 0;
     setNewProduct({
@@ -6244,8 +6261,9 @@ export default function AdminDashboard() {
                           )}
                           <div>
                             <div className="admin-product-name">
-                              {product.name}
+                              <span className={product.soldOut ? "admin-soldout-name" : undefined}>{product.name}</span>
                               {product.id === heroProductId && <span className="admin-hero-tag">Hero</span>}
+                              {product.soldOut && <span className="admin-soldout-tag">Sold out</span>}
                             </div>
                             <div className="admin-product-description">
                               {product.description}
@@ -6286,6 +6304,7 @@ export default function AdminDashboard() {
                           {orderMenuId === `product:${product.id}` && (
                             <div className="admin-kebab-menu" role="menu">
                               <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); editProduct(product); }}>Edit</button>
+                              <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); void setProductSoldOut(product, !product.soldOut); }}>{product.soldOut ? "Mark as available" : "Mark as sold out"}</button>
                               {product.id !== heroProductId && (
                                 <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); void setProductArchived(product, true); }}>Archive</button>
                               )}

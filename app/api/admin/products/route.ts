@@ -11,6 +11,7 @@ function refreshCatalogue() {
 	revalidatePath("/");
 	revalidatePath("/crumbs");
 	revalidatePath("/crumbs/[slug]", "page");
+	revalidatePath("/crumbs/gift-card");
 }
 
 function validProduct(value: unknown): value is Omit<Product, "images"> & { images?: string[] } {
@@ -71,6 +72,8 @@ export async function POST(request: Request) {
 			heroImages,
 			cardImage,
 			archived: existing?.archived ? true : undefined,
+			soldOut: existing?.soldOut ? true : undefined,
+			soldOutDates: existing?.soldOutDates,
 			hideGallery: payload.hideGallery === true ? true : undefined,
 			heroMode: payload.heroMode === "carousel" ? "carousel" : undefined,
 			imageMode: uploadedImages || payload.imageMode === "gallery" ? "gallery" : existing?.imageMode,
@@ -102,11 +105,15 @@ export async function PUT(request: Request) {
 export async function PATCH(request: Request) {
 	if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	const body = await request.json().catch(() => null);
-	if (!body || typeof body.id !== "string" || typeof body.archived !== "boolean") return NextResponse.json({ error: "Product id and archived flag are required" }, { status: 400 });
+	if (!body || typeof body.id !== "string" || (typeof body.archived !== "boolean" && typeof body.soldOut !== "boolean")) return NextResponse.json({ error: "Product id and archived or soldOut flag are required" }, { status: 400 });
 	try {
 		const product = (await getProducts({ includeArchived: true })).find((item) => item.id === body.id);
 		if (!product) return NextResponse.json({ error: "Product not found" }, { status: 404 });
-		await saveRecord("product", { ...product, archived: body.archived ? true : undefined });
+		await saveRecord("product", {
+			...product,
+			...(typeof body.archived === "boolean" ? { archived: body.archived ? true : undefined } : {}),
+			...(typeof body.soldOut === "boolean" ? { soldOut: body.soldOut ? true : undefined } : {}),
+		});
 		refreshCatalogue();
 		return NextResponse.json({ ok: true });
 	} catch (error) {
