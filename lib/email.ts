@@ -31,6 +31,13 @@ type Order = {
 	delivery?: { name: string; street: string; suburb: string; postcode: string; state?: string; source?: "autofill" | "manual" } | null;
 	deliverySlot?: { date: string; window: string } | null;
 	deliveryFee?: number | null;
+	trackingNumber?: string;
+};
+
+export const isPostageOrder = (order: Pick<Order, "lines" | "fulfilment">) => {
+	const lines = order.lines ?? [];
+	if (!lines.length) return order.fulfilment === "postage";
+	return lines.some((line) => (line.fulfilment === "gift" ? !!line.giftPhysical : (line.fulfilment ?? order.fulfilment) === "postage"));
 };
 
 const defaultNotificationEmail = "clubcrumbieadmin@gmail.com";
@@ -73,6 +80,19 @@ Club Crumbie`,
 	fulfilledBody: `Hi {{customerName}},
 
 Your Club Crumbie order {{orderNumber}} has been fulfilled. Thank you so much for ordering with us, we hope you love every crumb.
+
+Craving more? Subscribe to our newsletter and you'll be first in line when the next batch comes out of the oven. Join the club [here]({{newsletterUrl}}).
+
+We truly appreciate you supporting our small business. It means the world to us.
+
+Thanks,
+Club Crumbie`,
+	postageFulfilledSubject: "Your Club Crumbie order is on its way",
+	postageFulfilledBody: `Hi {{customerName}},
+
+Your Club Crumbie order {{orderNumber}} has been posted. Thank you so much for ordering with us, we hope you love every crumb.
+
+Tracking number: {{trackingNumber}}
 
 Craving more? Subscribe to our newsletter and you'll be first in line when the next batch comes out of the oven. Join the club [here]({{newsletterUrl}}).
 
@@ -343,13 +363,14 @@ export async function sendPickupReminder(order: Order, slot: { date: string; win
 export async function sendOrderFulfilledEmail(order: Order, to: string) {
 	const templates = await contentFields("email templates").catch(() => ({}) as Record<string, string>);
 	const newsletterUrl = `${siteUrl}/?subscribe=1`;
-	const values = { customerName: order.customer.name?.split(/\s+/)[0] || "there", orderNumber: order.id.slice(0, 8).toUpperCase(), newsletterUrl };
-	let body = renderTemplate(templates.fulfilledBody || defaultTemplates.fulfilledBody, values);
+	const values = { customerName: order.customer.name?.split(/\s+/)[0] || "there", orderNumber: order.id.slice(0, 8).toUpperCase(), newsletterUrl, trackingNumber: order.trackingNumber ?? "" };
+	const postage = isPostageOrder(order);
+	let body = renderTemplate(postage ? templates.postageFulfilledBody || defaultTemplates.postageFulfilledBody : templates.fulfilledBody || defaultTemplates.fulfilledBody, values);
 	// Saved templates may use a plain "here"; turn the last one into the newsletter link.
 	if (!body.includes("](")) body = body.replace(/\bhere\b(?![\s\S]*\bhere\b)/, `[here](${newsletterUrl})`);
 	await sendTextEmail({
 		to,
-		subject: singleLine(renderTemplate(templates.fulfilledSubject || defaultTemplates.fulfilledSubject, values)),
+		subject: singleLine(renderTemplate(postage ? templates.postageFulfilledSubject || defaultTemplates.postageFulfilledSubject : templates.fulfilledSubject || defaultTemplates.fulfilledSubject, values)),
 		text: body,
 		replyTo: enquiryMailbox,
 		signature: true,

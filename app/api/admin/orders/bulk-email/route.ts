@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { sendCustomOrderEmail, sendOrderFulfilledEmail } from "@/lib/email";
+import { isPostageOrder, sendCustomOrderEmail, sendOrderFulfilledEmail } from "@/lib/email";
 import { isAdmin } from "@/lib/session";
 import { getRecord, setRecord } from "@/lib/store";
 
@@ -36,6 +36,10 @@ export async function POST(req: Request) {
 			const full = { ...order, id, customer: { name: order.customer?.name ?? "", email: to } } as never;
 			let updated: Order;
 			if (data.template === "fulfilled") {
+				if (isPostageOrder(order as never) && !(order as { trackingNumber?: string }).trackingNumber) {
+					failed.push(id);
+					continue;
+				}
 				await sendOrderFulfilledEmail(full, to);
 				const now = new Date().toISOString();
 				updated = { ...order, fulfilledEmailSentAt: now, completedAt: order.completedAt || now };

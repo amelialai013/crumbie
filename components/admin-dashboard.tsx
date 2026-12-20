@@ -67,6 +67,7 @@ type Order = {
   postageDate?: string;
   postageFee?: number;
   fulfilledEmailSentAt?: string;
+  trackingNumber?: string;
   invoice?: { number: string; to: string; sentAt: string; due?: string };
   invoices?: { number: string; to: string; sentAt: string }[];
   emails?: Array<{ subject: string; message: string; sentAt: string }>;
@@ -406,6 +407,7 @@ const emailTemplates: EmailTemplate[] = [
   { key: "confirmation", name: "Order confirmation", description: "Sent immediately after a successful order.", subjectField: "confirmationSubject", bodyField: "confirmationBody" },
   { key: "pickupReminder", name: "Pickup reminder", description: "Sent automatically 48 hours before the pickup window, with date, time, and collection information.", subjectField: "pickupReminderSubject", bodyField: "pickupReminderBody" },
   { key: "fulfilled", name: "Order fulfillment", description: "Sent manually from an order\u2019s menu (Send order fulfillment) to let the customer know their order is done. Use {{customerName}} and {{orderNumber}}. Write [text](link) to add a link.", subjectField: "fulfilledSubject", bodyField: "fulfilledBody" },
+  { key: "postageFulfilled", name: "Postage fulfillment", description: "Sent instead of Order fulfillment for postage orders, with the shipping tracking number. Use {{customerName}}, {{orderNumber}} and {{trackingNumber}}. Write [text](link) to add a link.", subjectField: "postageFulfilledSubject", bodyField: "postageFulfilledBody" },
   { key: "enquiryNotification", name: "Enquiry notification", description: "Sent when a customer submits the Contact Us form.", subjectField: "enquirySubject", bodyField: "enquiryBody" },
   { key: "invoice", name: "Invoice email", description: "Sent with the PDF invoice when you send an invoice from an order. Use {{customerName}}, {{invoiceNumber}}, {{orderTotal}} and {{dueDate}}.", subjectField: "invoiceSubject", bodyField: "invoiceBody" },
   { key: "gift", name: "Gift card email", description: "Sent when someone buys a gift card. Use {{senderName}}, {{recipientName}}, {{amount}} and {{greeting}}. The photo, code and message are added automatically.", subjectField: "giftSubject", bodyField: "giftBody" },
@@ -596,6 +598,8 @@ const contentModules: Record<string, ContentModule> = {
       { key: "pickupReminderBody", label: "Body copy", maxLength: 3000, multiline: true },
       { key: "fulfilledSubject", label: "Subject", maxLength: 140 },
       { key: "fulfilledBody", label: "Body copy", maxLength: 3000, multiline: true },
+      { key: "postageFulfilledSubject", label: "Subject", maxLength: 140 },
+      { key: "postageFulfilledBody", label: "Body copy", maxLength: 3000, multiline: true },
       { key: "enquirySubject", label: "Subject", maxLength: 140 },
       { key: "enquiryBody", label: "Body copy", maxLength: 3000, multiline: true },
       { key: "invoiceSubject", label: "Subject", maxLength: 140 },
@@ -655,6 +659,19 @@ Club Crumbie`,
         fulfilledBody: `Hi {{customerName}},
 
 Your Club Crumbie order {{orderNumber}} has been fulfilled. Thank you so much for ordering with us, we hope you love every crumb.
+
+Craving more? Subscribe to our newsletter and you'll be first in line when the next batch comes out of the oven. Join the club [here]({{newsletterUrl}}).
+
+We truly appreciate you supporting our small business. It means the world to us.
+
+Thanks,
+Club Crumbie`,
+        postageFulfilledSubject: "Your Club Crumbie order is on its way",
+        postageFulfilledBody: `Hi {{customerName}},
+
+Your Club Crumbie order {{orderNumber}} has been posted. Thank you so much for ordering with us, we hope you love every crumb.
+
+Tracking number: {{trackingNumber}}
 
 Craving more? Subscribe to our newsletter and you'll be first in line when the next batch comes out of the oven. Join the club [here]({{newsletterUrl}}).
 
@@ -2521,8 +2538,13 @@ export default function AdminDashboard() {
   const [invoicingOrderId, setInvoicingOrderId] = useState<string | null>(null);
   const [fulfilledOrder, setFulfilledOrder] = useState<Order | null>(null);
   const [fulfilledEmail, setFulfilledEmail] = useState("");
+  const [fulfilledTracking, setFulfilledTracking] = useState("");
   const [fulfilledError, setFulfilledError] = useState("");
   const [fulfilledSending, setFulfilledSending] = useState(false);
+  const [trackingOrder, setTrackingOrder] = useState<Order | null>(null);
+  const [trackingValue, setTrackingValue] = useState("");
+  const [trackingError, setTrackingError] = useState("");
+  const [trackingBusy, setTrackingBusy] = useState<"" | "scan" | "save">("");
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
   const [invoiceEmail, setInvoiceEmail] = useState("");
   const [invoiceDue, setInvoiceDue] = useState("");
@@ -2958,9 +2980,58 @@ export default function AdminDashboard() {
     finishAdminAction("Enquiry deleted");
   }
 
+  function openTracking(order: Order) {
+    setOrderMenuId(null);
+    setTrackingValue(order.trackingNumber || "");
+    setTrackingError("");
+    setTrackingOrder(order);
+  }
+
+  async function scanTracking(file: File | undefined) {
+    if (!file || !file.type.startsWith("image/")) {
+      setTrackingError("Upload an image file.");
+      return;
+    }
+    setTrackingError("");
+    setTrackingBusy("scan");
+    const body = new FormData();
+    body.append("image", file);
+    const response = await fetch("/api/admin/orders/tracking/scan", { method: "POST", body }).catch(() => null);
+    setTrackingBusy("");
+    const result = await response?.json().catch(() => null);
+    if (!response?.ok) {
+      setTrackingError(result?.error || "Unable to read the image. Enter the number instead.");
+      return;
+    }
+    setTrackingValue(result.trackingNumber);
+  }
+
+  async function saveTracking(event: React.FormEvent) {
+    event.preventDefault();
+    const order = trackingOrder;
+    if (!order?.id) return;
+    setTrackingError("");
+    setTrackingBusy("save");
+    const response = await fetch("/api/admin/orders/tracking", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: order.id, trackingNumber: trackingValue.trim() }),
+    }).catch(() => null);
+    setTrackingBusy("");
+    if (!response?.ok) {
+      setTrackingError((await response?.json().catch(() => null))?.error || "Unable to save. Please try again.");
+      return;
+    }
+    setTrackingOrder(null);
+    const updated = (await response.json()) as Order;
+    setData((current) => (current ? { ...current, orders: (current.orders as Order[]).map((item) => (item.id === updated.id ? updated : item)) } : current));
+    finishAdminAction(updated.trackingNumber ? "Tracking number saved" : "Tracking number removed");
+  }
+
   function openFulfilled(order: Order) {
     setOrderMenuId(null);
     setFulfilledEmail(order.customer?.email || "");
+    setFulfilledTracking(order.trackingNumber || "");
     setFulfilledError("");
     setFulfilledOrder(order);
   }
@@ -2974,12 +3045,17 @@ export default function AdminDashboard() {
       setFulfilledError("Enter a valid email address.");
       return;
     }
+    const tracking = fulfilledTracking.trim();
+    if (orderCollection(order).includes("Postage") && !tracking) {
+      setFulfilledError("Enter the shipping tracking number.");
+      return;
+    }
     setFulfilledError("");
     setFulfilledSending(true);
     const response = await fetch("/api/admin/orders/fulfilled", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: order.id, email }),
+      body: JSON.stringify({ id: order.id, email, trackingNumber: tracking }),
     }).catch(() => null);
     setFulfilledSending(false);
     if (!response?.ok) {
@@ -4333,15 +4409,53 @@ export default function AdminDashboard() {
             </form>
           </div>
         )}
+        {trackingOrder && (
+          <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !trackingBusy) setTrackingOrder(null); }}>
+            <form aria-labelledby="tracking-title" aria-modal="true" className="admin-confirm-modal" role="dialog" onSubmit={saveTracking} noValidate>
+              <h2 id="tracking-title">{trackingOrder.trackingNumber ? "Edit tracking number" : "Add tracking number"}</h2>
+              <p>Upload a photo of the postage receipt or label and the tracking number will be read for you, or type it in.</p>
+              <label className="admin-reference-dropzone admin-gallery-dropzone" htmlFor="tracking-image" tabIndex={0}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => { event.preventDefault(); scanTracking(Array.from(event.dataTransfer.files).find((item) => item.type.startsWith("image/"))); }}
+                onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); document.getElementById("tracking-image")?.click(); } }}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 16V5m0 0L8 9m4-4 4 4M5 15v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3" />
+                </svg>
+                <span>{trackingBusy === "scan" ? "Reading tracking number…" : "Click to upload a photo"}</span>
+                <small>or drag and drop · JPG, PNG or WebP</small>
+                <input id="tracking-image" type="file" accept="image/*" disabled={!!trackingBusy} onChange={(event) => { scanTracking(event.target.files?.[0]); event.target.value = ""; }} />
+              </label>
+              <label className="field">
+                <span>Shipping tracking number</span>
+                <input type="text" autoComplete="off" placeholder="e.g. 3456789012" maxLength={100} value={trackingValue} onChange={(event) => setTrackingValue(event.target.value)} disabled={!!trackingBusy} />
+              </label>
+              {trackingError && <p className="admin-reply-error" role="alert">{trackingError}</p>}
+              <div className="admin-confirm-actions">
+                <button className="btn btn-light" type="button" onClick={() => setTrackingOrder(null)} disabled={!!trackingBusy}>Cancel</button>
+                <button className={`btn btn-dark admin-confirm-danger${trackingBusy === "save" ? " btn-loading" : ""}`} type="submit" disabled={!!trackingBusy}>
+                  {trackingBusy === "save" && <span className="btn-spinner" aria-hidden="true" />}
+                  Save
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
         {fulfilledOrder && (
           <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !fulfilledSending) setFulfilledOrder(null); }}>
             <form aria-labelledby="fulfilled-title" aria-modal="true" className="admin-confirm-modal" role="dialog" onSubmit={sendFulfilled} noValidate>
               <h2 id="fulfilled-title">{fulfilledOrder.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</h2>
-              <p>Lets the customer know their order has been fulfilled, using your Order fulfillment email template.</p>
+              <p>{orderCollection(fulfilledOrder).includes("Postage") ? "Lets the customer know their order has been posted, using your Postage fulfillment email template." : "Lets the customer know their order has been fulfilled, using your Order fulfillment email template."}</p>
               <label className="field">
                 <span>Email to send to</span>
                 <input type="email" autoFocus autoComplete="off" placeholder="name@example.com" maxLength={200} value={fulfilledEmail} onChange={(event) => setFulfilledEmail(event.target.value)} disabled={fulfilledSending} />
               </label>
+              {orderCollection(fulfilledOrder).includes("Postage") && (
+                <label className="field">
+                  <span>Shipping tracking number</span>
+                  <input type="text" autoComplete="off" placeholder="e.g. 3456789012" maxLength={100} value={fulfilledTracking} onChange={(event) => setFulfilledTracking(event.target.value)} disabled={fulfilledSending} />
+                </label>
+              )}
               {fulfilledError && <p className="admin-reply-error" role="alert">{fulfilledError}</p>}
               <div className="admin-confirm-actions">
                 <button className="btn btn-light" type="button" onClick={() => setFulfilledOrder(null)} disabled={fulfilledSending}>Cancel</button>
@@ -5147,6 +5261,7 @@ export default function AdminDashboard() {
 {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
+{orderCollection(order).includes("Postage") && <button role="menuitem" type="button" onClick={() => openTracking(order)}>{order.trackingNumber ? "Edit tracking number" : "Add tracking number"}</button>}
 {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
@@ -5295,7 +5410,7 @@ export default function AdminDashboard() {
                   <table className="table admin-stack-table">
                     <thead>
                       <tr>
-                        <th className="admin-status-col"><span className="sr-only">Completed</span></th>
+                        <th className="admin-status-col" title="Completed"><span className="sr-only">Completed</span><svg className="admin-head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16 9.8" /></svg></th>
 <th>Order</th>
                         <th>Customer</th>
                         <th>Items</th>
@@ -5353,6 +5468,7 @@ export default function AdminDashboard() {
 {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
+{orderCollection(order).includes("Postage") && <button role="menuitem" type="button" onClick={() => openTracking(order)}>{order.trackingNumber ? "Edit tracking number" : "Add tracking number"}</button>}
 {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
@@ -5403,7 +5519,7 @@ export default function AdminDashboard() {
                       <thead>
                         <tr>
                           <th className="admin-drag-col"><span className="sr-only">Reorder</span></th>
-                          <th className="admin-status-col"><span className="sr-only">Completed</span></th>
+                          <th className="admin-status-col" title="Completed"><span className="sr-only">Completed</span><svg className="admin-head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16 9.8" /></svg></th>
 <th>Stop</th>
                           <th>Order</th>
                           <th>Customer</th>
@@ -5457,7 +5573,7 @@ export default function AdminDashboard() {
 <td data-label="Stop">{stop}</td>
                             <td data-label="Order">{order.id ? order.id.slice(0, 8).toUpperCase() : "—"}</td>
                             <td data-label="Customer" className="admin-order-customer">
-                              <strong>{order.delivery?.name || order.customer?.name}</strong>
+                              <strong>{order.customer?.name}</strong>
                             </td>
                             <td data-label="Items" className="admin-items-col">
                               {(order.lines || []).filter((line) => !isPickupLine(order, line)).map((line) => `${line.quantity ?? 1} × ${line.productName}`).join(", ")}
@@ -5487,6 +5603,7 @@ export default function AdminDashboard() {
                                       {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
+{orderCollection(order).includes("Postage") && <button role="menuitem" type="button" onClick={() => openTracking(order)}>{order.trackingNumber ? "Edit tracking number" : "Add tracking number"}</button>}
 {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
@@ -5516,29 +5633,27 @@ export default function AdminDashboard() {
               {scheduleTabs("postage")}
               {!dates.length && <p className="admin-sync-note" role="note">No {scheduleFilter} postage schedules</p>}
               {!!dates.length && !postages.some((order) => dates.includes(order.postageDate || "") && scheduleStatusMatch(order)) && <p className="admin-sync-note" role="note">No postage orders match this filter</p>}
-              {dates.map((date) => {
-                const dayOrders = postages
-                  .filter((order) => (order.postageDate || "") === date)
-                  .filter(scheduleStatusMatch)
-                  .sort((a, b) => Number(isOrderDone(a)) - Number(isOrderDone(b)));
-                if (!dayOrders.length) return null;
+              {(() => {
+                const rows = postages
+                  .filter((order) => dates.includes(order.postageDate || "") && scheduleStatusMatch(order))
+                  .sort((a, b) => byDate(a.postageDate || "", b.postageDate || "") || Number(isOrderDone(a)) - Number(isOrderDone(b)));
+                if (!rows.length) return null;
                 return (
-                  <div className="admin-schedule-group" key={date || "unscheduled"}>
-                    <h2>{date ? formatPickupDate(date) : "No postage date"}</h2>
-                    <table className="table admin-stack-table admin-postage-table">
-                      <thead>
-                        <tr>
-                          <th className="admin-status-col"><span className="sr-only">Completed</span></th>
-                          <th>Order</th>
-                          <th>Customer</th>
-                          <th className="admin-items-col">Items</th>
-                          <th className="admin-address-col">Postage address</th>
-                          <th aria-label="Actions" />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {dayOrders.map((order, index) => (
-                          <tr key={order.id ?? index} className={isOrderDone(order) ? "is-completed" : undefined}>
+                  <table className="table admin-stack-table admin-orders-table admin-postage-orders-table">
+                    <thead>
+                      <tr>
+                        <th className="admin-status-col" title="Completed"><span className="sr-only">Completed</span><svg className="admin-head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16 9.8" /></svg></th>
+                        <th className="admin-status-col admin-emailed-col" title="Emailed"><span className="sr-only">Emailed</span><svg className="admin-head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 7 8.5 6.5L20.5 7" /></svg></th>
+                        
+                        <th>Customer</th>
+                        <th>Items</th>
+                        <th>Postage address</th>
+                        <th aria-label="Actions" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((order, index) => (
+                        <tr key={order.id ?? index} className={isOrderDone(order) ? "is-completed" : undefined}>
                             <td data-label="Completed" className="admin-status-col">
 {awaitingPayment(order) ? (
 <span className="admin-unpaid-dot" aria-label="Awaiting payment" title="Awaiting payment" role="img" />
@@ -5548,14 +5663,29 @@ export default function AdminDashboard() {
 <span className="admin-status-dash" aria-label="Not completed" role="img">–</span>
 )}
 </td>
-<td data-label="Order">{order.id ? order.id.slice(0, 8).toUpperCase() : "—"}</td>
+<td data-label="Emailed" className="admin-status-col admin-emailed-col">
+{order.fulfilledEmailSentAt ? (
+<svg className="admin-status-tick" aria-label="Fulfillment email sent" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+) : (
+<span className="admin-status-dash" aria-label="Fulfillment email not sent" role="img">–</span>
+)}
+</td>
+
                             <td data-label="Customer" className="admin-order-customer">
-                              <strong>{order.delivery?.name || order.customer?.name}</strong>
+                              <strong>{order.customer?.name}</strong>
+                              <span>{order.customer?.email}</span>
                             </td>
-                            <td data-label="Items" className="admin-items-col">
-                              {(order.lines || []).filter((line) => !isPickupLine(order, line)).map((line) => `${line.quantity ?? 1} × ${line.productName}`).join(", ")}
+                            <td data-label="Items" className="admin-order-items admin-postage-items">
+                              {(order.lines || []).map((line, n) => (
+                                <strong key={n}>{line.quantity ?? 1} × {line.productName}</strong>
+                              ))}
+                              {order.card && <strong>Club Crumbie Card</strong>}
+                              {!order.lines?.length && !order.card && "—"}
                             </td>
-                            <td data-label="Postage address" className="admin-address-col">{order.delivery?.street ? `${order.delivery.street}, ${order.delivery.suburb} ${order.delivery.state || "VIC"} ${order.delivery.postcode}` : "—"}</td>
+                            <td data-label="Postage address" className="admin-address-col">
+                              {order.delivery?.street ? `${order.delivery.street}, ${order.delivery.suburb} ${order.delivery.state || "VIC"} ${order.delivery.postcode}` : "—"}
+                              {order.postageDate && <span className="admin-postage-date">{formatPickupDate(order.postageDate)}</span>}
+                            </td>
                             <td className="admin-table-action">
                               {order.id && (
                                 <div className="admin-kebab">
@@ -5579,6 +5709,7 @@ export default function AdminDashboard() {
                                       {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
+{orderCollection(order).includes("Postage") && <button role="menuitem" type="button" onClick={() => openTracking(order)}>{order.trackingNumber ? "Edit tracking number" : "Add tracking number"}</button>}
 {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
@@ -5589,13 +5720,12 @@ export default function AdminDashboard() {
                                 </div>
                               )}
                             </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 );
-              })}
+              })()}
             </div>
           );
         })()}

@@ -10906,3 +10906,22 @@ table.admin-stack-table th.admin-emailed-col, table.admin-stack-table td.admin-e
 .co-group-head .co-title h2 { align-self: flex-start; margin-top: -3.5px; }
 
 .home-product-catalog .product-cookie-image.product-cookie-image-photo{-webkit-mask-image:none !important;mask-image:none !important}
+
+
+.admin-postage-orders-table{margin-top:16px !important}
+@media (min-width: 761px) {
+  table.admin-postage-orders-table.admin-postage-orders-table.admin-postage-orders-table { table-layout: fixed; }
+  table.admin-postage-orders-table.admin-postage-orders-table.admin-postage-orders-table :is(th,td):nth-child(1),
+  table.admin-postage-orders-table.admin-postage-orders-table.admin-postage-orders-table :is(th,td):nth-child(2) { width: 44px !important; }
+  table.admin-postage-orders-table.admin-postage-orders-table.admin-postage-orders-table :is(th,td):nth-child(3) { width: 28% !important; }
+  table.admin-postage-orders-table.admin-postage-orders-table.admin-postage-orders-table :is(th,td):nth-child(4) { width: 28% !important; }
+  table.admin-postage-orders-table.admin-postage-orders-table.admin-postage-orders-table :is(th,td):nth-child(5) { width: auto !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; padding-right: 24px; }
+  table.admin-postage-orders-table.admin-postage-orders-table.admin-postage-orders-table :is(th,td):nth-child(6) { width: 40px !important; }
+  .admin-postage-orders-table td.admin-order-customer :is(strong,span) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; }
+}
+.admin-postage-orders-table .admin-postage-date { display: block; margin-top: 2px; color: #c9ad94; font-size: .85rem; }
+.admin-postage-orders-table td.admin-postage-items { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+.admin-postage-orders-table td.admin-postage-items strong { display: block !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+.admin-postage-orders-table{margin-top:16px !important}
+
+.admin-confirm-modal label.admin-reference-dropzone[for="tracking-image"]{margin-top:16px !important}
