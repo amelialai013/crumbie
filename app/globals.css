@@ -10742,3 +10742,12 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 
 :is(.admin-product-form, .admin-confirm-modal, .admin-create-order, .admin-modal) .field > .admin-number-stepper > :is(.admin-price-wrap, input) { flex: 1 1 auto; min-width: 0; }
 :is(.admin-product-form, .admin-confirm-modal, .admin-create-order, .admin-modal) .field > .admin-number-stepper > .quantity-stepper-controls { flex: none; margin-left: auto; }
+.admin-order-modal .admin-order-details > div { min-width: 0; }
+.admin-order-modal .admin-order-details dd, .admin-order-modal .admin-order-details dt, .admin-order-modal .admin-order-items, .admin-order-modal .admin-order-items * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
+@media (max-width: 760px) { .admin-order-modal { max-height: calc(100dvh - 32px); } }
+@media (max-width: 760px) {
+  .admin-order-modal .admin-sent-table, .admin-order-modal .admin-sent-table tbody, .admin-order-modal .admin-sent-table tr, .admin-order-modal .admin-sent-table td { display: block; width: 100%; }
+  .admin-order-modal .admin-sent-table tr { padding: 10px 0; }
+  .admin-order-modal .admin-sent-table td { padding: 0; text-align: left; overflow-wrap: anywhere; }
+  .admin-order-modal .admin-sent-table td + td { margin-top: 4px; opacity: .75; }
+}
