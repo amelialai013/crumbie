@@ -36,7 +36,7 @@ export async function GET(req: Request) {
 				input,
 				includedRegionCodes: ["au"],
 				includedPrimaryTypes: ["street_address", "subpremise", "premise"],
-				locationBias: { circle: { center: { latitude: -37.8136, longitude: 144.9631 }, radius: 50000 } },
+				...(anyState ? {} : { locationBias: { circle: { center: { latitude: -37.8136, longitude: 144.9631 }, radius: 50000 } } }),
 			}),
 			cache: "no-store",
 		});

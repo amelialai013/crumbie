@@ -468,7 +468,7 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
                     <div className="co-group-head">
                       <div className="co-title">
                         <strong>{dateParts(when.label)}</strong>
-                        {when.sort && <h2>{optionTitle(option)}</h2>}
+                        <h2>{optionTitle(option)}</h2>
                       </div>
                     </div>
                     <ul className="co-items">{when.lines.map((line) => lineItem(line))}</ul>

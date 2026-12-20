@@ -38,7 +38,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
   const delivering = delivery.enabled && fulfilment === "delivery";
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<{ label: string; postcode: string } | null>(null);
-  const [suburbs, setSuburbs] = useState<[string, string][]>([]);
+  const [suburbs, setSuburbs] = useState<[string, string, string?][]>([]);
   const [listOpen, setListOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const postcode = /^\d{4}$/.test(query.trim()) ? query.trim() : picked && picked.label === query ? picked.postcode : "";
@@ -49,15 +49,15 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
       ? suburbs.filter(([, code]) => code.startsWith(term)).slice(0, 8)
       : [...suburbs.filter(([name]) => name.toLowerCase().startsWith(term)), ...suburbs.filter(([name]) => !name.toLowerCase().startsWith(term) && name.toLowerCase().includes(term))].slice(0, 8);
   const postcodeFilled = postcode.length === 4;
-  const postcodeOk = postcodeFilled && postcodeAllowed(postcode, delivery.postcodes);
+  const postcodeOk = postcodeFilled && (delivery.mode === "postage" || postcodeAllowed(postcode, delivery.postcodes));
   const [showPostcodeError, setShowPostcodeError] = useState(false);
 
   function loadSuburbs() {
-    if (suburbs.length === 0) import("@/lib/vic-suburbs").then((module) => setSuburbs(module.VIC_SUBURBS));
+    if (suburbs.length === 0) (postage ? import("@/lib/au-suburbs").then((module) => setSuburbs(module.AU_SUBURBS)) : import("@/lib/vic-suburbs").then((module) => setSuburbs(module.VIC_SUBURBS)));
   }
 
-  function pickSuburb([name, code]: [string, string]) {
-    const label = `${name} ${code}`;
+  function pickSuburb([name, code, state]: [string, string, string?]) {
+    const label = `${name}${state ? ` ${state}` : ""} ${code}`;
     setPicked({ label, postcode: code });
     setQuery(label);
     setListOpen(false);
@@ -138,7 +138,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
   function submit() {
     const date = pickupDates.find((item) => item.id === dateId);
     if (!date) return;
-    if (delivering && !postage && !postcodeOk) {
+    if (delivering && !postcodeOk) {
       setShowPostcodeError(true);
       document.getElementById("delivery-postcode-check")?.focus();
       return;
@@ -215,7 +215,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
             ))}
           </div>
         )}
-        {delivering && !postage && (
+        {delivering && (
           <div className={`field product-postcode${(postcodeFilled && !postcodeOk) || (showPostcodeError && !postcodeOk) ? " has-error" : ""}`}>
             <label htmlFor="delivery-postcode-check">{delivery.noun} postcode / suburb</label>
             <div className="co-suggest">
@@ -243,8 +243,8 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
               {listOpen && matches.length > 0 && (
                 <ul className="co-suggest-list" id="delivery-suburb-list" role="listbox">
                   {matches.map((item, index) => (
-                    <li key={`${item[0]}-${item[1]}`} role="option" aria-selected={index === activeIndex} className={index === activeIndex ? "is-active" : ""} onMouseDown={(event) => { event.preventDefault(); pickSuburb(item); }}>
-                      {item[0]} <span className="co-suggest-code">{item[1]}</span>
+                    <li key={`${item[0]}-${item[2] ?? ""}-${item[1]}`} role="option" aria-selected={index === activeIndex} className={index === activeIndex ? "is-active" : ""} onMouseDown={(event) => { event.preventDefault(); pickSuburb(item); }}>
+                      {item[0]}{item[2] ? `, ${item[2]}` : ""} <span className="co-suggest-code">{item[1]}</span>
                     </li>
                   ))}
                 </ul>

@@ -10894,3 +10894,13 @@ table.admin-stack-table th.admin-emailed-col, table.admin-stack-table td.admin-e
 .ambient-orbs ~ section.hero { isolation: auto !important; }
 .ambient-orbs { z-index: 0 !important; }
 .hero .hero-media { z-index: -1; }
+.co-item-body > strong { font-size: .95rem; }
+.co-stack > .co-group:has(+ .co-deliver) .co-date:last-child { padding-bottom: 14px; }
+.co-stack > .co-group + .co-deliver { margin-top: -4px; }
+.co-group .co-items > li + li { margin-top: 16px; padding-top: 16px !important; }
+.co-group .co-items > li + li { margin-top: 16px; padding-top: 8px !important; }
+.co-group .co-items > li + li { margin-top: 22px; }
+.co-group .co-items > li + li { padding-top: 14px !important; }
+.co-group .co-items > li + li { margin-top: 16px; }
+.co-group-head .co-title { align-items: flex-start; }
+.co-group-head .co-title h2 { align-self: flex-start; margin-top: -3.5px; }

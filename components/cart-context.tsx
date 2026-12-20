@@ -78,6 +78,28 @@ function isCartLine(value: unknown): value is CartLine {
 	);
 }
 
+function lineKey(line: Omit<CartLine, "key">) {
+	if (line.fulfilment === "delivery") return `${line.variantId}:d:${line.deliverySlot ? `${line.pickupDateId}:${line.deliverySlot.date}|${line.deliverySlot.window}` : "post"}`;
+	return `${line.variantId}:${line.pickupDateId}`;
+}
+
+function mergeLines(lines: CartLine[]) {
+	const merged: CartLine[] = [];
+	for (const line of lines) {
+		const key = lineKey(line);
+		const found = merged.find((item) => item.key === key);
+		if (!found) {
+			merged.push({ ...line, key });
+			continue;
+		}
+		const quantity = Math.min(99, found.quantity + line.quantity);
+		found.quantity = quantity;
+		found.cardMessages = [...(found.cardMessages ?? []), ...(line.cardMessages ?? [])].slice(0, quantity);
+		found.cardNames = [...(found.cardNames ?? []), ...(line.cardNames ?? [])].slice(0, quantity);
+	}
+	return merged;
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
 	const [lines, setLines] = useState<CartLine[]>([]);
 	const [gifts, setGifts] = useState<GiftLine[]>([]);
@@ -89,7 +111,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 				const stored: unknown = JSON.parse(localStorage.getItem("crumbie-cart") || "[]");
 				setLines(
 					Array.isArray(stored)
-						? stored.filter(isCartLine).map((line) => ({
+						? mergeLines(stored.filter(isCartLine).map((line) => ({
 								...line,
 								fulfilment: line.fulfilment === "delivery" ? "delivery" : "pickup",
 								cardMessages: Array.isArray(line.cardMessages)
@@ -98,7 +120,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 								cardNames: Array.isArray(line.cardNames)
 									? line.cardNames.filter((n): n is string => typeof n === "string").slice(0, line.quantity)
 									: undefined,
-							}))
+							})))
 						: [],
 				);
 				const storedGifts: unknown = JSON.parse(localStorage.getItem("crumbie-cart-gifts") || "[]");
@@ -137,7 +159,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 				),
 			add: (line) =>
 				setLines((current) => {
-					const key = `${line.variantId}:${line.pickupDateId}${line.fulfilment === "delivery" ? `:d:${line.deliverySlot?.date}|${line.deliverySlot?.window}` : ""}`;
+					const key = lineKey(line);
 					const found = current.find((item) => item.key === key);
 					return found
 						? current.map((item) =>
