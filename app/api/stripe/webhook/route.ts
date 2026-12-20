@@ -5,7 +5,7 @@ import { createGiftCard, spendGiftCard, updateGiftCard } from "@/lib/gift-cards"
 import { getRecord, saveRecord, setRecord } from "@/lib/store";
 
 type GiftPurchase = { cents: number; physical?: boolean; address?: string; forSelf: boolean; recipientName: string; recipientEmail: string; message: string; senderName: string };
-type Pending = { id: string; type?: "gift-card"; giftPurchase?: GiftPurchase; gifts?: GiftPurchase[]; lines: Array<Record<string, unknown>>; card?: { label: string; price: number; quantity?: number; names?: string[]; messages?: string[]; products?: string[] } | null; fulfilment?: "pickup" | "delivery"; delivery?: { name: string; street: string; suburb: string; postcode: string; source?: "autofill" | "manual" } | null; deliveryFee?: number; deliverySlot?: { date: string; window: string } | null; giftCard?: { id: string; code: string; cents: number } | null; createdAt: string };
+type Pending = { id: string; type?: "gift-card"; giftPurchase?: GiftPurchase; gifts?: GiftPurchase[]; lines: Array<Record<string, unknown>>; card?: { label: string; price: number; quantity?: number; names?: string[]; messages?: string[]; products?: string[] } | null; fulfilment?: "pickup" | "delivery"; delivery?: { name: string; street: string; suburb: string; postcode: string; state?: string; source?: "autofill" | "manual" } | null; deliveryFee?: number; deliverySlot?: { date: string; window: string } | null; giftCard?: { id: string; code: string; cents: number } | null; createdAt: string };
 
 function giftPurchaseDetails(gift: GiftPurchase, session: Stripe.Checkout.Session) {
 	return {

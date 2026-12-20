@@ -66,7 +66,8 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
   }
   const [slotId, setSlotId] = useState("");
   const slotOptions = delivery.slots.filter((slot) => !isDateClosed(slot));
-  const chosenSlot = delivering ? slotOptions.find((slot) => slot.id === slotId) ?? slotOptions[0] : undefined;
+  const postage = delivery.mode === "postage";
+  const chosenSlot = delivering && !postage ? slotOptions.find((slot) => slot.id === slotId) ?? slotOptions[0] : undefined;
   const [confirmation, setConfirmation] = useState<{ quantity: number; variant: string; image: string; detail: string } | null>(null);
   const [confirmationClosing, setConfirmationClosing] = useState(false);
   const selectedVariant = product.variants.find((item) => item.id === variantId) ?? product.variants[0];
@@ -172,11 +173,12 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
     setShowNameErrors(false);
     setConfirmationClosing(false);
     const when = chosenSlot ?? { date: date.date, window: date.window };
+    const detailDate = delivering && postage ? "" : ` · ${formatPickupDate(when.date)}`;
     setConfirmation({
       quantity: addedQuantity,
       variant: selectedVariant.label,
       image: productCardImage(product) || product.images[0] || "",
-      detail: `${delivering ? delivery.noun : "Pickup"} · ${formatPickupDate(when.date)}`,
+      detail: `${delivering ? delivery.noun : "Pickup"}${detailDate}`,
     });
   }
 
@@ -253,7 +255,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
             {showPostcodeError && !postcodeFilled && <p className="field-error" role="alert">Enter your suburb or postcode to check we {delivery.verb} to you</p>}
           </div>
         )}
-        <div className="field product-date" key={delivering ? "delivery" : "pickup"}>
+        {!(delivering && postage) && <div className="field product-date" key={delivering ? "delivery" : "pickup"}>
           <span className="field-label" id="date-label">{delivering ? `${delivery.noun} window` : "Pickup window"}</span>
           {delivering ? (
             <PremiumSelect
@@ -278,7 +280,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
             onChange={setDateId}
           />
           )}
-        </div>
+        </div>}
       </div>
       {card.enabled && !soldOut && (
         <div className={`card-addon${cardCount > 0 ? " is-on" : ""}`}>

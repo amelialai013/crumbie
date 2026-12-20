@@ -5,6 +5,7 @@ import { motionDuration } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
 import { GiftCardArt } from "@/components/gift-card-buy";
 import { giftLineTotal, useCart, type CartLine, type GiftLine } from "@/components/cart-context";
+import PremiumSelect from "@/components/premium-select";
 import QuantityControl from "@/components/quantity-control";
 import { cardForProduct, type CardOption, type Promo } from "@/lib/card";
 import { isDateClosed, productSlugFromName } from "@/lib/catalog";
@@ -13,8 +14,8 @@ import { addressShapeOk, manualAddressOk, streetOk, suburbOk } from "@/lib/addre
 import { deliveryFeeFor, postcodeAllowed, type DeliveryOption } from "@/lib/delivery";
 
 type Mode = "pickup" | "delivery";
-type Suggestion = { placeId: string; text: string; street: string; suburb: string; postcode: string };
-const empty = { name: "", street: "", suburb: "", postcode: "" };
+type Suggestion = { placeId: string; text: string; street: string; suburb: string; postcode: string; state?: string };
+const empty = { name: "", street: "", suburb: "", postcode: "", state: "VIC" };
 
 export default function CheckoutView({ delivery, card, promo, images, giftImage }: { delivery: DeliveryOption; card: CardOption; promo: Promo | null; images: Record<string, string>; giftImage?: string }) {
   const { lines, gifts, removeGift, ready, remove, clear, setQuantity, setLineCard } = useCart();
@@ -107,13 +108,13 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
 
   function searchAddress(value: string) {
     setPickedText(null);
-    setForm((current) => ({ ...current, street: value, suburb: "", postcode: "" }));
+    setForm((current) => ({ ...current, street: value, suburb: "", postcode: "", state: "VIC" }));
     clearTimeout(searchTimer.current);
     const seq = ++searchSeq.current;
     if (placesOff.current || value.trim().length < 3) return setSuggestions([]);
     searchTimer.current = setTimeout(async () => {
       try {
-        const response = await fetch(`/api/places?input=${encodeURIComponent(value.trim())}`);
+        const response = await fetch(`/api/places?${delivery.mode === "postage" ? "any=1&" : ""}input=${encodeURIComponent(value.trim())}`);
         if (response.status === 503) placesOff.current = true;
         const data = response.ok ? await response.json() : { suggestions: [] };
         if (seq !== searchSeq.current) return;
@@ -131,13 +132,13 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
     setSuggestions([]);
     setActive(-1);
     setPickedText(item.text);
-    setForm((current) => ({ ...current, street: item.street || current.street, suburb: item.suburb || current.suburb, postcode: /^\d{4}$/.test(item.postcode) ? item.postcode : "" }));
+    setForm((current) => ({ ...current, street: item.street || current.street, suburb: item.suburb || current.suburb, postcode: /^\d{4}$/.test(item.postcode) ? item.postcode : "", state: item.state || "VIC" }));
   }
 
   const prettyDate = (date: string) => (/^\d{4}-\d{2}-\d{2}$/.test(date) ? formatPickupDate(date) : date);
   const openSlot = delivery.slots.find((slot) => !isDateClosed(slot));
   const modeOf = (line: CartLine): Mode => line.fulfilment ?? "pickup";
-  const whenOf = (line: CartLine, option: Mode) => (option === "delivery" ? line.deliverySlot ?? openSlot : { date: line.pickupDate, window: line.pickupWindow });
+  const whenOf = (line: CartLine, option: Mode) => (option === "delivery" ? (delivery.mode === "postage" ? undefined : line.deliverySlot ?? openSlot) : { date: line.pickupDate, window: line.pickupWindow });
   const cardFor = (line: CartLine) => cardForProduct(card, promo, line.productId);
   const cardsOf = (line: CartLine) => (card.enabled ? line.cardMessages?.length ?? 0 : 0);
   const amountOf = (line: CartLine) => line.unitPrice * line.quantity + cardsOf(line) * cardFor(line).price;
@@ -314,8 +315,10 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
           {touched && !suburbOk(form.suburb) && <p className="field-error" role="alert">Enter suburb</p>}
         </div>
         <div className="field">
-          <label htmlFor="delivery-state">State</label>
-          <input id="delivery-state" value="VIC" readOnly tabIndex={-1} />
+          <label htmlFor="delivery-state" id="delivery-state-label">State</label>
+          {delivery.mode === "postage" ? (
+            <PremiumSelect labelId="delivery-state-label" value={form.state} options={["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"].map((code) => ({ value: code, label: code }))} placeholder="State" onChange={(state) => setForm((current) => ({ ...current, state }))} />
+          ) : <input id="delivery-state" value="VIC" readOnly tabIndex={-1} />}
         </div>
         <div className={`field${outOfRange || (touched && !postcodeOk) ? " has-error" : ""}`}>
           <label htmlFor="delivery-postcode">Postcode</label>
@@ -396,7 +399,7 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
     </li>
   );
 
-  const deliveryAddress = [form.name.trim(), form.street.trim(), [form.suburb.trim(), form.suburb.trim() || form.postcode ? "VIC" : "", form.postcode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const deliveryAddress = [form.name.trim(), form.street.trim(), [form.suburb.trim(), form.suburb.trim() || form.postcode ? form.state : "", form.postcode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
   const totals = (
     <div className="co-totals">

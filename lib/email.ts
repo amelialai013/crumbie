@@ -28,7 +28,7 @@ type Order = {
 	currency: string | null;
 	amountTotal: number | null;
 	fulfilment?: "pickup" | "delivery" | "postage";
-	delivery?: { name: string; street: string; suburb: string; postcode: string; source?: "autofill" | "manual" } | null;
+	delivery?: { name: string; street: string; suburb: string; postcode: string; state?: string; source?: "autofill" | "manual" } | null;
 	deliverySlot?: { date: string; window: string } | null;
 	deliveryFee?: number | null;
 };
@@ -258,7 +258,7 @@ export async function sendOrderConfirmation(order: Order) {
 	const mixed = hasDelivery && pickupLines.length > 0;
 	const slot = hasDelivery && !mixed ? order.deliverySlot : null;
 	const savedPickupAddress = singleLine(settings.pickupAddress || "") || "Ivanhoe, Victoria (exact address to follow)";
-	const deliveryAddress = hasDelivery && order.delivery ? `Delivery address: ${singleLine(`${order.delivery.name}, ${order.delivery.street}, ${order.delivery.suburb} VIC ${order.delivery.postcode}`)}` : "";
+	const deliveryAddress = hasDelivery && order.delivery ? `Delivery address: ${singleLine(`${order.delivery.name}, ${order.delivery.street}, ${order.delivery.suburb} ${order.delivery.state || "VIC"} ${order.delivery.postcode}`)}` : "";
 	const values = {
 		customerName: order.customer.name || "there",
 		pickupAddress: savedPickupAddress,
@@ -311,7 +311,7 @@ export async function sendOrderNotification(order: Order) {
 		pickupLines.length ? `Pickup window: ${uniqueLineValues(pickupLines, "pickupDate")}, ${uniqueLineValues(pickupLines, "pickupWindow")}` : "",
 		pickupLines.length ? `Pickup address: ${pickupAddress}` : "",
 		hasDelivery && slot ? `Delivery window: ${formatPickupDate(slot.date)}, ${slot.window}` : "",
-		hasDelivery && order.delivery ? `Delivery address: ${singleLine(`${order.delivery.name}, ${order.delivery.street}, ${order.delivery.suburb} VIC ${order.delivery.postcode}`)}` : "",
+		hasDelivery && order.delivery ? `Delivery address: ${singleLine(`${order.delivery.name}, ${order.delivery.street}, ${order.delivery.suburb} ${order.delivery.state || "VIC"} ${order.delivery.postcode}`)}` : "",
 	].filter(Boolean);
 	await sendTextEmail({
 		to,

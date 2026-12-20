@@ -53,7 +53,7 @@ type Order = {
   customer?: { name?: string; email?: string; phone?: string };
   fulfilment?: "pickup" | "delivery" | "postage";
   deliverySlot?: { date?: string; window?: string };
-  delivery?: { name?: string; street?: string; suburb?: string; postcode?: string; source?: "autofill" | "manual" };
+  delivery?: { name?: string; street?: string; suburb?: string; postcode?: string; state?: string; source?: "autofill" | "manual" };
   paymentStatus?: string;
   paidAt?: string | null;
   notes?: string;
@@ -4699,14 +4699,14 @@ export default function AdminDashboard() {
                   {order.fulfilment === "delivery" && order.delivery ? (
                     <>
                       <div><dt>Delivery name</dt><dd>{order.delivery.name || "—"}</dd></div>
-                      <div><dt>Delivery address</dt><dd>{`${order.delivery.street}, ${order.delivery.suburb} VIC ${order.delivery.postcode}`}</dd></div>
+                      <div><dt>Delivery address</dt><dd>{`${order.delivery.street}, ${order.delivery.suburb} ${order.delivery.state || "VIC"} ${order.delivery.postcode}`}</dd></div>
                       <div><dt>Address entry</dt><dd>{order.delivery.source === "manual" ? "Entered manually" : order.delivery.source === "autofill" ? "Autofilled" : "—"}</dd></div>
                     </>
                   ) : null}
                   {order.fulfilment === "postage" && order.delivery ? (
                     <>
                       <div><dt>Postage name</dt><dd>{order.delivery.name || "—"}</dd></div>
-                      <div><dt>Postage address</dt><dd>{`${order.delivery.street}, ${order.delivery.suburb} VIC ${order.delivery.postcode}`}</dd></div>
+                      <div><dt>Postage address</dt><dd>{`${order.delivery.street}, ${order.delivery.suburb} ${order.delivery.state || "VIC"} ${order.delivery.postcode}`}</dd></div>
                       {order.postageDate ? <div><dt>Postage date</dt><dd>{formatPickupDate(order.postageDate)}</dd></div> : null}
                       {order.postageFee ? <div><dt>Postage fee</dt><dd>{`$${order.postageFee.toFixed(2)}`}</dd></div> : null}
                     </>
@@ -5447,7 +5447,7 @@ export default function AdminDashboard() {
                               {(order.lines || []).filter((line) => !isPickupLine(order, line)).map((line) => `${line.quantity ?? 1} × ${line.productName}`).join(", ")}
                               {order.card ? `${order.lines?.some((line) => !isPickupLine(order, line)) ? " + " : ""}${order.card.quantity ?? 1} × ${order.card.label || "Club Crumbie Card"}` : ""}
                             </td>
-                            <td data-label="Delivery address" className="admin-address-col">{`${order.delivery?.street}, ${order.delivery?.suburb} VIC ${order.delivery?.postcode}`}</td>
+                            <td data-label="Delivery address" className="admin-address-col">{`${order.delivery?.street}, ${order.delivery?.suburb} ${order.delivery?.state || "VIC"} ${order.delivery?.postcode}`}</td>
                             <td className="admin-table-action">
                               {order.id && (
                                 <div className="admin-kebab">
@@ -5539,7 +5539,7 @@ export default function AdminDashboard() {
                             <td data-label="Items" className="admin-items-col">
                               {(order.lines || []).filter((line) => !isPickupLine(order, line)).map((line) => `${line.quantity ?? 1} × ${line.productName}`).join(", ")}
                             </td>
-                            <td data-label="Postage address" className="admin-address-col">{order.delivery?.street ? `${order.delivery.street}, ${order.delivery.suburb} VIC ${order.delivery.postcode}` : "—"}</td>
+                            <td data-label="Postage address" className="admin-address-col">{order.delivery?.street ? `${order.delivery.street}, ${order.delivery.suburb} ${order.delivery.state || "VIC"} ${order.delivery.postcode}` : "—"}</td>
                             <td className="admin-table-action">
                               {order.id && (
                                 <div className="admin-kebab">

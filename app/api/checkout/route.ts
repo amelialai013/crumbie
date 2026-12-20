@@ -23,6 +23,7 @@ const deliverySchema = z.object({
 	street: z.string().trim().min(1).max(120),
 	suburb: z.string().trim().min(1).max(60),
 	postcode: z.string().trim(),
+	state: z.enum(["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"]).default("VIC"),
 	source: z.enum(["autofill", "manual"]).default("autofill"),
 });
 const giftSchema = z.object({
@@ -146,7 +147,7 @@ export async function POST(req: Request) {
 	const deliveryLines = clean.filter((line) => line.fulfilment === "delivery");
 	const hasPickup = clean.some((line) => line.fulfilment === "pickup");
 	const fulfilment = deliveryLines.length > 0 ? "delivery" : "pickup";
-	let delivery: { name: string; street: string; suburb: string; postcode: string; source: "autofill" | "manual" } | null = null;
+	let delivery: { name: string; street: string; suburb: string; postcode: string; state: string; source: "autofill" | "manual" } | null = null;
 	let deliveryFee = 0;
 	let deliverySlot: { date: string; window: string } | null = null;
 	const openSlots = deliveryOption.slots.filter((slot) => !isDateClosed(slot));
@@ -158,15 +159,15 @@ export async function POST(req: Request) {
 			return NextResponse.json({ error: "Sorry, we don't deliver to that postcode. Choose pickup or try another address." }, { status: 400 });
 		}
 		const manual = delivery.source === "manual";
-		if (manual ? !manualAddressOk(delivery.street, delivery.suburb) : !addressShapeOk(delivery.street, delivery.suburb) || !(await addressExists(delivery.street, delivery.suburb, delivery.postcode))) {
+		if (manual ? !manualAddressOk(delivery.street, delivery.suburb) : !addressShapeOk(delivery.street, delivery.suburb) || !(await addressExists(delivery.street, delivery.suburb, delivery.postcode, delivery.state))) {
 			return NextResponse.json({ error: deliveryOption.addressErrorMessage, field: "street" }, { status: 400 });
 		}
 		const deliverySubtotal = deliveryLines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0) + cardPrices.reduce((sum, price) => sum + price, 0);
 		deliveryFee = deliveryFeeFor(deliveryOption, deliverySubtotal);
 		for (const line of deliveryLines) {
 			const requested = line.deliverySlot;
-			const chosen = requested ? openSlots.find((slot) => slot.date === requested.date && slot.window === requested.window) : openSlots[0];
-			if (requested && !chosen) return NextResponse.json({ error: "That delivery window is no longer available. Please choose another." }, { status: 400 });
+			const chosen = deliveryOption.mode === "postage" ? undefined : requested ? openSlots.find((slot) => slot.date === requested.date && slot.window === requested.window) : openSlots[0];
+			if (requested && !chosen && deliveryOption.mode !== "postage") return NextResponse.json({ error: "That delivery window is no longer available. Please choose another." }, { status: 400 });
 			lineSlots.set(line, chosen ? { date: chosen.date, window: chosen.window } : null);
 		}
 		deliverySlot = lineSlots.get(deliveryLines[0]) ?? null;
@@ -223,7 +224,7 @@ export async function POST(req: Request) {
 					currency: "aud",
 					unit_amount: Math.round(deliveryFee * 100),
 					tax_behavior: tax.enabled ? tax.taxBehavior : undefined,
-					product_data: { name: deliveryOption.noun, ...(delivery ? { description: `${delivery.name}, ${delivery.street}, ${delivery.suburb} VIC ${delivery.postcode}` } : {}), tax_code: tax.enabled ? tax.productTaxCode : undefined },
+					product_data: { name: deliveryOption.noun, ...(delivery ? { description: `${delivery.name}, ${delivery.street}, ${delivery.suburb} ${delivery.state} ${delivery.postcode}` } : {}), tax_code: tax.enabled ? tax.productTaxCode : undefined },
 				},
 			});
 		}
@@ -279,7 +280,7 @@ export async function POST(req: Request) {
 			metadata: { pendingId },
 			payment_intent_data: {
 				metadata: { pendingId },
-				...(delivery ? { shipping: { name: delivery.name, address: { line1: delivery.street, city: delivery.suburb, state: "VIC", postal_code: delivery.postcode, country: "AU" } } } : {}),
+				...(delivery ? { shipping: { name: delivery.name, address: { line1: delivery.street, city: delivery.suburb, state: delivery.state, postal_code: delivery.postcode, country: "AU" } } } : {}),
 			},
 		}, { idempotencyKey: pendingId });
 
