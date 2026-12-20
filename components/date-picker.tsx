@@ -23,10 +23,12 @@ function toIso({ day, month, year }: Parts) {
 export function DatePicker({
   id,
   value,
+  min,
   onChange,
 }: {
   id: string;
   value: string;
+  min?: string;
   onChange: (value: string) => void;
 }) {
   const [parts, setParts] = useState<Parts>(() => toParts(value));
@@ -37,7 +39,8 @@ export function DatePicker({
 
   function update(next: Parts) {
     setParts(next);
-    onChange(toIso(next));
+    const iso = toIso(next);
+    onChange(min && iso && iso < min ? "" : iso);
   }
 
   function segment(key: keyof Parts, maxLength: number, next?: HTMLInputElement | null) {
@@ -113,6 +116,7 @@ export function DatePicker({
       {open && (
         <CalendarPopover
           value={toIso(parts)}
+          min={min}
           onClose={() => setOpen(false)}
           onSelect={(iso) => {
             update(toParts(iso));

@@ -9,6 +9,21 @@ type ProductOption = { id: string; name: string; variants: Variant[] };
 type DateOption = { id: string; date: string; window: string };
 type Suggestion = { placeId: string; text: string; street: string; suburb: string; postcode: string };
 type Line = { productId: string; variantId: string; quantity: string; pickupDateId: string; customDate: string; customWindow: string; customName: string; customPrice: string };
+const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const notPast = (item: DateOption) => {
+  const end = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*$/i.exec(item.window || "");
+  let h = 23, m = 59;
+  if (end) {
+    h = (Number(end[1]) % 12) + (end[3].toLowerCase() === "pm" ? 12 : 0);
+    m = Number(end[2] || 0);
+  }
+  const [y, mo, d] = item.date.split("-").map(Number);
+  if (!y) return true;
+  return new Date(y, mo - 1, d, h, m).getTime() >= Date.now();
+};
 const CUSTOM = "custom";
 
 const emptyLine = (): Line => ({ productId: "", variantId: "", quantity: "1", pickupDateId: "", customDate: "", customWindow: "", customName: "", customPrice: "" });
@@ -320,7 +335,7 @@ export default function AdminCreateOrder({
                 <PremiumSelect
                   labelId="co-pickup-label"
                   value={pickupDateId}
-                  options={[...pickupDates.map((d) => ({ value: d.id, label: dateLabel(d) })), { value: CUSTOM, label: "Custom date…" }]}
+                  options={[...pickupDates.filter(notPast).map((d) => ({ value: d.id, label: dateLabel(d) })), { value: CUSTOM, label: "Custom date…" }]}
                   placeholder="Choose a pickup date"
                   onChange={(value) => {
                     setPickupDateId(value);
@@ -335,7 +350,7 @@ export default function AdminCreateOrder({
                 <>
                   <div className={fc("cdate")}>
                     <label htmlFor="co-cdate">Custom date</label>
-                    <DatePicker id="co-cdate" value={pickupCustomDate} onChange={setPickupCustomDate} />
+                    <DatePicker id="co-cdate" min={todayIso()} value={pickupCustomDate} onChange={setPickupCustomDate} />
                     {submitted && invalid.has("cdate") && <p className="field-error" role="alert">Enter a date</p>}
                   </div>
                   <div className={fc("cwin")}>
@@ -417,7 +432,7 @@ export default function AdminCreateOrder({
               <PremiumSelect
                 labelId="co-delivery-date-label"
                 value={deliveryDateId}
-                options={[...deliveryDates.map((d) => ({ value: d.id, label: dateLabel(d) })), { value: CUSTOM, label: "Custom date…" }]}
+                options={[...deliveryDates.filter(notPast).map((d) => ({ value: d.id, label: dateLabel(d) })), { value: CUSTOM, label: "Custom date…" }]}
                 placeholder="Choose a delivery date"
                 onChange={setDeliveryDateId}
               />
@@ -427,7 +442,7 @@ export default function AdminCreateOrder({
               <>
                 <div className={fc("ddate")}>
                   <label htmlFor="co-ddate">Custom date</label>
-                  <DatePicker id="co-ddate" value={deliveryCustomDate} onChange={setDeliveryCustomDate} />
+                  <DatePicker id="co-ddate" min={todayIso()} value={deliveryCustomDate} onChange={setDeliveryCustomDate} />
                 {submitted && invalid.has("ddate") && <p className="field-error" role="alert">Enter a date</p>}
 </div>
                 <div className={fc("dwin")}>

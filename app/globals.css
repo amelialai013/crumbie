@@ -10751,3 +10751,4 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
   .admin-order-modal .admin-sent-table td { padding: 0; text-align: left; overflow-wrap: anywhere; }
   .admin-order-modal .admin-sent-table td + td { margin-top: 4px; opacity: .75; }
 }
+.admin-dmy-cal button:disabled { opacity: .3; cursor: not-allowed; pointer-events: none; }

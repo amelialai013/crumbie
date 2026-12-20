@@ -6,10 +6,12 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 export function CalendarPopover({
   value,
+  min,
   onSelect,
   onClose,
 }: {
   value: string;
+  min?: string;
   onSelect: (iso: string) => void;
   onClose: () => void;
 }) {
@@ -54,7 +56,7 @@ export function CalendarPopover({
     <div className="admin-dmy-cal" ref={ref} role="dialog" aria-label="Choose date">
       <div className="admin-dmy-cal-head">
         <strong>{first.toLocaleString("en-AU", { month: "long", year: "numeric" })}</strong>
-        <button type="button" aria-label="Previous month" onClick={() => shift(-1)}>‹</button>
+        <button type="button" aria-label="Previous month" disabled={Boolean(min) && `${view.y}-${pad(view.m + 1)}` <= (min as string).slice(0, 7)} onClick={() => shift(-1)}>‹</button>
         <button type="button" aria-label="Next month" onClick={() => shift(1)}>›</button>
       </div>
       <div className="admin-dmy-cal-grid">
@@ -62,13 +64,15 @@ export function CalendarPopover({
         {Array.from({ length: lead }, (_, index) => <span key={`b${index}`} />)}
         {Array.from({ length: days }, (_, index) => {
           const day = index + 1;
+          const iso = `${view.y}-${pad(view.m + 1)}-${pad(day)}`;
           const isSelected = selected[0] === view.y && selected[1] === view.m + 1 && selected[2] === day;
           return (
             <button
               key={day}
               type="button"
               className={isSelected ? "is-selected" : undefined}
-              onClick={() => onSelect(`${view.y}-${pad(view.m + 1)}-${pad(day)}`)}
+              disabled={Boolean(min) && iso < (min as string)}
+              onClick={() => onSelect(iso)}
             >{day}</button>
           );
         })}
