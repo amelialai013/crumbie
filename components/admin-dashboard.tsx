@@ -2539,6 +2539,7 @@ export default function AdminDashboard() {
   const [fulfilledOrder, setFulfilledOrder] = useState<Order | null>(null);
   const [fulfilledEmail, setFulfilledEmail] = useState("");
   const [fulfilledTracking, setFulfilledTracking] = useState("");
+  const [fulfilledCompleting, setFulfilledCompleting] = useState(false);
   const [fulfilledError, setFulfilledError] = useState("");
   const [fulfilledSending, setFulfilledSending] = useState(false);
   const [trackingOrder, setTrackingOrder] = useState<Order | null>(null);
@@ -2583,6 +2584,7 @@ export default function AdminDashboard() {
   const [orderAddressFilter, setOrderAddressFilter] = useState("all");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [orderPaymentFilter, setOrderPaymentFilter] = useState("all");
+  const [orderEmailFilter, setOrderEmailFilter] = useState("all");
   const [enquiryTypeFilter, setEnquiryTypeFilter] = useState("all");
   const [enquiryStatusFilter, setEnquiryStatusFilter] = useState("all");
   const [enquirySort, setEnquirySort] = useState("newest");
@@ -3028,8 +3030,9 @@ export default function AdminDashboard() {
     finishAdminAction(updated.trackingNumber ? "Tracking number saved" : "Tracking number removed");
   }
 
-  function openFulfilled(order: Order) {
+  function openFulfilled(order: Order, completing = false) {
     setOrderMenuId(null);
+    setFulfilledCompleting(completing);
     setFulfilledEmail(order.customer?.email || "");
     setFulfilledTracking(order.trackingNumber || "");
     setFulfilledError("");
@@ -4444,8 +4447,8 @@ export default function AdminDashboard() {
         {fulfilledOrder && (
           <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !fulfilledSending) setFulfilledOrder(null); }}>
             <form aria-labelledby="fulfilled-title" aria-modal="true" className="admin-confirm-modal" role="dialog" onSubmit={sendFulfilled} noValidate>
-              <h2 id="fulfilled-title">{fulfilledOrder.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</h2>
-              <p>{orderCollection(fulfilledOrder).includes("Postage") ? "Lets the customer know their order has been posted, using your Postage fulfillment email template." : "Lets the customer know their order has been fulfilled, using your Order fulfillment email template."}</p>
+              <h2 id="fulfilled-title">{fulfilledCompleting ? "Mark as complete" : fulfilledOrder.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</h2>
+              <p>{fulfilledCompleting ? "Also send the customer an order fulfillment email? " : ""}{orderCollection(fulfilledOrder).includes("Postage") ? "Lets the customer know their order has been posted, using your Postage fulfillment email template." : "Lets the customer know their order has been fulfilled, using your Order fulfillment email template."}</p>
               <label className="field">
                 <span>Email to send to</span>
                 <input type="email" autoFocus autoComplete="off" placeholder="name@example.com" maxLength={200} value={fulfilledEmail} onChange={(event) => setFulfilledEmail(event.target.value)} disabled={fulfilledSending} />
@@ -4458,7 +4461,7 @@ export default function AdminDashboard() {
               )}
               {fulfilledError && <p className="admin-reply-error" role="alert">{fulfilledError}</p>}
               <div className="admin-confirm-actions">
-                <button className="btn btn-light" type="button" onClick={() => setFulfilledOrder(null)} disabled={fulfilledSending}>Cancel</button>
+                <button className="btn btn-light" type="button" onClick={() => { if (!fulfilledCompleting) { setFulfilledOrder(null); return; } const order = fulfilledOrder; setFulfilledOrder(null); completeOrder(order, true); }} disabled={fulfilledSending}>{fulfilledCompleting ? "Complete without email" : "Cancel"}</button>
                 <button className={`btn btn-dark admin-confirm-danger${fulfilledSending ? " btn-loading" : ""}`} type="submit" disabled={fulfilledSending}>
                   {fulfilledSending && <span className="btn-spinner" aria-hidden="true" />}
                   Send email
@@ -5055,6 +5058,9 @@ export default function AdminDashboard() {
             if (orderStatusFilter === "open" && isOrderDone(o)) return false;
             if (orderPaymentFilter === "unpaid" && !awaitingPayment(o)) return false;
             if (orderPaymentFilter === "paid" && awaitingPayment(o)) return false;
+            if (orderEmailFilter === "unsent" && (!o.customer?.email || o.fulfilledEmailSentAt)) return false;
+            if (orderEmailFilter === "sent" && !o.fulfilledEmailSentAt) return false;
+            if (orderEmailFilter === "noaddress" && o.customer?.email) return false;
             if (orderAddressFilter === "autofill" && o.delivery?.source === "manual") return false;
             if (orderAddressFilter === "autofill" && !o.delivery) return false;
             if (orderAddressFilter === "manual" && o.delivery?.source !== "manual") return false;
@@ -5171,7 +5177,22 @@ export default function AdminDashboard() {
                 onChange={setOrderPaymentFilter}
               />
             </div>
-            {(orderCollectionFilter !== "all" || orderCardFilter !== "all" || orderGiftFilter !== "all" || orderAddressFilter !== "all" || orderStatusFilter !== "all" || orderPaymentFilter !== "all") && (
+            <div className="admin-enquiry-filter">
+              <span id="order-email-filter-label">Fulfillment email</span>
+              <PremiumSelect
+                labelId="order-email-filter-label"
+                value={orderEmailFilter}
+                options={[
+                  { value: "all", label: "All emails" },
+                  { value: "unsent", label: "Not emailed" },
+                  { value: "sent", label: "Emailed" },
+                  { value: "noaddress", label: "No email address" },
+                ]}
+                placeholder="All emails"
+                onChange={setOrderEmailFilter}
+              />
+            </div>
+            {(orderCollectionFilter !== "all" || orderCardFilter !== "all" || orderGiftFilter !== "all" || orderAddressFilter !== "all" || orderStatusFilter !== "all" || orderPaymentFilter !== "all" || orderEmailFilter !== "all") && (
               <button
                 type="button"
                 className="admin-filter-reset"
@@ -5182,6 +5203,7 @@ export default function AdminDashboard() {
                   setOrderAddressFilter("all");
                   setOrderStatusFilter("all");
                   setOrderPaymentFilter("all");
+                  setOrderEmailFilter("all");
                 }}
               >
                 Reset filters
@@ -5221,7 +5243,7 @@ export default function AdminDashboard() {
 {order.fulfilledEmailSentAt ? (
 <svg className="admin-status-tick" aria-label="Fulfillment email sent" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 ) : (
-<span className="admin-status-dash" aria-label="Fulfillment email not sent" role="img">–</span>
+order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillment email not sent" role="img">–</span> : <svg className="admin-status-tick admin-status-cross" aria-label="No customer email" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
 )}
 </td>
                     <td data-label="Order">{order.id ? order.id.slice(0, 8).toUpperCase() : "—"}</td>
@@ -5258,7 +5280,7 @@ export default function AdminDashboard() {
                           {orderMenuId === order.id && (
                             <div className="admin-kebab-menu" role="menu">
 <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
-{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
+{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => (isOrderDone(order) || order.fulfilledEmailSentAt ? completeOrder(order, !isOrderDone(order)) : openFulfilled(order, true))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 {orderCollection(order).includes("Postage") && <button role="menuitem" type="button" onClick={() => openTracking(order)}>{order.trackingNumber ? "Edit tracking number" : "Add tracking number"}</button>}
@@ -5465,7 +5487,7 @@ export default function AdminDashboard() {
                                   {orderMenuId === order.id && (
                                     <div className="admin-kebab-menu" role="menu">
                               <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
-{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
+{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => (isOrderDone(order) || order.fulfilledEmailSentAt ? completeOrder(order, !isOrderDone(order)) : openFulfilled(order, true))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 {orderCollection(order).includes("Postage") && <button role="menuitem" type="button" onClick={() => openTracking(order)}>{order.trackingNumber ? "Edit tracking number" : "Add tracking number"}</button>}
@@ -5600,7 +5622,7 @@ export default function AdminDashboard() {
                                   {orderMenuId === order.id && (
                                     <div className="admin-kebab-menu" role="menu">
                                       <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
-                                      {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
+                                      {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => (isOrderDone(order) || order.fulfilledEmailSentAt ? completeOrder(order, !isOrderDone(order)) : openFulfilled(order, true))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 {orderCollection(order).includes("Postage") && <button role="menuitem" type="button" onClick={() => openTracking(order)}>{order.trackingNumber ? "Edit tracking number" : "Add tracking number"}</button>}
@@ -5667,7 +5689,7 @@ export default function AdminDashboard() {
 {order.fulfilledEmailSentAt ? (
 <svg className="admin-status-tick" aria-label="Fulfillment email sent" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 ) : (
-<span className="admin-status-dash" aria-label="Fulfillment email not sent" role="img">–</span>
+order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillment email not sent" role="img">–</span> : <svg className="admin-status-tick admin-status-cross" aria-label="No customer email" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
 )}
 </td>
 
@@ -5706,7 +5728,7 @@ export default function AdminDashboard() {
                                   {orderMenuId === order.id && (
                                     <div className="admin-kebab-menu" role="menu">
                                       <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
-                                      {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
+                                      {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => (isOrderDone(order) || order.fulfilledEmailSentAt ? completeOrder(order, !isOrderDone(order)) : openFulfilled(order, true))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
 {orderCollection(order).includes("Postage") && <button role="menuitem" type="button" onClick={() => openTracking(order)}>{order.trackingNumber ? "Edit tracking number" : "Add tracking number"}</button>}

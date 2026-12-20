@@ -10925,3 +10925,5 @@ table.admin-stack-table th.admin-emailed-col, table.admin-stack-table td.admin-e
 .admin-postage-orders-table{margin-top:16px !important}
 
 .admin-confirm-modal label.admin-reference-dropzone[for="tracking-image"]{margin-top:16px !important}
+
+.admin-status-cross{color:#7a6d5f}
