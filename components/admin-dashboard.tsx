@@ -1392,28 +1392,28 @@ function DeliverySettings({
 <div className="admin-card-pair admin-card-stack">
               <div className="field">
                 <label htmlFor="opt-pickup-title">Pickup card title</label>
-                <input id="opt-pickup-title" placeholder="Leave blank to show Pickup" maxLength={30} value={fields.pickupTitle} onChange={(event) => setFields({ ...fields, pickupTitle: event.target.value })} />
+                <textarea className="admin-textarea-compact" rows={1} id="opt-pickup-title" placeholder="Leave blank to show Pickup" value={fields.pickupTitle} onChange={(event) => setFields({ ...fields, pickupTitle: event.target.value })} />
               </div>
               <div className="field">
                 <label htmlFor="opt-pickup-desc">Pickup card description</label>
-                <input id="opt-pickup-desc" placeholder="e.g. Ivanhoe (exact address provided after purchase)" maxLength={80} value={fields.pickupDescription} onChange={(event) => setFields({ ...fields, pickupDescription: event.target.value })} />
+                <textarea className="admin-textarea-compact" rows={1} id="opt-pickup-desc" placeholder="e.g. Ivanhoe (exact address provided after purchase)" value={fields.pickupDescription} onChange={(event) => setFields({ ...fields, pickupDescription: event.target.value })} />
                 <small className="admin-card-hint">Always displays as [Price / Free] • your description</small>
               </div>
             </div>
             <div className="admin-card-pair admin-card-stack">
               <div className="field">
                 <label htmlFor="opt-delivery-title">{Noun} card title</label>
-                <input id="opt-delivery-title" placeholder={`Leave blank to show ${Noun}`} maxLength={30} value={fields.deliveryTitle} onChange={(event) => setFields({ ...fields, deliveryTitle: event.target.value })} />
+                <textarea className="admin-textarea-compact" rows={1} id="opt-delivery-title" placeholder={`Leave blank to show ${Noun}`} value={fields.deliveryTitle} onChange={(event) => setFields({ ...fields, deliveryTitle: event.target.value })} />
               </div>
               <div className="field">
                 <label htmlFor="opt-delivery-desc">{Noun} card description</label>
-                <input id="opt-delivery-desc" placeholder={postage ? "e.g. Posted to your door" : "e.g. Delivered to your door"} maxLength={80} value={fields.deliveryDescription} onChange={(event) => setFields({ ...fields, deliveryDescription: event.target.value })} />
+                <textarea className="admin-textarea-compact" rows={1} id="opt-delivery-desc" placeholder={postage ? "e.g. Posted to your door" : "e.g. Delivered to your door"} value={fields.deliveryDescription} onChange={(event) => setFields({ ...fields, deliveryDescription: event.target.value })} />
                 <small className="admin-card-hint">Always displays as [Price / Free] • your description</small>
               </div>
             </div>
             <div className="field">
               <label htmlFor="opt-delivery-info">{Noun} information text{postage ? "" : <> (use {"{km}"} for the radius)</>}</label>
-              <input id="opt-delivery-info" placeholder={postage ? defaultPostageInfo : defaultDeliveryInfo} maxLength={200} value={fields.deliveryInfo} onChange={(event) => setFields({ ...fields, deliveryInfo: event.target.value })} />
+              <textarea className="admin-textarea-compact" rows={1} id="opt-delivery-info" placeholder={postage ? defaultPostageInfo : defaultDeliveryInfo} value={fields.deliveryInfo} onChange={(event) => setFields({ ...fields, deliveryInfo: event.target.value })} />
             </div>
             {!postage && <div className="admin-card-pair admin-card-stack">
             <div className="field admin-card-price">

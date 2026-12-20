@@ -150,7 +150,7 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
     for (const line of group) {
       const when = whenOf(line, option);
       const key = when ? `${when.date}|${when.window}` : "";
-      const entry = slots.get(key) ?? { label: when ? `${prettyDate(when.date)}${when.window ? `, ${when.window}` : ""}` : "Date to be confirmed", sort: key, lines: [] };
+      const entry = slots.get(key) ?? { label: when ? `${prettyDate(when.date)}${when.window ? `, ${when.window}` : ""}` : `${delivery.noun} items`, sort: key, lines: [] };
       entry.lines.push(line);
       slots.set(key, entry);
     }
@@ -468,7 +468,7 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
                     <div className="co-group-head">
                       <div className="co-title">
                         <strong>{dateParts(when.label)}</strong>
-                        <h2>{optionTitle(option)}</h2>
+                        {when.sort && <h2>{optionTitle(option)}</h2>}
                       </div>
                     </div>
                     <ul className="co-items">{when.lines.map((line) => lineItem(line))}</ul>
