@@ -150,7 +150,7 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
     for (const line of group) {
       const when = whenOf(line, option);
       const key = when ? `${when.date}|${when.window}` : "";
-      const entry = slots.get(key) ?? { label: when ? `${prettyDate(when.date)}${when.window ? `, ${when.window}` : ""}` : `${delivery.noun} items`, sort: key, lines: [] };
+      const entry = slots.get(key) ?? { label: when ? `${prettyDate(when.date)}${when.window ? `, ${when.window}` : ""}` : "Australia Post", sort: key, lines: [] };
       entry.lines.push(line);
       slots.set(key, entry);
     }

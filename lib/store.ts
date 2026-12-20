@@ -73,7 +73,11 @@ export async function listRecords<T>(kind: string): Promise<T[]> {
 		return firstPartyMedia(ids.map((id) => store[key(kind, id)] as T | undefined).filter(isPresent));
 	}
 	const ids = await kv.lrange<string>(key(kind, "all"), 0, -1);
-	const rows = await Promise.all((ids || []).map((id) => kv.get<T>(key(kind, id))));
+	const keys = (ids || []).map((id) => key(kind, id));
+	const chunks: string[][] = [];
+	for (let i = 0; i < keys.length; i += 200) chunks.push(keys.slice(i, i + 200));
+	// One MGET per chunk instead of one GET per record keeps command usage low.
+	const rows = (await Promise.all(chunks.map((chunk) => kv.mget<(T | null)[]>(...chunk)))).flat();
 	return firstPartyMedia(rows.filter(isPresent));
 }
 
