@@ -126,8 +126,8 @@ const signatureText = "\n\nClub Crumbie\nclubcrumbieadmin@gmail.com\nclubcrumbie
 const signatureHtml = `<table cellpadding="0" cellspacing="0" border="0" width="320" style="width:320px;max-width:100%;border-collapse:collapse;font-family:Helvetica,Arial,sans-serif;margin-top:28px;"><tr><td style="padding:0 0 14px;"><a href="https://clubcrumbie.com" style="text-decoration:none;">${emailSignatureLogoHtml()}</a></td></tr><tr><td style="padding:0;font-size:14px;line-height:21px;color:#1A140D;"><div style="font-size:14px;line-height:21px;font-weight:bold;padding-bottom:4px;">Club Crumbie</div><a href="mailto:clubcrumbieadmin@gmail.com" style="color:#1A140D;text-decoration:none;">clubcrumbieadmin@gmail.com</a><br /><a href="https://clubcrumbie.com" style="color:#1A140D;text-decoration:none;">clubcrumbie.com</a><div style="padding-top:12px;font-size:13px;line-height:20px;"><a href="https://instagram.com/clubcrumbie" style="color:#1A140D;text-decoration:underline;">Instagram</a>&nbsp;&nbsp;&nbsp; <a href="https://tiktok.com/@clubcrumbie" style="color:#1A140D;text-decoration:underline;">TikTok</a>&nbsp;&nbsp;&nbsp; <a href="https://facebook.com/clubcrumbie" style="color:#1A140D;text-decoration:underline;">Facebook</a></div></td></tr></table>`;
 
 function linkify(html: string) {
-	html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_m, label, u) => `<a href="${u}" style="color:#1A140D;text-decoration:underline;">${label}</a>`);
-	return html.replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}" style="color:#1A140D;text-decoration:underline;">${u}</a>`);
+	const style = 'style="color:#1A140D;text-decoration:underline;"';
+	return html.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<]+)/g, (_m, label, u, bare) => (bare ? `<a href="${bare}" ${style}>${bare}</a>` : `<a href="${u}" ${style}>${label}</a>`));
 }
 
 function escapeHtml(value: string) {
@@ -342,7 +342,7 @@ export async function sendPickupReminder(order: Order, slot: { date: string; win
 
 export async function sendOrderFulfilledEmail(order: Order, to: string) {
 	const templates = await contentFields("email templates").catch(() => ({}) as Record<string, string>);
-	const newsletterUrl = `${siteUrl}/#newsletter`;
+	const newsletterUrl = `${siteUrl}/?subscribe=1`;
 	const values = { customerName: order.customer.name?.split(/\s+/)[0] || "there", orderNumber: order.id.slice(0, 8).toUpperCase(), newsletterUrl };
 	let body = renderTemplate(templates.fulfilledBody || defaultTemplates.fulfilledBody, values);
 	// Saved templates may use a plain "here"; turn the last one into the newsletter link.

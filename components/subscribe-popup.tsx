@@ -21,6 +21,14 @@ export default function SubscribePopup({ image, heading, body, placeholder, butt
 
   useEffect(() => {
     if (hidden) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("subscribe") === "1") {
+      url.searchParams.delete("subscribe");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      new Image().src = image;
+      setOpen(true);
+      return;
+    }
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored === "subscribed") return;
