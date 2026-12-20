@@ -10885,3 +10885,12 @@ table.admin-stack-table th.admin-emailed-col, table.admin-stack-table td.admin-e
 .admin-product-table tr.is-dragging, .admin-product-table tr.is-dragging * { user-select: none; cursor: grabbing; }
 .premium-select.open { z-index: 1000 !important; }
 .premium-select-menu { z-index: 1000 !important; background: #1d1812 !important; }
+
+/* Orbs sit above the hero image but below its content. */
+.ambient-orbs { z-index: 1 !important; }
+.ambient-orbs ~ section.hero { z-index: auto !important; }
+.hero .hero-media { z-index: 0; }
+.hero .hero-content { z-index: 2; }
+.ambient-orbs ~ section.hero { isolation: auto !important; }
+.ambient-orbs { z-index: 0 !important; }
+.hero .hero-media { z-index: -1; }
