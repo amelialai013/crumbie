@@ -6334,7 +6334,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                   </div>
                   {heroMode !== "cookie" && (
                     <div className="admin-hero-carousel-panel">
-                      <p>{heroMode === "dimensions" ? "Upload three photos of the cookie in this order: bird’s eye, side on, then underside. They show on the product page with 10 cm × 10 cm × 2 cm and the weight you enter flagged." : "Upload photos to show as a swipeable carousel on this product page in place of the 3D cookie. The first photo appears first, and you can reorder or remove photos below."}</p>
+                      <p>{heroMode === "dimensions" ? "Upload two photos of the cookie in this order: bird’s eye, then side on. They show on the product page with 10 cm × 10 cm × 2 cm and the weight you enter flagged." : "Upload photos to show as a swipeable carousel on this product page in place of the 3D cookie. The first photo appears first, and you can reorder or remove photos below."}</p>
                       {heroMode === "dimensions" && (
                         <div className="field">
                           <label htmlFor="product-hero-weight">Cookie weight (enter every time)</label>
@@ -6385,7 +6385,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                         <PhotoReorderList
                           images={heroImages}
                           files={heroFiles}
-                          label={(index) => (heroMode === "dimensions" ? ["Bird’s eye", "Side on", "Underside"][index] ?? `Photo ${index + 1}` : index === 0 ? "First photo" : `Photo ${index + 1}`)}
+                          label={(index) => (heroMode === "dimensions" ? ["Bird’s eye", "Side on"][index] ?? `Photo ${index + 1}` : index === 0 ? "First photo" : `Photo ${index + 1}`)}
                           onImagesChange={setHeroImages}
                           onFilesChange={setHeroFiles}
                         />

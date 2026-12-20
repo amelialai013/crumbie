@@ -1,9 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef } from "react";
 
-const LABELS = ["10 cm", "2 cm", "31.4 cm"];
 
 function Arrow({ x1, y1, x2, y2, label, lx, ly, rot = 0 }: { x1: number; y1: number; x2: number; y2: number; label: string; lx: number; ly: number; rot?: number }) {
   const a = Math.atan2(y2 - y1, x2 - x1);
@@ -16,24 +15,6 @@ function Arrow({ x1, y1, x2, y2, label, lx, ly, rot = 0 }: { x1: number; y1: num
       <path d={`M${x1 + Math.cos(a + 0.5) * 2.2} ${y1 + Math.sin(a + 0.5) * 2.2}L${x1} ${y1}L${x1 + Math.cos(a - 0.5) * 2.2} ${y1 + Math.sin(a - 0.5) * 2.2}`} />
       </g>
       <text x={lx} y={ly} fill="#efcdaa" stroke="none" fontSize="3.4" textAnchor="middle" transform={rot ? `rotate(${rot} ${lx} ${ly})` : undefined} style={{ fontFamily: "inherit" }}>{label}</text>
-    </g>
-  );
-}
-
-function Circumference({ label }: { label: string }) {
-  const r = 44;
-  const pt = (deg: number) => [50 + r * Math.cos((deg * Math.PI) / 180), 50 + r * Math.sin((deg * Math.PI) / 180)];
-  const [sx, sy] = pt(92);
-  const [ex, ey] = pt(90);
-  const t = ((90 + 90) * Math.PI) / 180;
-  const barb = (k: number) => `M${ex - Math.cos(t + k) * 2.6} ${ey - Math.sin(t + k) * 2.6}L${ex} ${ey}`;
-  return (
-    <g>
-      <g filter="url(#hand-drawn)" stroke="#efcdaa" strokeWidth=".45" fill="none" strokeLinecap="round" strokeLinejoin="round">
-        <path d={`M${sx} ${sy}A${r} ${r} 0 1 1 ${ex} ${ey}`} />
-        <path d={`${barb(0.5)}L${ex} ${ey}${barb(-0.5)}`} />
-      </g>
-      <text x={50} y={3} fill="#efcdaa" fontSize="3.4" textAnchor="middle" style={{ fontFamily: "inherit" }}>{label}</text>
     </g>
   );
 }
@@ -53,92 +34,62 @@ function Weight({ tip, label }: { tip: string; label: string }) {
 }
 
 export function CookieViews({ images, name, weight }: { images: string[]; name: string; weight?: string }) {
-  const views = images.slice(0, 3);
-  const count = views.length;
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const objectRef = useRef<HTMLDivElement>(null);
+  const [top, side] = images;
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const box = objectRef.current;
-    const img = box?.querySelector("img");
-    if (!box || !img) return;
-    const show = () => box.setAttribute("data-ready", "");
-    if (img.complete && img.naturalWidth > 0) show();
-    else {
-      img.addEventListener("load", show);
-      img.addEventListener("error", show);
-    }
-    const t = setTimeout(show, 5000);
-    return () => { clearTimeout(t); img.removeEventListener("load", show); img.removeEventListener("error", show); };
+    const boxes = Array.from(rootRef.current?.querySelectorAll<HTMLElement>(".cookie-explorer-object") ?? []);
+    const cleanups = boxes.map((box) => {
+      const img = box.querySelector("img");
+      const show = () => box.setAttribute("data-ready", "");
+      if (!img || (img.complete && img.naturalWidth > 0)) show();
+      else {
+        img.addEventListener("load", show);
+        img.addEventListener("error", show);
+      }
+      const t = setTimeout(show, 5000);
+      return () => { clearTimeout(t); img?.removeEventListener("load", show); img?.removeEventListener("error", show); };
+    });
+    return () => cleanups.forEach((fn) => fn());
   }, []);
 
-  useEffect(() => {
-    if (paused || count < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setTimeout(() => setIndex((c) => (c + 1) % count), 4500);
-    return () => clearTimeout(t);
-  }, [index, paused, count]);
-
-  const startX = useRef<number | null>(null);
-  function down(e: PointerEvent<HTMLElement>) {
-    if ((e.target as HTMLElement).closest("button")) return;
-    startX.current = e.clientX;
-    e.currentTarget.setPointerCapture(e.pointerId);
-  }
-  function up(e: PointerEvent<HTMLElement>) {
-    if (startX.current === null) return;
-    const dx = e.clientX - startX.current;
-    startX.current = null;
-    if (Math.abs(dx) > 40) setIndex((c) => (c + (dx < 0 ? 1 : -1) + count) % count);
-  }
-
-  const on = (n: number) => (n === index ? 1 : 0);
-
   return (
-    <section
-      className="cookie-explorer cookie-views"
-      role="group"
-      aria-roledescription="carousel"
-      aria-label={`${name} photos`}
-      onPointerDown={down}
-      onPointerUp={up}
-      onPointerCancel={() => { startX.current = null; }}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
-    >
-      <div ref={objectRef} className="cookie-explorer-object">
-        {views.map((src, i) => (
-          <Image key={src} src={src} alt="" fill priority={i === 0} draggable={false} unoptimized sizes="(max-width: 900px) 100vw, 46vw" style={{ opacity: on(i), transform: `scale(${i === index ? 1 : 0.96}${i === 1 ? ", 1.42" : ""})` }} />
-        ))}
-      </div>
-      <svg className="cookie-views-marks" viewBox="0 0 100 100" aria-hidden="true">
-        <defs>
-          <filter id="hand-drawn" x="-10%" y="-10%" width="120%" height="120%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="7" result="n" />
-            <feDisplacementMap in="SourceGraphic" in2="n" scale="1.1" />
-          </filter>
-        </defs>
-        <g style={{ opacity: on(0) }}>
-          <Arrow x1={7} y1={20} x2={7} y2={80} label="10 cm" lx={3.5} ly={50} rot={-90} />
-          <Arrow x1={20} y1={94} x2={80} y2={94} label="10 cm" lx={50} ly={99} />
-          {weight && <Weight tip="M80 20 82 17" label={weight} />}
-        </g>
-        <g style={{ opacity: on(1) }}>
-          <Arrow x1={92} y1={37.5} x2={92} y2={60.5} label="2 cm" lx={92} ly={67.5} />
-        </g>
-        <g style={{ opacity: on(2) }}>
-          <Circumference label={LABELS[2]} />
-        </g>
-      </svg>
-      {count > 1 && (
-        <div className="cookie-views-dots">
-          {views.map((_, i) => (
-            <button key={i} type="button" className={i === index ? "is-active" : undefined} onClick={() => setIndex(i)} aria-label={`Show view ${i + 1}`} aria-current={i === index} />
-          ))}
-        </div>
+    <div ref={rootRef} className="cookie-views-stack">
+      {top && (
+        <section className="cookie-explorer cookie-views" aria-label={`${name} from above`}>
+          <div className="cookie-explorer-object">
+            <Image src={top} alt={`${name}, bird's eye view`} fill priority draggable={false} unoptimized sizes="(max-width: 900px) 100vw, 46vw" />
+          </div>
+          <svg className="cookie-views-marks" viewBox="0 0 100 100" aria-hidden="true">
+            <Defs />
+            <Arrow x1={7} y1={20} x2={7} y2={80} label="10 cm" lx={3.5} ly={50} rot={-90} />
+            <Arrow x1={20} y1={94} x2={80} y2={94} label="10 cm" lx={50} ly={99} />
+            {weight && <Weight tip="M80 20 82 17" label={weight} />}
+          </svg>
+        </section>
       )}
-    </section>
+      {side && (
+        <section className="cookie-explorer cookie-views cookie-views-side" aria-label={`${name} from the side`}>
+          <div className="cookie-explorer-object">
+            <Image src={side} alt={`${name}, side-on view`} fill draggable={false} unoptimized sizes="(max-width: 900px) 100vw, 46vw" style={{ transform: "scale(1, 1.42)" }} />
+          </div>
+          <svg className="cookie-views-marks" viewBox="0 20 100 60" aria-hidden="true">
+            <Defs />
+            <Arrow x1={92} y1={37.5} x2={92} y2={60.5} label="2 cm" lx={92} ly={67.5} />
+          </svg>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Defs() {
+  return (
+    <defs>
+      <filter id="hand-drawn" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="7" result="n" />
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="1.1" />
+      </filter>
+    </defs>
   );
 }

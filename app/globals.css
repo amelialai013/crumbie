@@ -10938,13 +10938,10 @@ table.admin-stack-table th.admin-emailed-col, table.admin-stack-table td.admin-e
 
 
 .cookie-views-marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.cookie-views-marks g { transition: opacity .25s ease; }
 .cookie-views.has-interacted .cookie-explorer-hint { opacity: 1; transform: none; }
 .cookie-views .cookie-explorer-hint { right: auto; bottom: auto; left: 0; top: 0; }
 .cookie-views { cursor: default; touch-action: auto; overflow: visible; }
-.cookie-views-dots { position: absolute; left: 0; right: 0; top: calc(100% + 18px); display: flex; justify-content: center; gap: 10px; }
-.cookie-views-dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px; background: #4a433a; cursor: pointer; transition: background .25s ease, transform .25s ease; }
-.cookie-views-dots button.is-active { background: #efcdaa; transform: scale(1.25); }
-.cookie-views .cookie-explorer-object img { transition: opacity .6s ease, transform .6s ease; }
-.cookie-views { cursor: grab; touch-action: pan-y; user-select: none; }
-.cookie-views:active { cursor: grabbing; }
+.cookie-views-stack { display: grid; gap: 1.5rem; }
+.cookie-views { cursor: default; touch-action: auto; }
+.cookie-views-side { aspect-ratio: 100 / 60; }
+.cookie-views-side .cookie-explorer-object { inset: auto; left: 6%; top: 50%; width: 88%; aspect-ratio: 1 / 1; transform: translateY(-50%); }
