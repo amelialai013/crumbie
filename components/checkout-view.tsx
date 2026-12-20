@@ -189,7 +189,7 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
   }
   const set = (key: keyof typeof empty) => (event: React.ChangeEvent<HTMLInputElement>) => { const value = event.target.value; setForm((current) => ({ ...current, [key]: value })); };
   const money = (value: number) => (value === 0 ? "Free" : `$${value.toFixed(2)}`);
-  const optionTitle = (option: Mode) => (option === "pickup" ? delivery.pickupTitle : delivery.deliveryTitle);
+  const optionTitle = (option: Mode) => (option === "pickup" ? delivery.pickupTitle : delivery.deliveryTitle === "Postage" ? "Delivery" : delivery.deliveryTitle);
 
   const addressKey = `${form.street}|${form.suburb}|${form.postcode}`;
   const addressNotFound = addressFailure && addressFailure.key === addressKey ? addressFailure.message : "";
