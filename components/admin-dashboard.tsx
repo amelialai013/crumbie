@@ -405,7 +405,7 @@ const pageContentModules: [string, string][] = [
 const emailTemplates: EmailTemplate[] = [
   { key: "confirmation", name: "Order confirmation", description: "Sent immediately after a successful order.", subjectField: "confirmationSubject", bodyField: "confirmationBody" },
   { key: "pickupReminder", name: "Pickup reminder", description: "Sent automatically 48 hours before the pickup window, with date, time, and collection information.", subjectField: "pickupReminderSubject", bodyField: "pickupReminderBody" },
-  { key: "fulfilled", name: "Order fulfilled", description: "Sent manually from an order\u2019s menu (Send fulfilled email) to let the customer know their order is done. Use {{customerName}} and {{orderNumber}}.", subjectField: "fulfilledSubject", bodyField: "fulfilledBody" },
+  { key: "fulfilled", name: "Order fulfillment", description: "Sent manually from an order\u2019s menu (Send order fulfillment) to let the customer know their order is done. Use {{customerName}} and {{orderNumber}}. Write [text](link) to add a link.", subjectField: "fulfilledSubject", bodyField: "fulfilledBody" },
   { key: "enquiryNotification", name: "Enquiry notification", description: "Sent when a customer submits the Contact Us form.", subjectField: "enquirySubject", bodyField: "enquiryBody" },
   { key: "invoice", name: "Invoice email", description: "Sent with the PDF invoice when you send an invoice from an order. Use {{customerName}}, {{invoiceNumber}}, {{orderTotal}} and {{dueDate}}.", subjectField: "invoiceSubject", bodyField: "invoiceBody" },
   { key: "gift", name: "Gift card email", description: "Sent when someone buys a gift card. Use {{senderName}}, {{recipientName}}, {{amount}} and {{greeting}}. The photo, code and message are added automatically.", subjectField: "giftSubject", bodyField: "giftBody" },
@@ -656,8 +656,11 @@ Club Crumbie`,
 
 Your Club Crumbie order {{orderNumber}} has been fulfilled. Thank you so much for ordering with us, we hope you love every crumb.
 
-Want to stay up to date with our next collections? Subscribe to our newsletter: https://clubcrumbie.com/#newsletter
+Craving more? Subscribe to our newsletter and you'll be first in line when the next batch comes out of the oven. Join the club [here]({{newsletterUrl}}).
 
+We truly appreciate you supporting our small business. It means the world to us.
+
+Thanks,
 Club Crumbie`,
         enquirySubject: "New Club Crumbie enquiry from {{customerName}}",
         enquiryBody: `A new enquiry has been submitted through the Club Crumbie Contact Us form.
@@ -4269,8 +4272,8 @@ export default function AdminDashboard() {
         {fulfilledOrder && (
           <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !fulfilledSending) setFulfilledOrder(null); }}>
             <form aria-labelledby="fulfilled-title" aria-modal="true" className="admin-confirm-modal" role="dialog" onSubmit={sendFulfilled} noValidate>
-              <h2 id="fulfilled-title">{fulfilledOrder.fulfilledEmailSentAt ? "Resend fulfilled email" : "Send fulfilled email"}</h2>
-              <p>Lets the customer know their order has been fulfilled, using your Order fulfilled email template.</p>
+              <h2 id="fulfilled-title">{fulfilledOrder.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</h2>
+              <p>Lets the customer know their order has been fulfilled, using your Order fulfillment email template.</p>
               <label className="field">
                 <span>Email to send to</span>
                 <input type="email" autoFocus autoComplete="off" placeholder="name@example.com" maxLength={200} value={fulfilledEmail} onChange={(event) => setFulfilledEmail(event.target.value)} disabled={fulfilledSending} />
@@ -4941,7 +4944,8 @@ export default function AdminDashboard() {
           <table className="table admin-stack-table admin-orders-table">
             <thead>
               <tr>
-                <th className="admin-status-col"><span className="sr-only">Completed</span></th>
+                <th className="admin-status-col" title="Completed"><span className="sr-only">Completed</span><svg className="admin-head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16 9.8" /></svg></th>
+<th className="admin-status-col admin-emailed-col" title="Emailed"><span className="sr-only">Emailed</span><svg className="admin-head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 7 8.5 6.5L20.5 7" /></svg></th>
                 <th>Order</th>
                 <th>Customer</th>
                 <th>Items</th>
@@ -4962,6 +4966,13 @@ export default function AdminDashboard() {
                         <span className="admin-status-dash" aria-label="Not completed" role="img">–</span>
                       )}
                     </td>
+<td data-label="Emailed" className="admin-status-col admin-emailed-col">
+{order.fulfilledEmailSentAt ? (
+<svg className="admin-status-tick" aria-label="Fulfillment email sent" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+) : (
+<span className="admin-status-dash" aria-label="Fulfillment email not sent" role="img">–</span>
+)}
+</td>
                     <td data-label="Order">{order.id ? order.id.slice(0, 8).toUpperCase() : "—"}</td>
                     <td data-label="Customer" className="admin-order-customer">
                       <strong>{order.customer?.name}</strong>
@@ -4999,7 +5010,7 @@ export default function AdminDashboard() {
 {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
-{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend fulfilled email" : "Send fulfilled email"}</button>}
+{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
 {order.invoice && order.paidAt && <button role="menuitem" type="button" onClick={() => markPaid(order, false)}>Mark as unpaid</button>}
@@ -5205,7 +5216,7 @@ export default function AdminDashboard() {
 {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
-{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend fulfilled email" : "Send fulfilled email"}</button>}
+{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
 {order.invoice && order.paidAt && <button role="menuitem" type="button" onClick={() => markPaid(order, false)}>Mark as unpaid</button>}
@@ -5339,7 +5350,7 @@ export default function AdminDashboard() {
                                       {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
-{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend fulfilled email" : "Send fulfilled email"}</button>}
+{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
 {order.invoice && order.paidAt && <button role="menuitem" type="button" onClick={() => markPaid(order, false)}>Mark as unpaid</button>}
@@ -5431,7 +5442,7 @@ export default function AdminDashboard() {
                                       {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => completeOrder(order, !isOrderDone(order))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
 {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
 {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
-{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend fulfilled email" : "Send fulfilled email"}</button>}
+{!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</button>}
 {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
 {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
 {order.invoice && order.paidAt && <button role="menuitem" type="button" onClick={() => markPaid(order, false)}>Mark as unpaid</button>}

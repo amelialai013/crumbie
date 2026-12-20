@@ -28,6 +28,14 @@ function resetReveal() {
   return "pulse" as const;
 }
 
+// Land on the linked section (e.g. /#newsletter) instead of the top when the URL has a hash.
+function scrollToStart() {
+  const id = decodeURIComponent(window.location.hash.slice(1));
+  const target = id ? document.getElementById(id) : null;
+  if (target) target.scrollIntoView({ behavior: "instant", block: "start" });
+  else window.scrollTo(0, 0);
+}
+
 function reveal() {
   if (orbIntroState.revealed) {
     return;
@@ -52,7 +60,7 @@ export default function OrbIntro() {
     if (orbPlayed) {
       return;
     }
-    window.scrollTo(0, 0);
+    scrollToStart();
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const start = performance.now();
     const minimum = reduceMotion ? 600 : minimumCycles * breatheCycle;
@@ -74,7 +82,7 @@ export default function OrbIntro() {
         : Math.max(minimum, Math.ceil(elapsed / breatheCycle) * breatheCycle);
       timers.push(
         setTimeout(() => {
-          window.scrollTo(0, 0);
+          scrollToStart();
           orbPlayed = true;
           setPhase("fade");
           reveal();

@@ -74,8 +74,11 @@ Club Crumbie`,
 
 Your Club Crumbie order {{orderNumber}} has been fulfilled. Thank you so much for ordering with us, we hope you love every crumb.
 
-Want to stay up to date with our next collections? Subscribe to our newsletter: https://clubcrumbie.com/#newsletter
+Craving more? Subscribe to our newsletter and you'll be first in line when the next batch comes out of the oven. Join the club [here]({{newsletterUrl}}).
 
+We truly appreciate you supporting our small business. It means the world to us.
+
+Thanks,
 Club Crumbie`,
 	enquirySubject: "New Club Crumbie enquiry from {{customerName}}",
 	enquiryBody: `A new enquiry has been submitted through the Club Crumbie Contact Us form.
@@ -122,6 +125,11 @@ async function linkedSubject(id: string, subject: string) {
 const signatureText = "\n\nClub Crumbie\nclubcrumbieadmin@gmail.com\nclubcrumbie.com\nInstagram: instagram.com/clubcrumbie\nTikTok: tiktok.com/@clubcrumbie\nFacebook: facebook.com/clubcrumbie";
 const signatureHtml = `<table cellpadding="0" cellspacing="0" border="0" width="320" style="width:320px;max-width:100%;border-collapse:collapse;font-family:Helvetica,Arial,sans-serif;margin-top:28px;"><tr><td style="padding:0 0 14px;"><a href="https://clubcrumbie.com" style="text-decoration:none;">${emailSignatureLogoHtml()}</a></td></tr><tr><td style="padding:0;font-size:14px;line-height:21px;color:#1A140D;"><div style="font-size:14px;line-height:21px;font-weight:bold;padding-bottom:4px;">Club Crumbie</div><a href="mailto:clubcrumbieadmin@gmail.com" style="color:#1A140D;text-decoration:none;">clubcrumbieadmin@gmail.com</a><br /><a href="https://clubcrumbie.com" style="color:#1A140D;text-decoration:none;">clubcrumbie.com</a><div style="padding-top:12px;font-size:13px;line-height:20px;"><a href="https://instagram.com/clubcrumbie" style="color:#1A140D;text-decoration:underline;">Instagram</a>&nbsp;&nbsp;&nbsp; <a href="https://tiktok.com/@clubcrumbie" style="color:#1A140D;text-decoration:underline;">TikTok</a>&nbsp;&nbsp;&nbsp; <a href="https://facebook.com/clubcrumbie" style="color:#1A140D;text-decoration:underline;">Facebook</a></div></td></tr></table>`;
 
+function linkify(html: string) {
+	html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_m, label, u) => `<a href="${u}" style="color:#1A140D;text-decoration:underline;">${label}</a>`);
+	return html.replace(/(https?:\/\/[^\s<]+)/g, (u) => `<a href="${u}" style="color:#1A140D;text-decoration:underline;">${u}</a>`);
+}
+
 function escapeHtml(value: string) {
 	return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -135,9 +143,9 @@ async function sendTextEmail(message: { to: string | string[]; subject: string; 
 		from,
 		to: message.to,
 		subject: singleLine(message.subject),
-		text: message.signature ? message.text + signatureText : message.text,
+		text: (message.signature ? message.text + signatureText : message.text).replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, "$1 ($2)"),
 		html: message.signature || message.button
-			? `<div style="white-space:pre-wrap;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:14px;line-height:22px;color:#1A140D;">${escapeHtml(message.text).replace(/\r?\n/g, "<br />")}</div>${message.button ? `<p style="margin:20px 0;"><a href="${escapeHtml(message.button.url)}" style="display:inline-block;background:#1A140D;color:#EFCDAA;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;text-decoration:none;padding:15px 30px;border-radius:999px;">${escapeHtml(message.button.label)}</a></p>` : ""}${message.signature ? signatureHtml : ""}`
+			? `<div style="white-space:pre-wrap;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:14px;line-height:22px;color:#1A140D;">${linkify(escapeHtml(message.text)).replace(/\r?\n/g, "<br />")}</div>${message.button ? `<p style="margin:20px 0;"><a href="${escapeHtml(message.button.url)}" style="display:inline-block;background:#1A140D;color:#EFCDAA;font-family:'DM Sans',Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;text-decoration:none;padding:15px 30px;border-radius:999px;">${escapeHtml(message.button.label)}</a></p>` : ""}${message.signature ? signatureHtml : ""}`
 			: undefined,
 		replyTo: message.replyTo,
 		headers: message.headers,
@@ -329,11 +337,15 @@ export async function sendPickupReminder(order: Order, slot: { date: string; win
 
 export async function sendOrderFulfilledEmail(order: Order, to: string) {
 	const templates = await contentFields("email templates").catch(() => ({}) as Record<string, string>);
-	const values = { customerName: order.customer.name?.split(/\s+/)[0] || "there", orderNumber: order.id.slice(0, 8).toUpperCase() };
+	const newsletterUrl = `${siteUrl}/#newsletter`;
+	const values = { customerName: order.customer.name?.split(/\s+/)[0] || "there", orderNumber: order.id.slice(0, 8).toUpperCase(), newsletterUrl };
+	let body = renderTemplate(templates.fulfilledBody || defaultTemplates.fulfilledBody, values);
+	// Saved templates may use a plain "here"; turn the last one into the newsletter link.
+	if (!body.includes("](")) body = body.replace(/\bhere\b(?![\s\S]*\bhere\b)/, `[here](${newsletterUrl})`);
 	await sendTextEmail({
 		to,
 		subject: singleLine(renderTemplate(templates.fulfilledSubject || defaultTemplates.fulfilledSubject, values)),
-		text: renderTemplate(templates.fulfilledBody || defaultTemplates.fulfilledBody, values),
+		text: body,
 		replyTo: enquiryMailbox,
 		signature: true,
 	});

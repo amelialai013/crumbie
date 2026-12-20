@@ -10772,3 +10772,32 @@ table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1) {
 @media (min-width: 981px) {
   .admin-product-form .admin-product-form-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* Emailed column (order fulfillment email sent) */
+table.admin-stack-table th.admin-emailed-col, table.admin-stack-table td.admin-emailed-col { width: 84px; white-space: nowrap; }
+@media (min-width: 641px) {
+  table.admin-stack-table th.admin-emailed-col { text-align: center; padding-left: 0; padding-right: 0; }
+  table.admin-stack-table td.admin-emailed-col { text-align: center; padding-left: 0; padding-right: 0; vertical-align: middle; }
+}
+@media (min-width: 761px) {
+  table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(2), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(2) { width: 84px !important; padding: 0 !important; text-align: center !important; overflow: visible !important; }
+  table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(3), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(3) { width: 130px !important; padding-left: 20px !important; text-align: left !important; }
+  table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(4), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(4) { width: 26% !important; }
+  table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(5), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(5) { width: auto !important; }
+  table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(6), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(6) { width: 150px !important; }
+  table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(7), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(7) { width: 56px !important; overflow: visible; }
+}
+@media (min-width: 761px) {
+  table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(6), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(6) { width: 96px !important; padding-right: 0 !important; }
+  table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(7), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(7) { width: 40px !important; padding-left: 0 !important; text-align: right !important; }
+  table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(4), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(4) { width: 22% !important; }
+}
+.admin-head-icon { display: inline-block; vertical-align: middle; }
+@media (min-width: 761px) {
+  table.admin-orders-table.admin-orders-table.admin-orders-table th.admin-status-col { text-align: center !important; padding-left: 0 !important; padding-right: 0 !important; }
+}
+@media (min-width: 761px) {
+  table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(1), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(1) { width: 44px !important; }
+  table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(2), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(2) { width: 44px !important; }
+  table.admin-orders-table.admin-orders-table.admin-orders-table th:nth-child(3), table.admin-orders-table.admin-orders-table.admin-orders-table td:nth-child(3) { padding-left: 12px !important; }
+}
