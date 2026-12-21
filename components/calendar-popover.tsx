@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -16,16 +17,39 @@ export function CalendarPopover({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [view, setView] = useState(() => {
     const match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value);
     const base = match ? new Date(Number(match[1]), Number(match[2]) - 1, 1) : new Date();
     return { y: base.getFullYear(), m: base.getMonth() };
   });
 
+  useLayoutEffect(() => {
+    const place = () => {
+      const anchor = anchorRef.current?.parentElement;
+      const cal = ref.current;
+      if (!anchor || !cal) return;
+      const rect = anchor.getBoundingClientRect();
+      const { offsetWidth: w, offsetHeight: h } = cal;
+      const left = Math.max(8, Math.min(rect.right - 8 - w, window.innerWidth - w - 8));
+      const below = rect.bottom + 6;
+      const top = below + h > window.innerHeight - 8 && rect.top - 6 - h > 8 ? rect.top - 6 - h : below;
+      setPos({ top, left });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, []);
+
   useEffect(() => {
     const away = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (ref.current?.contains(target) || ref.current?.parentElement?.contains(target)) return;
+      if (ref.current?.contains(target) || anchorRef.current?.parentElement?.contains(target)) return;
       onClose();
     };
     const escape = (event: KeyboardEvent) => {
@@ -53,7 +77,10 @@ export function CalendarPopover({
     });
 
   return (
-    <div className="admin-dmy-cal" ref={ref} role="dialog" aria-label="Choose date">
+    <>
+      <span ref={anchorRef} hidden />
+      {createPortal(
+    <div className="admin-dmy-cal" ref={ref} role="dialog" aria-label="Choose date" style={{ position: "fixed", right: "auto", bottom: "auto", zIndex: 10000, top: pos?.top ?? 0, left: pos?.left ?? 0, visibility: pos ? "visible" : "hidden" }}>
       <div className="admin-dmy-cal-head">
         <strong>{first.toLocaleString("en-AU", { month: "long", year: "numeric" })}</strong>
         <button type="button" aria-label="Previous month" disabled={Boolean(min) && `${view.y}-${pad(view.m + 1)}` <= (min as string).slice(0, 7)} onClick={() => shift(-1)}>‹</button>
@@ -77,6 +104,9 @@ export function CalendarPopover({
           );
         })}
       </div>
-    </div>
+    </div>,
+        document.body,
+      )}
+    </>
   );
 }

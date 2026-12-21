@@ -355,6 +355,7 @@ type ContentField = {
   multiline?: boolean;
   rows?: number;
   image?: boolean;
+  options?: { value: string; label: string }[];
 };
 type ContentModule = { fields: ContentField[]; defaults?: Content };
 type PickupDate = {
@@ -424,6 +425,15 @@ const contentModules: Record<string, ContentModule> = {
         label: "Secondary button label",
         maxLength: 40,
       },
+      {
+        key: "homeSection",
+        label: "Section below the hero",
+        maxLength: 10,
+        options: [
+          { value: "steps", label: "How it works" },
+          { value: "dimensions", label: "Cookie dimensions" },
+        ],
+      },
       { key: "howTitle", label: "Secondary heading", maxLength: 40 },
       { key: "stepOneTitle", label: "Step 1 heading", maxLength: 60 },
       {
@@ -449,6 +459,11 @@ const contentModules: Record<string, ContentModule> = {
         multiline: true,
         rows: 1,
       },
+      { key: "dimHeading", label: "Cookie dimensions heading", maxLength: 60 },
+      { key: "dimBody", label: "Cookie dimensions body copy", maxLength: 120 },
+      { key: "dimWide", label: "Cookie width (e.g. 10 cm)", maxLength: 12 },
+      { key: "dimThick", label: "Cookie thickness (e.g. 2 cm)", maxLength: 12 },
+      { key: "dimWeight", label: "Cookie weight (e.g. 150 g)", maxLength: 12 },
       {
         key: "catalogHeading",
         label: "Product section heading",
@@ -1693,17 +1708,6 @@ function LandingHeroSettings({
       <div className="admin-promo-fields">
         <div className="enquiry-form admin-editor">
           <div className="admin-editor-fields">
-            <div className="field">
-              <label id="landing-product-label">Landing page product</label>
-              <PremiumSelect
-                labelId="landing-product-label"
-                value={values.landingProductId}
-                options={products.map((product) => ({ value: product.id, label: product.name }))}
-                placeholder="Choose a product"
-                onChange={(value) => set("landingProductId", value)}
-              />
-            </div>
-            <p className="admin-field-note">The product needs a photo carousel to appear in the layouts below.</p>
                 <div className="admin-promo-group">
                 <div className="field">
                   <label id="promo-layout-label">Landing page hero layout</label>
@@ -1721,6 +1725,18 @@ function LandingHeroSettings({
                     onChange={(layout) => setValues((current) => layout === "video" ? { ...current, promoLanding: "false", promoLayout: "collage" } : layout === "countdown" ? { ...current, promoLanding: "false", promoLayout: "countdown" } : { ...current, promoLanding: "true", promoLayout: layout })}
                   />
                 </div>
+            <div className="field">
+              <label id="landing-product-label">Landing page product</label>
+              <PremiumSelect
+                labelId="landing-product-label"
+                value={values.landingProductId}
+                options={products.map((product) => ({ value: product.id, label: product.name }))}
+                placeholder="Choose a product"
+                disabled={!(values.promoLanding === "true")}
+                onChange={(value) => set("landingProductId", value)}
+              />
+            </div>
+            <p className="admin-field-note">Only used by the photo collage, split and triptych layouts. The product needs a photo carousel to appear.</p>
                 {values.promoLanding === "true" && values.promoLayout === "collage" && (
                   <AdminSwitch
                     checked={values.heroTimer !== "false"}
@@ -1982,6 +1998,21 @@ function ContentEditor({
     const id = `content-${moduleName.replace(/\s+/g, "-")}-${field.key}`;
     const update = (next: string) => setContent({ ...content, fields: { ...content.fields, [field.key]: next } });
 
+    if (field.options) {
+      return (
+        <div className="field admin-content-select" key={field.key}>
+          <label id={id}>{field.label}</label>
+          <PremiumSelect
+            labelId={id}
+            value={value || field.options[0].value}
+            options={field.options}
+            placeholder="Choose a section"
+            onChange={update}
+          />
+        </div>
+      );
+    }
+
     if (field.image) {
       return (
         <div className="field admin-gallery-field" key={field.key}>
@@ -2017,7 +2048,7 @@ function ContentEditor({
     }
 
     return (
-      <div className="field" key={field.key}>
+      <div className={field.key === "heroSecondaryLabel" || field.key === "dimBody" || field.key === "stepThreeBody" ? "field admin-field-break" : "field"} key={field.key}>
         <label htmlFor={id}>{field.label}</label>
         {field.multiline || field.maxLength > 60 ? (
           <textarea
@@ -2103,6 +2134,8 @@ function ContentEditor({
                 .filter(
                   (field) =>
                     !subKeys.includes(field.key) &&
+                    !(moduleName === "homepage" && (content.fields.homeSection || "steps") === "dimensions" && /^(howTitle|step(One|Two|Three)(Title|Body))$/.test(field.key)) &&
+                    !(moduleName === "homepage" && (content.fields.homeSection || "steps") !== "dimensions" && /^dim(Heading|Body)$/.test(field.key)) &&
                     !(moduleName === "faqs" &&
                     (content.removedFields || []).includes(field.key)) &&
                     !(moduleName === "faqs" &&
@@ -2540,6 +2573,7 @@ export default function AdminDashboard() {
   const [fulfilledEmail, setFulfilledEmail] = useState("");
   const [fulfilledTracking, setFulfilledTracking] = useState("");
   const [fulfilledCompleting, setFulfilledCompleting] = useState(false);
+  const [fulfilledSendEmail, setFulfilledSendEmail] = useState(true);
   const [fulfilledError, setFulfilledError] = useState("");
   const [fulfilledSending, setFulfilledSending] = useState(false);
   const [trackingOrder, setTrackingOrder] = useState<Order | null>(null);
@@ -3034,6 +3068,7 @@ export default function AdminDashboard() {
   function openFulfilled(order: Order, completing = false) {
     setOrderMenuId(null);
     setFulfilledCompleting(completing);
+    setFulfilledSendEmail(true);
     setFulfilledEmail(order.customer?.email || "");
     setFulfilledTracking(order.trackingNumber || "");
     setFulfilledError("");
@@ -3044,6 +3079,11 @@ export default function AdminDashboard() {
     event.preventDefault();
     const order = fulfilledOrder;
     if (!order?.id) return;
+    if (fulfilledCompleting && !fulfilledSendEmail) {
+      setFulfilledOrder(null);
+      completeOrder(order, true);
+      return;
+    }
     const email = fulfilledEmail.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setFulfilledError("Enter a valid email address.");
@@ -3645,7 +3685,7 @@ export default function AdminDashboard() {
       images: productImages,
       imageMode: productImages.length > 0 ? "gallery" : undefined,
       galleryImages,
-      heroMode: heroMode !== "cookie" && (heroImages.length > 0 || heroFiles.length > 0) ? heroMode : undefined,
+      heroMode: heroMode === "dimensions" || (heroMode === "carousel" && (heroImages.length > 0 || heroFiles.length > 0)) ? heroMode : undefined,
       hideGallery: hideGallery || undefined,
       heroImages,
       heroWeight: heroMode === "dimensions" ? heroWeight.trim() : undefined,
@@ -4452,11 +4492,17 @@ export default function AdminDashboard() {
           <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !fulfilledSending) setFulfilledOrder(null); }}>
             <form aria-labelledby="fulfilled-title" aria-modal="true" className="admin-confirm-modal" role="dialog" onSubmit={sendFulfilled} noValidate>
               <h2 id="fulfilled-title">{fulfilledCompleting ? "Mark as complete" : fulfilledOrder.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</h2>
-              <p>{fulfilledCompleting ? "Also send the customer an order fulfillment email? " : ""}{orderCollection(fulfilledOrder).includes("Postage") ? "Lets the customer know their order has been posted, using your Postage fulfillment email template." : "Lets the customer know their order has been fulfilled, using your Order fulfillment email template."}</p>
-              <label className="field">
+              <p>{orderCollection(fulfilledOrder).includes("Postage") ? "Lets the customer know their order has been posted, using your Postage fulfillment email template." : "Lets the customer know their order has been fulfilled, using your Order fulfillment email template."}</p>
+              <label className={`field${fulfilledCompleting && !fulfilledSendEmail ? " admin-fulfilled-disabled" : ""}`}>
                 <span>Email to send to</span>
-                <input type="email" autoFocus autoComplete="off" placeholder="name@example.com" maxLength={200} value={fulfilledEmail} onChange={(event) => setFulfilledEmail(event.target.value)} disabled={fulfilledSending} />
+                <input type="email" autoFocus autoComplete="off" placeholder="name@example.com" maxLength={200} value={fulfilledEmail} onChange={(event) => setFulfilledEmail(event.target.value)} disabled={fulfilledSending || (fulfilledCompleting && !fulfilledSendEmail)} />
               </label>
+              {fulfilledCompleting && (
+                <label className="admin-fulfilled-check">
+                  <input type="checkbox" checked={fulfilledSendEmail} onChange={(event) => setFulfilledSendEmail(event.target.checked)} disabled={fulfilledSending} />
+                  <span>Send order fulfillment email</span>
+                </label>
+              )}
               {orderCollection(fulfilledOrder).includes("Postage") && (
                 <label className="field">
                   <span>Shipping tracking number</span>
@@ -4465,10 +4511,10 @@ export default function AdminDashboard() {
               )}
               {fulfilledError && <p className="admin-reply-error" role="alert">{fulfilledError}</p>}
               <div className="admin-confirm-actions">
-                <button className="btn btn-light" type="button" onClick={() => { if (!fulfilledCompleting) { setFulfilledOrder(null); return; } const order = fulfilledOrder; setFulfilledOrder(null); completeOrder(order, true); }} disabled={fulfilledSending}>{fulfilledCompleting ? "Complete without email" : "Cancel"}</button>
+                <button className="btn btn-light" type="button" onClick={() => setFulfilledOrder(null)} disabled={fulfilledSending}>Cancel</button>
                 <button className={`btn btn-dark admin-confirm-danger${fulfilledSending ? " btn-loading" : ""}`} type="submit" disabled={fulfilledSending}>
                   {fulfilledSending && <span className="btn-spinner" aria-hidden="true" />}
-                  Send email
+                  {fulfilledCompleting ? "Complete" : "Send email"}
                 </button>
               </div>
             </form>
@@ -5433,11 +5479,11 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
               return (
                 <div className="admin-schedule-group" key={date}>
                   <h2>{formatPickupDate(date || "")}</h2>
-                  <table className="table admin-stack-table">
+                  <table className="table admin-stack-table admin-sched-pickup"><colgroup><col style={{ width: "44px" }} /><col style={{ width: "44px" }} /><col style={{ width: "auto" }} /><col style={{ width: "auto" }} /><col style={{ width: "40px" }} /></colgroup>
                     <thead>
                       <tr>
                         <th className="admin-status-col" title="Completed"><span className="sr-only">Completed</span><svg className="admin-head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16 9.8" /></svg></th>
-<th>Order</th>
+<th className="admin-status-col admin-emailed-col" title="Emailed"><span className="sr-only">Emailed</span><svg className="admin-head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 7 8.5 6.5L20.5 7" /></svg></th>
                         <th>Customer</th>
                         <th>Items</th>
                         <th aria-label="Actions" />
@@ -5462,7 +5508,13 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
 <span className="admin-status-dash" aria-label="Not completed" role="img">–</span>
 )}
 </td>
-<td data-label="Order">{order.id ? order.id.slice(0, 8).toUpperCase() : "—"}</td>
+<td data-label="Emailed" className="admin-status-col admin-emailed-col">
+{order.fulfilledEmailSentAt ? (
+<svg className="admin-status-tick" aria-label="Fulfillment email sent" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+) : (
+order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillment email not sent" role="img">–</span> : <svg className="admin-status-tick admin-status-cross" aria-label="No customer email" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
+)}
+</td>
                             <td data-label="Customer" className="admin-order-customer">
                               <strong>{order.customer?.name}</strong>
                               <span>{order.customer?.email}</span>
@@ -5541,13 +5593,12 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                 return (
                   <div className="admin-schedule-group" key={date || "unscheduled"}>
                     <h2>{date ? formatPickupDate(date) : "No delivery date"}</h2>
-                    <table className="table admin-stack-table">
+                    <table className="table admin-stack-table admin-sched-delivery"><colgroup><col style={{ width: "44px" }} /><col style={{ width: "44px" }} /><col style={{ width: "76px" }} /><col style={{ width: "20%" }} /><col style={{ width: "28%" }} /><col style={{ width: "auto" }} /><col style={{ width: "40px" }} /></colgroup>
                       <thead>
                         <tr>
-                          <th className="admin-drag-col"><span className="sr-only">Reorder</span></th>
                           <th className="admin-status-col" title="Completed"><span className="sr-only">Completed</span><svg className="admin-head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16 9.8" /></svg></th>
+<th className="admin-status-col admin-emailed-col" title="Emailed"><span className="sr-only">Emailed</span><svg className="admin-head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 7 8.5 6.5L20.5 7" /></svg></th>
 <th>Stop</th>
-                          <th>Order</th>
                           <th>Customer</th>
                           <th className="admin-items-col">Items</th>
                           <th className="admin-address-col">Delivery address</th>
@@ -5574,8 +5625,24 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                             }}
                             onDragEnd={() => { setDragStopId(null); setDragOverStopId(null); }}
                           >
-                            <td className="admin-drag-col">
-                              {!isOrderDone(order) && order.id && openIds.length > 1 && (
+                            <td data-label="Completed" className="admin-status-col">
+{awaitingPayment(order) ? (
+<span className="admin-unpaid-dot" aria-label="Awaiting payment" title="Awaiting payment" role="img" />
+) : isOrderDone(order) ? (
+<svg className="admin-status-tick" aria-label="Completed" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+) : (
+<span className="admin-status-dash" aria-label="Not completed" role="img">–</span>
+)}
+</td>
+<td data-label="Emailed" className="admin-status-col admin-emailed-col">
+{order.fulfilledEmailSentAt ? (
+<svg className="admin-status-tick" aria-label="Fulfillment email sent" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+) : (
+order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillment email not sent" role="img">–</span> : <svg className="admin-status-tick admin-status-cross" aria-label="No customer email" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
+)}
+</td>
+<td data-label="Stop" className="admin-stop-cell">
+{!isOrderDone(order) && order.id && openIds.length > 1 && (
                                 <span
                                   className="admin-drag-handle"
                                   role="img"
@@ -5586,18 +5653,8 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                                   <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><circle cx="5.5" cy="3.5" r="1.3" /><circle cx="10.5" cy="3.5" r="1.3" /><circle cx="5.5" cy="8" r="1.3" /><circle cx="10.5" cy="8" r="1.3" /><circle cx="5.5" cy="12.5" r="1.3" /><circle cx="10.5" cy="12.5" r="1.3" /></svg>
                                 </span>
                               )}
-                            </td>
-                            <td data-label="Completed" className="admin-status-col">
-{awaitingPayment(order) ? (
-<span className="admin-unpaid-dot" aria-label="Awaiting payment" title="Awaiting payment" role="img" />
-) : isOrderDone(order) ? (
-<svg className="admin-status-tick" aria-label="Completed" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-) : (
-<span className="admin-status-dash" aria-label="Not completed" role="img">–</span>
-)}
+<span>{stop}</span>
 </td>
-<td data-label="Stop">{stop}</td>
-                            <td data-label="Order">{order.id ? order.id.slice(0, 8).toUpperCase() : "—"}</td>
                             <td data-label="Customer" className="admin-order-customer">
                               <strong>{order.customer?.name}</strong>
                             </td>

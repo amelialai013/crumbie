@@ -242,35 +242,75 @@ export default async function Home() {
       </section>
       )}
 
-      <SectionReveal className="section how-it-works">
-        <div className="shell">
-          <div className="split-heading">
-            <div><h2>{f.howTitle || "How it works"}</h2></div>
-          </div>
-          <div className="steps">
-            <div className="step">
-              <h3>{f.stepOneTitle || "Choose your box"}</h3>
-              <p>{f.stepOneBody || "Pick a curated collection in a box of four, six or twelve."}</p>
+      {f.homeSection === "dimensions" ? (
+        <SectionReveal className="section size-showcase">
+          <div className="shell">
+            <div className="size-showcase-copy">
+              <h2 className="size-showcase-heading">{f.dimHeading || "Ten centimetres of cookie"}</h2>
+              <p className="size-showcase-body">{f.dimBody || "Thick, soft and made by hand. About 150 g each."}</p>
+              <ul className="size-showcase-list">
+                <li><span>Wide</span><b>{f.dimWide || "10 cm"}</b></li>
+                <li><span>Thick</span><b>{f.dimThick || "2 cm"}</b></li>
+                <li><span>Weight</span><b>{f.dimWeight || "150 g"}</b></li>
+              </ul>
             </div>
-            <div className="step">
-              <h3>{f.stepTwoTitle || "Select pickup"}</h3>
-              <p>{f.stepTwoBody || "Choose an available pickup window in Ivanhoe, Victoria."}</p>
-            </div>
-            <div className="step">
-              <h3>{f.stepThreeTitle || "Pay securely"}</h3>
-              <p>{f.stepThreeBody || "Complete payment and receive immediate confirmation."}</p>
+            <div className="size-showcase-stage">
+              <div className="size-showcase-side">
+                <img src="/signature-hero/side-v2.png" alt="" />
+                <div className="size-showcase-height">
+                  <svg className="sa-line" viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true"><path d="M5.2 1C4 25 6.3 50 4.8 75C4.5 85 5.4 92 5 99" vectorEffect="non-scaling-stroke" /></svg>
+                  <svg className="sa-head sa-head-a" viewBox="0 0 16 12" aria-hidden="true"><path d="M2 10C5 7.4 7 4.6 8 2C9.2 5 11 8.2 14.2 10.2" /></svg>
+                  <svg className="sa-head sa-head-b" viewBox="0 0 16 12" aria-hidden="true"><path d="M2 10C5 7.4 7 4.6 8 2C9.2 5 11 8.2 14.2 10.2" /></svg>
+                </div>
+                <span className="size-showcase-height-label">{f.dimThick || "2 cm"}</span>
+                <svg className="size-showcase-weight" viewBox="0 0 120 110" aria-hidden="true">
+                  <g stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M28 27C25 56 40 83 62 92" />
+                    <path d="M51.3 94.4C55 93.8 58.6 93 62 92C60.4 88.8 58.4 85.6 56.1 82.7" />
+                  </g>
+                  <text x="28" y="15" fill="currentColor" fontSize="14.4" fontWeight="500" textAnchor="middle">{f.dimWeight || "150 g"}</text>
+                </svg>
+              </div>
+              <div className="size-showcase-width">
+                <svg className="sa-line" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M1 5.3C25 3.8 45 6.4 62 4.9C80 3.6 92 5.8 99 5" vectorEffect="non-scaling-stroke" /></svg>
+                <svg className="sa-head sa-head-a" viewBox="0 0 16 12" aria-hidden="true"><path d="M2 10C5 7.4 7 4.6 8 2C9.2 5 11 8.2 14.2 10.2" /></svg>
+                <svg className="sa-head sa-head-b" viewBox="0 0 16 12" aria-hidden="true"><path d="M2 10C5 7.4 7 4.6 8 2C9.2 5 11 8.2 14.2 10.2" /></svg>
+                <span>{f.dimWide || "10 cm"}</span>
+              </div>
             </div>
           </div>
-          <div className="how-it-works-cta">
-            <Link className="btn btn-dark btn-arrow" href="/crumbs">
-              Order now
-              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
-                <path d="m7 4.5 5.5 5.5L7 15.5" />
-              </svg>
-            </Link>
+        </SectionReveal>
+      ) : (
+        <SectionReveal className="section how-it-works">
+          <div className="shell">
+            <div className="split-heading">
+              <div><h2>{f.howTitle || "How it works"}</h2></div>
+            </div>
+            <div className="steps">
+              <div className="step">
+                <h3>{f.stepOneTitle || "Choose your box"}</h3>
+                <p>{f.stepOneBody || "Pick a curated collection in a box of four, six or twelve."}</p>
+              </div>
+              <div className="step">
+                <h3>{f.stepTwoTitle || "Select pickup"}</h3>
+                <p>{f.stepTwoBody || "Choose an available pickup window in Ivanhoe, Victoria."}</p>
+              </div>
+              <div className="step">
+                <h3>{f.stepThreeTitle || "Pay securely"}</h3>
+                <p>{f.stepThreeBody || "Complete payment and receive immediate confirmation."}</p>
+              </div>
+            </div>
+            <div className="how-it-works-cta">
+              <Link className="btn btn-dark btn-arrow" href="/crumbs">
+                Order now
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
+                  <path d="m7 4.5 5.5 5.5L7 15.5" />
+                </svg>
+              </Link>
+            </div>
           </div>
-        </div>
-      </SectionReveal>
+        </SectionReveal>
+      )}
 
       <SectionReveal className="section section-warm cookie-catalog home-product-catalog" itemSelector=".product-card">
         <div className="shell">

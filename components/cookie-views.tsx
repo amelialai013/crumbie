@@ -58,7 +58,7 @@ export function CookieViews({ images, name, weight }: { images: string[]; name: 
       {top && (
         <section className="cookie-explorer cookie-views" aria-label={`${name} from above`}>
           <div className="cookie-explorer-object">
-            <Image src={top} alt={`${name}, bird's eye view`} fill priority draggable={false} unoptimized sizes="(max-width: 900px) 100vw, 46vw" />
+            <Image src={top} alt={`${name}, bird's eye view`} fill priority draggable={false} unoptimized sizes="(max-width: 900px) 100vw, 46vw" style={{ transform: "scale(1, 1.2)" }} />
           </div>
           <svg className="cookie-views-marks" viewBox="0 0 100 100" aria-hidden="true">
             <Defs />
