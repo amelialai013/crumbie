@@ -115,7 +115,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         <span aria-current="page">{product.name}</span>
       </nav>
       <div className="shell product-detail-layout">
-        {product.heroMode === "dimensions" && (product.heroImages?.length ?? 0) > 0 ? (
+        {product.id === "product-signature" && (product.heroImages?.length ?? 0) === 0 ? (
+          <CookieViews key={product.slug} images={["/signature-hero/top.png", "/signature-hero/side-v2.png"]} name={product.name} weight={product.heroWeight ?? "150 g"} />
+        ) : product.heroMode === "dimensions" && (product.heroImages?.length ?? 0) > 0 ? (
           <CookieViews key={product.slug} images={product.heroImages ?? []} name={product.name} weight={product.heroWeight} />
         ) : product.heroMode === "carousel" && (product.heroImages?.length ?? 0) > 0 ? (
           <HeroCarousel key={product.slug} images={product.cardImage ? [product.cardImage, ...(product.heroImages ?? []).filter((image) => image !== product.cardImage)] : product.heroImages ?? []} name={product.name} />
