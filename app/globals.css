@@ -11136,3 +11136,32 @@ table.admin-sched-delivery td.admin-items-col, table.admin-sched-delivery td.adm
 .section.size-showcase .size-showcase-width{margin-top:-14px}
 
 .section.size-showcase .size-showcase-height-label,.section.size-showcase .size-showcase-width span,.section.size-showcase .size-showcase-weight text{font-size:14.4px;font-weight:500;letter-spacing:normal}
+
+@media(max-width:900px){
+  .section.size-showcase > .shell{grid-template-columns:minmax(0,1fr);gap:56px}
+  .section.size-showcase .size-showcase-body{max-width:none}
+  .section.size-showcase .size-showcase-list{max-width:none}
+  .section.size-showcase .size-showcase-stage{margin-right:0;padding:56px 52px 0 0}
+  .section.size-showcase .size-showcase-height{display:block;right:calc(5.1% - 10px)}
+  .section.size-showcase .size-showcase-height-label{display:block;left:calc(94.9% + 18px);font-size:12px}
+  .section.size-showcase .size-showcase-width span{font-size:12px}
+  .section.size-showcase .size-showcase-weight{display:block;left:-8px;top:-56px;width:92px;height:84px}
+  .section.size-showcase .size-showcase-weight text{font-size:14.4px}
+}
+@media(max-width:900px){
+  .section.size-showcase .size-showcase-width{margin-top:4px}
+  .section.size-showcase .size-showcase-height{right:calc(5.1% - 20px)}
+  .section.size-showcase .size-showcase-height-label{left:calc(94.9% + 28px)}
+  .section.size-showcase .size-showcase-weight{left:-14px;top:-64px}
+  .section.size-showcase .size-showcase-stage{padding-right:60px}
+}
+@media(max-width:900px){.section.size-showcase .size-showcase-weight{left:-4px;top:-58px;width:76px;height:70px}}
+.section.size-showcase .size-showcase-weight svg{display:block;width:100%;height:100%;overflow:visible}
+.section.size-showcase .size-showcase-weight span{position:absolute;left:23.3%;top:13.6%;transform:translate(-50%,-50%);white-space:nowrap;font-size:inherit;font-weight:500;letter-spacing:normal;line-height:1}
+.section.size-showcase .size-showcase-weight{font-size:14.4px}
+@media(max-width:900px){.section.size-showcase .size-showcase-weight{font-size:12px}}
+.section.size-showcase .size-showcase-width span{top:calc(100% + 12px)}
+.section.size-showcase .size-showcase-weight span{top:calc(13.6% - 7px)}
+@media(max-width:900px){.section.size-showcase .size-showcase-weight{left:4.9%;top:-28%;width:15%;height:auto;aspect-ratio:120/110}}
+@media(max-width:900px){.section.size-showcase .size-showcase-stage{padding-top:36px}}
+@media(min-width:601px) and (max-width:900px){.section.size-showcase .size-showcase-width{margin-top:-3.5%}}

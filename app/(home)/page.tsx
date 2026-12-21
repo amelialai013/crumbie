@@ -263,13 +263,14 @@ export default async function Home() {
                   <svg className="sa-head sa-head-b" viewBox="0 0 16 12" aria-hidden="true"><path d="M2 10C5 7.4 7 4.6 8 2C9.2 5 11 8.2 14.2 10.2" /></svg>
                 </div>
                 <span className="size-showcase-height-label">{f.dimThick || "2 cm"}</span>
-                <svg className="size-showcase-weight" viewBox="0 0 120 110" aria-hidden="true">
+                <div className="size-showcase-weight" aria-hidden="true"><svg viewBox="0 0 120 110">
                   <g stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M28 27C25 56 40 83 62 92" />
-                    <path d="M51.3 94.4C55 93.8 58.6 93 62 92C60.4 88.8 58.4 85.6 56.1 82.7" />
+                    <path d="M28 27C25 56 40 83 62 92" vectorEffect="non-scaling-stroke" />
+                    <path d="M51.3 94.4C55 93.8 58.6 93 62 92C60.4 88.8 58.4 85.6 56.1 82.7" vectorEffect="non-scaling-stroke" />
                   </g>
-                  <text x="28" y="15" fill="currentColor" fontSize="14.4" fontWeight="500" textAnchor="middle">{f.dimWeight || "150 g"}</text>
                 </svg>
+                <span>{f.dimWeight || "150 g"}</span>
+                </div>
               </div>
               <div className="size-showcase-width">
                 <svg className="sa-line" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M1 5.3C25 3.8 45 6.4 62 4.9C80 3.6 92 5.8 99 5" vectorEffect="non-scaling-stroke" /></svg>
