@@ -11181,3 +11181,7 @@ table.admin-sched-delivery td.admin-items-col, table.admin-sched-delivery td.adm
 @media(max-width:600px){.section.size-showcase .size-showcase-stage{padding-top:max(72px,calc(.3*(100vw - 100px) + 16px))}}
 @media(max-width:600px){.section.size-showcase .size-showcase-stage{padding-top:max(72px,calc(.3*(100vw - 100px) - 24px))}}
 @media(max-width:420px){.section.size-showcase .size-showcase-stage{padding-top:48px}}
+@media(min-width:901px){.section.size-showcase .size-showcase-stage{margin-right:0;padding-right:24px}}
+@media(min-width:901px){.section.size-showcase .size-showcase-stage{padding-right:32px}}
+@media(min-width:901px){.section.size-showcase .size-showcase-height{right:calc(5.1% - 22px)}.section.size-showcase .size-showcase-height-label{left:calc(94.9% + 38px)}.section.size-showcase .size-showcase-stage{padding-right:38px}}
+@media(min-width:901px){.section.size-showcase .size-showcase-height{right:calc(5.1% - 20px)}.section.size-showcase .size-showcase-height-label{left:calc(94.9% + 36px)}.section.size-showcase .size-showcase-stage{padding-right:36px}}
