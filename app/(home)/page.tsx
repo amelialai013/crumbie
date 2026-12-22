@@ -10,6 +10,7 @@ import FeatureHeroGate from "@/components/feature-hero-gate";
 import HeroMedia from "@/components/hero-media";
 import HeroCountdown from "@/components/hero-countdown";
 import FeatureHeroTimer from "@/components/feature-hero-timer";
+import ComingSoonCard from "@/components/coming-soon-card";
 import ProductCookieImage from "@/components/product-cookie-image";
 import { GiftCardTile } from "@/components/gift-card-buy";
 import SectionReveal from "@/components/section-reveal";
@@ -323,7 +324,8 @@ export default async function Home() {
               <PromoBanner promo={promo} product={featured} />
             </div>
           )}
-          <div className={`product-grid product-grid-${Math.min(4, products.length + 1)}`}>
+          <div className={`product-grid product-grid-${Math.min(4, Math.max(products.length, 1) + 1)}`}>
+            {products.length === 0 && !featured && <ComingSoonCard />}
             {products.map(renderProduct)}
             <GiftCardTile image={giftImage} />
           </div>

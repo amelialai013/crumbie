@@ -31,7 +31,7 @@ export default async function Crumbs() {
           </div>
         </section>
       )}
-      <section className="section section-warm cookie-catalog crumbs-catalog">
+      <section className={`section section-warm cookie-catalog crumbs-catalog${gridProducts.length === 0 ? " crumbs-catalog-empty" : ""}`}>
         <div className="shell">
           <div className={`product-grid product-grid-${Math.min(4, gridProducts.length)}`}>
             {gridProducts.map((product) => (
