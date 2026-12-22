@@ -944,20 +944,15 @@ function CardSettings({
       <div className="admin-editor-fields">
         {part === "card" && (<>
         <div className="admin-card-pair">
-          <div className="field admin-card-toggle-field">
-            <label htmlFor="content-cardEnabled">Club Crumbie Card</label>
-            <label className="admin-card-toggle" htmlFor="content-cardEnabled">
-            <input
-              id="content-cardEnabled"
-              type="checkbox"
-              checked={fields.cardEnabled !== "false"}
-              onChange={(event) => setFields({ ...fields, cardEnabled: event.target.checked ? "true" : "false" })}
+          <div className="field admin-content-select">
+            <label id="content-cardEnabled-label">Display card</label>
+            <PremiumSelect
+              labelId="content-cardEnabled-label"
+              value={fields.cardEnabled === "false" ? "false" : "true"}
+              options={[{ value: "true", label: "Yes" }, { value: "false", label: "No" }]}
+              placeholder="Display card"
+              onChange={(value) => setFields({ ...fields, cardEnabled: value })}
             />
-            <span className="admin-card-check" aria-hidden="true">
-              <svg viewBox="0 0 20 20"><path d="m5 10.5 3.2 3.2L15 6.8" /></svg>
-            </span>
-            <span>Offer a card at checkout</span>
-            </label>
           </div>
           <div className={`field admin-card-price${fields.cardEnabled === "false" ? " is-disabled" : ""}`}>
             <label htmlFor="content-cardPrice">Card price (AUD)</label>
@@ -983,6 +978,7 @@ function CardSettings({
             </div>
           </div>
         </div>
+        <fieldset className="admin-card-fields" disabled={fields.cardEnabled === "false"}>
         <div className="field">
           <label htmlFor="content-cardLabel">Card title</label>
           <input
@@ -1061,6 +1057,7 @@ function CardSettings({
             }}
           />
         </div>
+        </fieldset>
         </>)}
         {part === "page" && (<>
         <div className="field">
@@ -6862,7 +6859,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
             )}
             {archivedProducts.length > 0 && (
               <AdminAccordion title={`Archived products (${archivedProducts.length})`}>
-                <table className="table admin-products-table">
+                <table className="table admin-pickup-table admin-product-table admin-products-table">
                   <tbody>
                     {archivedProducts.map((product) => (
                       <tr key={product.id}>
