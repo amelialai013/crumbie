@@ -266,9 +266,9 @@ export default async function Home() {
                 <div className="size-showcase-weight" aria-hidden="true"><svg viewBox="0 0 120 110">
                   <g stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M28 27C25 56 40 83 62 92" vectorEffect="non-scaling-stroke" />
-                    <path d="M51.3 94.4C55 93.8 58.6 93 62 92C60.4 88.8 58.4 85.6 56.1 82.7" vectorEffect="non-scaling-stroke" />
                   </g>
                 </svg>
+                <svg className="sa-head sa-head-weight" viewBox="0 0 16 12" aria-hidden="true"><path d="M2 10C5 7.4 7 4.6 8 2C9.2 5 11 8.2 14.2 10.2" /></svg>
                 <span>{f.dimWeight || "150 g"}</span>
                 </div>
               </div>

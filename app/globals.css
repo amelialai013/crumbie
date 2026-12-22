@@ -11165,3 +11165,19 @@ table.admin-sched-delivery td.admin-items-col, table.admin-sched-delivery td.adm
 @media(max-width:900px){.section.size-showcase .size-showcase-weight{left:4.9%;top:-28%;width:15%;height:auto;aspect-ratio:120/110}}
 @media(max-width:900px){.section.size-showcase .size-showcase-stage{padding-top:36px}}
 @media(min-width:601px) and (max-width:900px){.section.size-showcase .size-showcase-width{margin-top:-3.5%}}
+@media(max-width:600px){.section.size-showcase .size-showcase-weight{left:3.6%;top:-34.4%;width:17.5%}.section.size-showcase .size-showcase-stage{padding-top:44px}}
+@media(max-width:600px){.section.size-showcase .size-showcase-weight{left:1.8%;top:-43.4%;width:21%}.section.size-showcase .size-showcase-stage{padding-top:52px}}
+@media(max-width:600px){.section.size-showcase .size-showcase-weight{left:-1.9%;top:-61.4%;width:28%}.section.size-showcase .size-showcase-stage{padding-top:56px}}
+@media(max-width:600px){.section.size-showcase .size-showcase-weight{left:-4.8%;top:-71.2%}.section.size-showcase .size-showcase-stage{padding-top:64px}}
+@media(max-width:600px){.section.size-showcase .size-showcase-stage{padding-left:16px;padding-right:44px}}
+@media(max-width:600px){.section.size-showcase{padding-bottom:96px}}
+@media(max-width:600px){.section.size-showcase .size-showcase-copy h2,.section.home-product-catalog .split-heading h2,.section.newsletter-section .newsletter-copy h2{font-size:40px;line-height:1.05;letter-spacing:-1.8px}}
+.section.size-showcase .size-showcase-heading{max-width:9em;text-wrap:balance}
+@media(max-width:600px){.section.size-showcase .size-showcase-copy h2.size-showcase-heading{max-width:none}}
+@media(max-width:600px){.section.size-showcase .size-showcase-weight{left:-7.3%;top:-79.6%}.section.size-showcase .size-showcase-stage{padding-top:72px}}
+.size-showcase-weight .sa-head-weight{left:51.7%;top:83.6%;margin:-2px 0 0 -7px;transform-origin:7px 2px;transform:rotate(112deg)}
+.section.size-showcase .size-showcase-weight svg.sa-head-weight{width:14px;height:11px;max-width:none}
+@media(max-width:600px){.section.size-showcase{padding-bottom:168px}}
+@media(max-width:600px){.section.size-showcase .size-showcase-stage{padding-top:max(72px,calc(.3*(100vw - 100px) + 16px))}}
+@media(max-width:600px){.section.size-showcase .size-showcase-stage{padding-top:max(72px,calc(.3*(100vw - 100px) - 24px))}}
+@media(max-width:420px){.section.size-showcase .size-showcase-stage{padding-top:48px}}
