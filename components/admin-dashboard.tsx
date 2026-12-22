@@ -2638,6 +2638,7 @@ export default function AdminDashboard() {
   const setManagedDates = deliveryTab ? setManagedDeliveryDates : setManagedPickupDates;
   const [managedProducts, setManagedProducts] = useState<Product[]>(products);
   const [archivedProducts, setArchivedProducts] = useState<Product[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [productsLoaded, setProductsLoaded] = useState(false);
   const [cardSettings, setCardSettings] = useState<Record<string, string> | null>(null);
   const deliveryOn = cardSettings ? deliveryFrom(cardSettings).enabled : false;
@@ -4451,6 +4452,18 @@ export default function AdminDashboard() {
                 </button>
               </div>
             </form>
+          </div>
+        )}
+        {deleteTarget && (
+          <div className="admin-confirm-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDeleteTarget(null); }}>
+            <div aria-labelledby="delete-product-title" aria-modal="true" className="admin-confirm-modal" role="dialog">
+              <h2 id="delete-product-title">Delete product</h2>
+              <p>Are you sure you want to delete {deleteTarget.name}? This can&apos;t be undone.</p>
+              <div className="admin-confirm-actions">
+                <button className="btn btn-light" type="button" onClick={() => setDeleteTarget(null)}>Cancel</button>
+                <button className="btn btn-dark admin-confirm-danger" type="button" onClick={() => { const id = deleteTarget.id; setDeleteTarget(null); void removeProduct(id).then(() => setArchivedProducts((current) => current.filter((item) => item.id !== id))); }}>Delete</button>
+              </div>
+            </div>
           </div>
         )}
         {trackingOrder && (
@@ -6841,7 +6854,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                               {product.id !== heroProductId && (
                                 <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); void setProductArchived(product, true); }}>Archive</button>
                               )}
-                              <button role="menuitem" type="button" className="is-danger" onClick={() => { setOrderMenuId(null); void removeProduct(product.id); }}>Remove</button>
+                              <button role="menuitem" type="button" className="is-danger" onClick={() => { setOrderMenuId(null); setDeleteTarget(product); }}>Delete</button>
                             </div>
                           )}
                         </div>
@@ -6886,7 +6899,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                             {orderMenuId === `product:${product.id}` && (
                               <div className="admin-kebab-menu" role="menu">
                                 <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); void setProductArchived(product, false); }}>Restore</button>
-                                <button role="menuitem" type="button" className="is-danger" onClick={() => { setOrderMenuId(null); void removeProduct(product.id).then(() => setArchivedProducts((current) => current.filter((item) => item.id !== product.id))); }}>Remove</button>
+                                <button role="menuitem" type="button" className="is-danger" onClick={() => { setOrderMenuId(null); setDeleteTarget(product); }}>Delete</button>
                               </div>
                             )}
                           </div>
