@@ -193,7 +193,7 @@ export default function SubscribersAdmin() {
                 </td>
               </tr>
             )) : (
-              <tr><td colSpan={4}>{subscribers.length ? "No subscribers match your filters." : "No subscribers yet."}</td></tr>
+              <tr><td colSpan={4}>{subscribers.length ? "No subscribers match your filters" : "No subscribers yet"}</td></tr>
             )}
           </tbody>
         </table>

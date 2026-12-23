@@ -322,7 +322,7 @@ export default function NewsletterAdmin({ onSuccess, composing, onClose, onOpen 
                 </tr>
               );
             }) : (
-              <tr><td colSpan={4}>No newsletters sent yet.</td></tr>
+              <tr><td colSpan={4}>No newsletters sent yet</td></tr>
             )}
           </tbody>
         </table>

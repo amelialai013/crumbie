@@ -114,7 +114,7 @@ export default function ReceiptsAdmin({ onDeleted }: { onDeleted?: () => void })
                   <td className="admin-table-action"><ReceiptMenu onEdit={() => { setDeleting(false); setEditing(r.id); }} onDelete={() => { setDeleting(true); setEditing(r.id); }} /></td>
                 </tr>
               )) : (
-                <tr><td colSpan={6}>No receipts match.</td></tr>
+                <tr><td colSpan={6}>No receipts match</td></tr>
               )}
             </tbody>
           </table>

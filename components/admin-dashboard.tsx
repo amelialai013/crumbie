@@ -563,18 +563,18 @@ const contentModules: Record<string, ContentModule> = {
     defaults: {
       fields: {
         pageTitle: "FAQs",
-        pickupHeading: "Where do I pick up my order?",
+        pickupHeading: "How does postage work?",
         pickupCopy:
-          "Club Crumbie currently offers pickup only from Ivanhoe, Victoria. Choose a pickup window at checkout. The exact address is sent in your confirmation email after payment.",
+          "Club Crumbie currently offers postage only. Choose a postage window at checkout and enter your postage address. Your postage details are sent in your confirmation email after payment.",
         deadlineHeading: "When do orders close?",
         deadlineCopy:
-          "Standard box orders close 72 hours before their pickup window. A window or individual product may sell out earlier.",
+          "Standard box orders close 72 hours before their postage window. A window or individual product may sell out earlier.",
         paymentHeading: "How do I pay?",
         paymentCopy:
           "Payment is taken securely by Stripe at checkout and your order is confirmed straight away. Prices are in Australian dollars and include GST where applicable.",
         cancellationHeading: "Can I cancel or get a refund?",
         cancellationCopy:
-          "Every order is made for its scheduled pickup, so change-of-mind cancellations aren't accepted. If something is wrong with your order, get in touch. Nothing here limits your rights under Australian Consumer Law.",
+          "Every order is made for its scheduled postage, so change-of-mind cancellations aren't accepted. If something is wrong with your order, get in touch. Nothing here limits your rights under Australian Consumer Law.",
         allergenHeading: "Do your products contain allergens?",
         allergenCopy:
           "Yes. Club Crumbie handles gluten, dairy, eggs, soy, peanuts and tree nuts, and cross-contact is possible. We can't accommodate allergy requests for standard boxes.",
@@ -2045,7 +2045,7 @@ function ContentEditor({
     }
 
     return (
-      <div className={field.key === "heroSecondaryLabel" || field.key === "dimBody" || field.key === "stepThreeBody" ? "field admin-field-break" : "field"} key={field.key}>
+      <div className={field.key === "heroSecondaryLabel" || field.key === "dimBody" || field.key === "dimWeight" || field.key === "stepThreeBody" ? "field admin-field-break" : "field"} key={field.key}>
         <label htmlFor={id}>{field.label}</label>
         {field.multiline || field.maxLength > 60 ? (
           <textarea
@@ -6064,7 +6064,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                     <strong>{enquiry.name || "Customer"}</strong>
                     {enquiry.createdAt && <small>{formatDate(enquiry.createdAt)}</small>}
                   </div>
-                  <p>{enquiry.request || "No message provided."}</p>
+                  <p>{enquiry.request || "No message provided"}</p>
                 </li>
                 {enquiry.replies?.map((reply) => (
                   <li className={`admin-enquiry-message ${reply.direction === "incoming" ? "is-customer" : "is-reply"}`} key={reply.externalId || reply.sentAt}>
@@ -6612,7 +6612,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                     maxLength={500}
                     value={imageDirection}
                     onChange={(event) => setImageDirection(event.target.value)}
-                    placeholder="For example: show a broken edge and generous chocolate chunks."
+                    placeholder="For example: show a broken edge and generous chocolate chunks"
                   />
                   {generationStatus.startsWith("Generating") || generationStatus.startsWith("Connection lost") ? (
                     <div className="admin-generate-progress" role="status">
@@ -6864,7 +6864,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={4}>No products</td>
+                    <td colSpan={sizeColumns.length + 2}>No products</td>
                   </tr>
                 )}
               </tbody>
@@ -7092,7 +7092,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                       })
                     ) : (
                       <tr>
-                        <td colSpan={4}>No {dateNoun} windows</td>
+                        <td className="admin-empty-row" colSpan={4}>No {dateNoun} windows</td>
                       </tr>
                     )}
                   </tbody>

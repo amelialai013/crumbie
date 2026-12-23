@@ -20,7 +20,7 @@ export default async function ComingSoonCard() {
       </div>
       <div className="product-card-body">
         <div className="product-card-heading">
-          <h2>{product?.name ?? "Signature Crumbie"}</h2>
+          <h2>Signature Crumbie</h2>
         </div>
         <div className="product-card-footer">
           <span className="price">Crumbs in the oven</span>

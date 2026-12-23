@@ -11195,3 +11195,5 @@ table.admin-sched-delivery td.admin-items-col, table.admin-sched-delivery td.adm
 .admin-editor .admin-card-pair + .admin-card-fields > .field:first-child{margin-top:-1px}
 .product-card.is-coming-soon .product-card-render{container-type:inline-size}.product-card.is-coming-soon .product-card-render img{filter:brightness(.4) blur(1px)!important}.product-card.is-coming-soon .product-card-soldout{font-size:13cqw}
 .crumbs-catalog-empty{padding-top:clamp(40px,5vw,64px)}.crumbs-catalog-empty .product-grid{display:none}.crumbs-catalog-empty .gift-feature{margin-top:0}
+.receipts-table th:nth-child(1){width:144px!important}.receipts-table td:nth-child(1){white-space:nowrap}
+.admin-pickup-table tbody td.admin-empty-row{height:auto!important;padding-block:14px!important;line-height:1.5}

@@ -244,7 +244,7 @@ export default function AdminFinance({ onNavigate, onDeleted }: { onNavigate?: (
       <div className="fin-pair" ref={pairRef}>
       <div className="fin-panel">
         <h2>{period === "all" ? "Latest sales" : `Sales · ${periodLabel}`}</h2>
-        {data.sales.length === 0 ? <p className="fin-empty">No sales for this period.</p> : (
+        {data.sales.length === 0 ? <p className="fin-empty">No sales for this period</p> : (
           <table className="fin-table fin-sales">
             <thead><tr><th>Date</th><th>Source</th><th>Customer</th><th>Amount</th></tr></thead>
             <tbody>
@@ -257,7 +257,7 @@ export default function AdminFinance({ onNavigate, onDeleted }: { onNavigate?: (
 
       <div className="fin-panel">
         <h2>{period === "all" ? "Latest receipts" : `Receipts · ${periodLabel}`}</h2>
-        {recent.length === 0 ? <p className="fin-empty">No receipts for this period.</p> : (
+        {recent.length === 0 ? <p className="fin-empty">No receipts for this period</p> : (
           <>
           <table className="fin-table">
             <thead><tr><th>Date</th><th>Supplier</th><th className="fin-hide">Description</th><th className="fin-hide">Category</th><th>Amount</th><th /></tr></thead>
