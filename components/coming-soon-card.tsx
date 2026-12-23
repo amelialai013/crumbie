@@ -23,7 +23,7 @@ export default async function ComingSoonCard() {
           <h2>{product?.name ?? "Signature Crumbie"}</h2>
         </div>
         <div className="product-card-footer">
-          <span className="price">Crumb in the oven</span>
+          <span className="price">Crumbs in the oven</span>
           <span className="product-card-action">
             Get notified
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
