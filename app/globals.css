@@ -11197,3 +11197,5 @@ table.admin-sched-delivery td.admin-items-col, table.admin-sched-delivery td.adm
 .crumbs-catalog-empty{padding-top:clamp(40px,5vw,64px)}.crumbs-catalog-empty .product-grid{display:none}.crumbs-catalog-empty .gift-feature{margin-top:0}
 .receipts-table th:nth-child(1){width:144px!important}.receipts-table td:nth-child(1){white-space:nowrap}
 .admin-pickup-table tbody td.admin-empty-row{height:auto!important;padding-block:14px!important;line-height:1.5}
+
+.fin-conn .fin-val{color:#fff}

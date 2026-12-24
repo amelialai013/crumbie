@@ -203,7 +203,7 @@ export default function AdminFinance({ onNavigate, onDeleted }: { onNavigate?: (
         </button>
       </div>
       {(!status.googleConnected || !status.squareConfigured || status.squareError) && <p className="fin-conn"><span>Finish connecting Google Drive and Square in Settings.</span></p>}
-      {error && <p className="field-error" role="alert">{error}</p>}
+      {error && <p className="field-error" role="alert">{error}{/Google access expired/i.test(error) && <> <a className="fin-link" href="/api/admin/finance/google">Reconnect</a></>}</p>}
 
       <div className="fin-cards">
         <div className="fin-card"><span>Sales</span><strong>{money(totals.sales)}</strong><small>{totals.salesCount} {totals.salesCount === 1 ? "sale" : "sales"}</small><dl className="fin-split-rows"><div><dt>Website</dt><dd>{money(totals.website)}</dd></div><div><dt>Markets</dt><dd>{money(totals.markets)}</dd></div></dl></div>
@@ -306,17 +306,17 @@ export function FinanceSettings() {
   return (
     <div className="fin">
       <p className="fin-conn">
-        <span>Square: {status.squareError ? <span className="dn">{status.squareError}</span> : status.squareConfigured ? "connected" : "not connected"}</span>
+        <span>Square: {status.squareError ? <span className="dn">{status.squareError}</span> : <span className="fin-val">{status.squareConfigured ? "connected" : "not connected"}</span>}</span>
       </p>
       {status.openaiConfigured && (
         <p className="fin-conn">
           <span>
-            OpenAI spend:{" "}
-            {status.openaiBilled && "total" in status.openaiBilled
-              ? `A$${status.openaiBilled.total.toFixed(2)} billed${status.openaiBilled.since ? ` since ${formatAdminDate(status.openaiBilled.since)}` : ""}${status.openaiBilled.asAt ? ` (as at ${formatAdminDate(status.openaiBilled.asAt)})` : ""}`
+            OpenAI spend{status.openaiBilled && "total" in status.openaiBilled && status.openaiBilled.asAt ? ` (as at ${formatAdminDate(status.openaiBilled.asAt)})` : ""}:{" "}
+            <span className="fin-val">{status.openaiBilled && "total" in status.openaiBilled
+              ? `A$${status.openaiBilled.total.toFixed(2)}`
               : status.openaiUsage
                 ? `about A$${status.openaiUsage.cost.toFixed(2)} estimated from ${status.openaiUsage.calls} receipts read since ${formatAdminDate(status.openaiUsage.since)}`
-                : "no usage tracked yet"}
+                : "no usage tracked yet"}</span>
             {status.openaiBilled && "error" in status.openaiBilled && <span className="dn"> · {status.openaiBilled.error}</span>}
           </span>
         </p>
@@ -330,10 +330,11 @@ export function FinanceSettings() {
             const folder = window.prompt("Paste a Google Drive folder link (leave empty to use folders with “expenses” in the name)", "");
             if (folder !== null) void act("folder", { folder });
           }}>Change folder</button>
+          <a className="fin-link" href="/api/admin/finance/google">Reconnect</a>
           <button type="button" className="fin-link" disabled={Boolean(busy)} onClick={() => act("disconnect")}>Disconnect</button>
         </p>
       )}
-      {error && <p className="field-error" role="alert">{error}</p>}
+      {error && <p className="field-error" role="alert">{error}{/Google access expired/i.test(error) && <> <a className="fin-link" href="/api/admin/finance/google">Reconnect</a></>}</p>}
     </div>
   );
 }
