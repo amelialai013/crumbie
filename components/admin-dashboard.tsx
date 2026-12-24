@@ -4191,6 +4191,36 @@ export default function AdminDashboard() {
     );
 
   const orders = data.orders as Order[];
+  const renderSaleMenu = (orderId: string) => {
+    const order = orders.find((item) => item.id === orderId);
+    if (!order) return null;
+    const menuId = `sale:${orderId}`;
+    return (
+      <div className="admin-kebab">
+        <button aria-expanded={orderMenuId === menuId} aria-haspopup="menu" aria-label="Order actions" className="admin-kebab-trigger" type="button" onClick={() => setOrderMenuId((current) => (current === menuId ? null : menuId))}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
+            <circle cx="12" cy="5" r="1.8" fill="currentColor" />
+            <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+            <circle cx="12" cy="19" r="1.8" fill="currentColor" />
+          </svg>
+        </button>
+        {orderMenuId === menuId && (
+          <div className="admin-kebab-menu" role="menu">
+            <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setViewOrderId(order.id ?? null); }}>View</button>
+            {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => (isOrderDone(order) || order.fulfilledEmailSentAt ? completeOrder(order, !isOrderDone(order)) : openFulfilled(order, true))}>{isOrderDone(order) ? "Mark as incomplete" : "Mark as complete"}</button>}
+            {(order.lines || []).some((line) => (line.fulfilment as string) !== "gift") && <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setEditingOrder(order); }}>Edit order</button>}
+            {order.customer?.email && <button role="menuitem" type="button" onClick={() => openOrderEmail(order)}>Send email</button>}
+            {orderCollection(order).includes("Postage") && <button role="menuitem" type="button" onClick={() => openTracking(order)}>{order.trackingNumber ? "Edit tracking number" : "Add tracking number"}</button>}
+            {!isGiftOnlyOrder(order) && <button role="menuitem" type="button" onClick={() => openFulfilled(order)}>{order.fulfilledEmailSentAt ? "Resend order fulfillment" : "Send order fulfillment"}</button>}
+            {order.manual && <button role="menuitem" type="button" disabled={invoicingOrderId === order.id} onClick={() => openInvoice(order)}>{order.invoice ? "Resend invoice" : "Send invoice"}</button>}
+            {awaitingPayment(order) && <button role="menuitem" type="button" onClick={() => markPaid(order)}>Mark as paid</button>}
+            {order.invoice && order.paidAt && <button role="menuitem" type="button" onClick={() => markPaid(order, false)}>Mark as unpaid</button>}
+            <button className="is-danger" role="menuitem" type="button" onClick={() => { setOrderMenuId(null); setOrderPendingDeletion(order); }}>Delete</button>
+          </div>
+        )}
+      </div>
+    );
+  };
   const enquiries = data.enquiries as Enquiry[];
   const showEnquiryAlert = alertEnquiries.length > 0;
   const pickupDates = Array.from(
@@ -7230,7 +7260,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
         )}
         {tab === "newsletter" && <NewsletterAdmin composing={composingNewsletter} onClose={() => setComposingNewsletter(false)} onOpen={() => setComposingNewsletter(true)} onSuccess={(message) => finishAdminAction(message)} />}
         {tab === "subscribers" && <SubscribersAdmin />}
-        {tab === "dashboard" && <AdminFinance onNavigate={(next) => void selectTab(next)} onDeleted={() => finishAdminAction("Receipt deleted")} />}
+        {tab === "dashboard" && <AdminFinance renderSaleMenu={renderSaleMenu} onNavigate={(next) => void selectTab(next)} onDeleted={() => finishAdminAction("Receipt deleted")} />}
         {tab === "receipts" && <ReceiptsAdmin onDeleted={() => finishAdminAction("Receipt deleted")} />}
         {tab === "gift cards" && <GiftCardsAdmin open={composingGift} onClose={() => setComposingGift(false)} />}
         {tab === "settings" && config && (

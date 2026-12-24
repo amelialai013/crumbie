@@ -3,7 +3,7 @@ import { isAdmin } from "@/lib/session";
 import { listRecords } from "@/lib/store";
 import { disconnectGoogle, getGoogle, googleConfigured, openaiConfigured, setDriveFolder, squareConfigured, squareSales, openAiBilled, openAiUsage, syncReceipts, usdToAud, type Receipt } from "@/lib/finance";
 
-type OrderRow = { paymentStatus?: string; paidAt?: string | null; createdAt?: string; amountTotal?: number | null; manual?: boolean; customer?: { name?: string }; fulfilment?: string };
+type OrderRow = { id?: string; paymentStatus?: string; paidAt?: string | null; createdAt?: string; amountTotal?: number | null; manual?: boolean; customer?: { name?: string }; fulfilment?: string };
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const monthKey = (date: string) => date.slice(0, 7);
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
 	const openaiUsage = usage && { ...usage, cost: usage.cost * rate };
 	const openaiBilled = billed && "total" in billed ? { ...billed, total: (billed.total ?? 0) * rate } : billed;
 	const web = orders
-		.map((o) => ({ date: (o.paidAt ?? o.createdAt ?? "").slice(0, 10), amount: (o.amountTotal ?? 0) / 100, at: o.paidAt ?? o.createdAt ?? "", who: o.customer?.name ?? "", source: o.manual ? "Custom order" : "Website" }))
+		.map((o) => ({ id: o.id, date: (o.paidAt ?? o.createdAt ?? "").slice(0, 10), amount: (o.amountTotal ?? 0) / 100, at: o.paidAt ?? o.createdAt ?? "", who: o.customer?.name ?? "", source: o.manual ? "Custom order" : "Website" }))
 		.filter((o) => o.date);
 
 	let markets: { date: string; amount: number; at?: string }[] = [];
@@ -74,7 +74,7 @@ export async function GET(request: Request) {
 	const sales = [...inRange(web), ...inRange(markets.map((m) => ({ ...m, who: "", source: "Markets" })))]
 		.sort((a, b) => ((b.at ?? "") || b.date).localeCompare((a.at ?? "") || a.date))
 		.slice(0, 10)
-		.map((r) => ({ date: r.date, who: r.who, source: r.source, amount: r.amount }));
+		.map((r) => ({ id: "id" in r ? (r.id as string | undefined) : undefined, date: r.date, who: r.who, source: r.source, amount: r.amount }));
 	const websiteTotal = sum(inRange(web));
 	const marketsTotal = sum(inRange(markets));
 	const expenseTotal = sum(inRange(exp));

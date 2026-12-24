@@ -11199,3 +11199,32 @@ table.admin-sched-delivery td.admin-items-col, table.admin-sched-delivery td.adm
 .admin-pickup-table tbody td.admin-empty-row{height:auto!important;padding-block:14px!important;line-height:1.5}
 
 .fin-conn .fin-val{color:#fff}
+
+@media(min-width:641px){.fin-mobile-only{display:none!important}}
+@media(max-width:640px){
+  .fin-table:not(.fin-sales) tbody tr{grid-template-columns:1fr auto 32px;grid-template-areas:"supplier amount edit" "date cat edit" "desc desc desc";align-items:start}
+  .fin-table:not(.fin-sales) td:nth-child(6){grid-area:edit;justify-self:end;align-self:start;margin-right:-8px}
+  .fin-table:not(.fin-sales) td:nth-child(6) .admin-kebab{margin:0}
+  .fin-sales th:last-child,.fin-sales td:last-child{width:36px;padding-left:0}
+  .fin-sales td.admin-table-action .admin-kebab{margin:0 -8px 0 0}
+}
+
+@media(max-width:640px){
+  .fin-table:not(.fin-sales) tbody tr{grid-template-areas:"supplier amount edit" "date cat cat" "desc desc desc"}
+  .fin-table:not(.fin-sales) td:nth-child(6){align-self:center}
+  .fin-table:not(.fin-sales) td:nth-child(6) .admin-kebab-trigger,.fin-sales td.admin-table-action .admin-kebab-trigger{margin-block:-8px}
+  .fin-sales tbody td{vertical-align:middle}
+  .fin-sales td.admin-table-action{line-height:0}
+  .fin-sales .admin-kebab-menu{line-height:normal;font-size:1rem}
+}
+
+@media(max-width:640px){
+  .fin-table:not(.fin-sales) tbody tr{grid-template-areas:"supplier amount edit" "date cat ." "desc desc desc"}
+}
+
+@media(max-width:640px){
+  .fin-table:not(.fin-sales) tbody tr{grid-template-areas:"supplier amount edit" "date cat ." "desc desc ."}
+  .fin-sales tbody tr{grid-template-columns:1fr auto 32px;grid-template-areas:"supplier amount edit" "date date ." "desc desc ."}
+  .fin-sales td:nth-child(4){grid-area:amount;justify-self:end;font-size:inherit;opacity:1;align-self:center}
+  .fin-sales td:nth-child(5){grid-area:edit;justify-self:end;align-self:center;margin-right:-8px}
+}

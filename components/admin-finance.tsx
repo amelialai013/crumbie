@@ -28,7 +28,7 @@ type Summary = {
   to: string;
   totals: { salesCount: number; website: number; markets: number; sales: number; expenses: number; profit: number };
   series: { key: string; website: number; markets: number; expenses: number }[];
-  sales: { date: string; who: string; source: string; amount: number }[];
+  sales: { id?: string; date: string; who: string; source: string; amount: number }[];
   daily: boolean;
   categories: Record<string, number>;
   receipts: Receipt[];
@@ -71,7 +71,7 @@ function Chart({ series, daily }: { series: Summary["series"]; daily: boolean })
   );
 }
 
-export default function AdminFinance({ onNavigate, onDeleted }: { onNavigate?: (tab: string) => void; onDeleted?: () => void }) {
+export default function AdminFinance({ onNavigate, onDeleted, renderSaleMenu }: { onNavigate?: (tab: string) => void; onDeleted?: () => void; renderSaleMenu?: (orderId: string) => React.ReactNode }) {
   const [period, setPeriod] = useState<"all" | "month" | "last" | "year">("all");
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState("");
@@ -246,9 +246,9 @@ export default function AdminFinance({ onNavigate, onDeleted }: { onNavigate?: (
         <h2>{period === "all" ? "Latest sales" : `Sales · ${periodLabel}`}</h2>
         {data.sales.length === 0 ? <p className="fin-empty">No sales for this period</p> : (
           <table className="fin-table fin-sales">
-            <thead><tr><th>Date</th><th>Source</th><th>Customer</th><th>Amount</th></tr></thead>
+            <thead><tr><th>Date</th><th>Source</th><th>Customer</th><th>Amount</th><th className="fin-mobile-only" /></tr></thead>
             <tbody>
-              {data.sales.map((s, i) => <tr key={i}><td>{formatAdminDate(s.date)}</td><td>{s.source === "Custom order" ? "Custom" : s.source}</td><td>{s.who || "—"}</td><td>{money(s.amount)}</td></tr>)}
+              {data.sales.map((s, i) => <tr key={i}><td>{formatAdminDate(s.date)}</td><td>{s.source === "Custom order" ? "Custom" : s.source}</td><td>{s.who || "—"}</td><td>{money(s.amount)}</td><td className="admin-table-action fin-mobile-only">{s.id && renderSaleMenu?.(s.id)}</td></tr>)}
             </tbody>
           </table>
         )}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export default function ReceiptMenu({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
+export default function ReceiptMenu({ onEdit, onDelete, onView }: { onEdit?: () => void; onDelete?: () => void; onView?: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -25,7 +25,7 @@ export default function ReceiptMenu({ onEdit, onDelete }: { onEdit: () => void; 
 
   return (
     <div className="admin-kebab" ref={ref}>
-      <button aria-expanded={open} aria-haspopup="menu" aria-label="Receipt actions" className="admin-kebab-trigger" type="button" onClick={() => setOpen((v) => !v)}>
+      <button aria-expanded={open} aria-haspopup="menu" aria-label={onView ? "Sale actions" : "Receipt actions"} className="admin-kebab-trigger" type="button" onClick={() => setOpen((v) => !v)}>
         <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
           <circle cx="12" cy="5" r="1.8" fill="currentColor" />
           <circle cx="12" cy="12" r="1.8" fill="currentColor" />
@@ -34,8 +34,9 @@ export default function ReceiptMenu({ onEdit, onDelete }: { onEdit: () => void; 
       </button>
       {open && (
         <div className="admin-kebab-menu" role="menu">
-          <button role="menuitem" type="button" onClick={() => { setOpen(false); onEdit(); }}>Edit</button>
-          <button className="is-danger" role="menuitem" type="button" onClick={() => { setOpen(false); onDelete(); }}>Delete</button>
+          {onView && <button role="menuitem" type="button" onClick={() => { setOpen(false); onView(); }}>View order</button>}
+          {onEdit && <button role="menuitem" type="button" onClick={() => { setOpen(false); onEdit(); }}>Edit</button>}
+          {onDelete && <button className="is-danger" role="menuitem" type="button" onClick={() => { setOpen(false); onDelete(); }}>Delete</button>}
         </div>
       )}
     </div>
