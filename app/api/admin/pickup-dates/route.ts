@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/session";
-import { windowStartTime, type PickupDate } from "@/lib/catalog";
+import { dateCloseTime, windowStartTime, type PickupDate } from "@/lib/catalog";
 import { saveRecord } from "@/lib/store";
 
 import { getPickupDates } from "@/lib/catalog-store";
@@ -63,6 +63,8 @@ export async function POST(request: Request) {
 		return NextResponse.json({ error: "That pickup window already exists" }, { status: 409 });
 	}
 	const record: PickupDate = { id: `pickup-${payload.date}`, date: payload.date, window: payload.window.trim() };
+	// A window added inside the usual 72h cut-off would be closed on arrival, so it stays open until an hour before it starts.
+	if (dateCloseTime(record) <= Date.now()) record.closesAt = new Date(windowStartTime(record) - 60 * 60 * 1000).toISOString();
 	try {
 		await saveRecord("pickup-date", record);
 		refreshPages();
