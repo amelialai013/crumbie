@@ -95,9 +95,11 @@ export async function POST(req: Request) {
 	for (const line of parsed.data.lines) {
 		const product = products.find((item) => item.id === line.productId);
 		const variant = product?.variants.find((item) => item.id === line.variantId);
-		const pickup = pickupDates.find((item) => item.id === line.pickupDateId);
+		const found = pickupDates.find((item) => item.id === line.pickupDateId);
+		const postageOnly = deliveryOption.enabled && deliveryOption.mode === "postage" && (line.fulfilment ?? parsed.data.fulfilment) === "delivery";
+		const pickup = found ?? (postageOnly ? { id: "", date: "", window: "", soldOut: false } as unknown as (typeof pickupDates)[number] : undefined);
 
-		if (!product || !variant || !pickup || product.soldOut || product.soldOutDates?.includes(pickup.id) || isDateClosed(pickup)) {
+		if (!product || !variant || !pickup || product.soldOut || (!postageOnly && (product.soldOutDates?.includes(pickup.id) || isDateClosed(pickup)))) {
 			const error = !product || !variant || product.soldOut
         ? unavailableMessage
         : !pickup || product.soldOutDates?.includes(pickup.id) || pickup.soldOut

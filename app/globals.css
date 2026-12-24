@@ -11228,3 +11228,11 @@ table.admin-sched-delivery td.admin-items-col, table.admin-sched-delivery td.adm
   .fin-sales td:nth-child(4){grid-area:amount;justify-self:end;font-size:inherit;opacity:1;align-self:center}
   .fin-sales td:nth-child(5){grid-area:edit;justify-self:end;align-self:center;margin-right:-8px}
 }
+
+/* Gift card tile has no padded image, so give it room when it wraps under other products on tablet widths. */
+@media(min-width:641px) and (max-width:1000px) {
+  .cookie-catalog .product-card:not(.is-coming-soon) ~ .gift-card-tile { margin-top: 36px; }
+}
+
+.fulfil-toggle:has(> button:only-child) { grid-template-columns: 1fr; }
+.fulfil-toggle:has(> button:only-child) button { pointer-events: none; cursor: default; }

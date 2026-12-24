@@ -35,7 +35,8 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
   const [dateId, setDateId] = useState(() => available[0]?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const [fulfilment, setFulfilment] = useState<"pickup" | "delivery">("pickup");
-  const delivering = delivery.enabled && fulfilment === "delivery";
+  const postageOnly = delivery.enabled && delivery.mode === "postage" && available.length === 0;
+  const delivering = delivery.enabled && (postageOnly || fulfilment === "delivery");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<{ label: string; postcode: string } | null>(null);
   const [suburbs, setSuburbs] = useState<[string, string, string?][]>([]);
@@ -110,7 +111,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
   const missingName = (index: number) => !(cardNames[index] ?? "").trim();
   const mode = cardCount === 0 ? "none" : cardCount >= boxes ? "all" : "some";
   const formatPrice = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(2));
-  const soldOut = product.soldOut || available.length === 0;
+  const soldOut = product.soldOut || (available.length === 0 && !postageOnly);
 
   useEffect(() => {
     if (!confirmation || confirmationClosing) return;
@@ -136,7 +137,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
   }, [confirmationClosing]);
 
   function submit() {
-    const date = pickupDates.find((item) => item.id === dateId);
+    const date = pickupDates.find((item) => item.id === dateId) ?? (postageOnly ? { id: "", date: "", window: "" } : undefined);
     if (!date) return;
     if (delivering && !postcodeOk) {
       setShowPostcodeError(true);
@@ -207,8 +208,8 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
         <QuantityControl value={quantity} inputId="quantity" onChange={setQuantity} />
         {delivery.enabled && (
           <div className="fulfil-toggle" role="radiogroup" aria-label={`Pickup or ${delivery.noun.toLowerCase()}`}>
-            {(["pickup", "delivery"] as const).map((option) => (
-              <button key={option} type="button" role="radio" aria-checked={fulfilment === option} className={fulfilment === option ? "is-active" : ""} onClick={() => setFulfilment(option)}>
+            {(postageOnly ? (["delivery"] as const) : (["pickup", "delivery"] as const)).map((option) => (
+              <button key={option} type="button" role="radio" aria-checked={delivering ? option === "delivery" : option === "pickup"} className={(delivering ? option === "delivery" : option === "pickup") ? "is-active" : ""} onClick={() => !postageOnly && setFulfilment(option)} tabIndex={postageOnly ? -1 : undefined}>
                 <strong>{option === "pickup" ? delivery.pickupTitle : delivery.deliveryTitle}</strong>
                 <small>{option === "pickup" ? optionText(delivery.pickupDescription, delivery.pickupFee) : optionText(delivery.deliveryDescription, delivery.fee)}</small>
               </button>
@@ -372,7 +373,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
       )}
       <div className="product-order-total" aria-live="polite">
         <strong>${Number.isInteger(orderTotal) ? orderTotal : orderTotal.toFixed(2)} <span>AUD</span></strong>
-        <button type="button" className="btn btn-dark" onClick={submit} disabled={soldOut || !dateId || (delivering && !postage && !chosenSlot)}>
+        <button type="button" className="btn btn-dark" onClick={submit} disabled={soldOut || (!dateId && !postageOnly) || (delivering && !postage && !chosenSlot)}>
           {soldOut ? "Sold out" : "Add to cart"}
         </button>
       </div>

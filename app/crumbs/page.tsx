@@ -1,17 +1,17 @@
-import { boxesFromPrice, isProductSoldOut, productCardImage, productCardIsPhoto } from "@/lib/catalog";
+import { boxesFromPrice, productCardImage, productCardIsPhoto } from "@/lib/catalog";
 import type { Metadata } from "next";
 import Link from "next/link";
 import ProductCookieImage from "@/components/product-cookie-image";
 import GiftCardFeature from "@/components/gift-card-feature";
 import AmbientOrbs from "@/components/ambient-orbs";
 import PromoBanner from "@/components/promo-banner";
-import { getCustomOrderCopy, getGiftPage, getPickupDates, getProducts, getPromo } from "@/lib/catalog-store";
+import { getCustomOrderCopy, getGiftPage, getProducts, getPromo } from "@/lib/catalog-store";
 
 export const metadata: Metadata = { title: "Crumbs", description: "Browse Club Crumbie small-batch cookie boxes and order for pickup in Ivanhoe, Victoria." };
 
 export default async function Crumbs() {
-  const [loaded, pickupDates] = await Promise.all([getProducts(), getPickupDates()]);
-  const products = loaded.map((product) => (isProductSoldOut(product, pickupDates) && !product.soldOut ? { ...product, soldOut: true } : product));
+  const loaded = await getProducts();
+  const products = loaded.map((product) => product);
   const promo = await getPromo();
   const custom = await getCustomOrderCopy();
   const gift = await getGiftPage();

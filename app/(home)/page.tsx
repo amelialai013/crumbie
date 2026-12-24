@@ -1,4 +1,4 @@
-import { boxesFromPrice, dateCloseTime, isProductSoldOut, productCardImage, productCardIsPhoto } from "@/lib/catalog";
+import { boxesFromPrice, dateCloseTime, productCardImage, productCardIsPhoto } from "@/lib/catalog";
 import Link from "next/link";
 import { getImageProps } from "next/image";
 import NewsletterSignup from "@/components/newsletter-signup";
@@ -21,7 +21,7 @@ import { getRecord } from "@/lib/store";
 export default async function Home() {
   const [loadedProducts, promo, heroImage, landingSettings, countdown, pickupDates, googleReviews] = await Promise.all([getProducts(), getPromo(), getHeroImage(), getLanding(), getCountdown(), getPickupDates(), getGoogleReviews()]);
   // A product is sold out when flagged, or when none of its pickup windows are still open.
-  const allProducts = loadedProducts.map((product) => (isProductSoldOut(product, pickupDates) && !product.soldOut ? { ...product, soldOut: true } : product));
+  const allProducts = loadedProducts.map((product) => product);
   const featured = promo ? allProducts.find((product) => product.id === promo.productId) : undefined;
   const products = (featured ? allProducts.filter((product) => product.id !== featured.id) : [...allProducts]).sort((a, b) => Number(!!a.soldOut) - Number(!!b.soldOut));
   const giftImage = (await getGiftPage().catch(() => null))?.feature.image;
