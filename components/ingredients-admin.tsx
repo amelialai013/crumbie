@@ -14,6 +14,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
   const [items, setItems] = useState<Stock[] | null>(null);
   const [error, setError] = useState("");
   const [form, setForm] = useState<Form>(empty);
+  const [link, setLink] = useState("");
   const [saving, setSaving] = useState(false);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
@@ -41,6 +42,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
 
   function cancel() {
     setForm(empty);
+    setLink("");
     setError("");
     setEditId(null);
     onClose();
@@ -69,6 +71,17 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
     setScanning(false);
     if (fileRef.current) fileRef.current.value = "";
     if (!res?.ok) return setError(data?.error || "Unable to read the image");
+    setForm((f) => ({ name: data.name || f.name, supplier: data.supplier || f.supplier, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
+  }
+
+  async function fromLink() {
+    if (scanning) return;
+    setScanning(true);
+    setError("");
+    const res = await fetch("/api/admin/ingredients/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: link }) }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    setScanning(false);
+    if (!res?.ok) return setError(data?.error || "Unable to read that link");
     setForm((f) => ({ name: data.name || f.name, supplier: data.supplier || f.supplier, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
   }
 
@@ -110,6 +123,10 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
               <button type="button" className="btn btn-light admin-ingredient-scan" disabled={scanning || saving} onClick={() => fileRef.current?.click()}>
                 {scanning ? "Reading image…" : "Upload screenshot"}
               </button>
+              <div className="admin-ingredient-link">
+                <label className="field"><input type="url" inputMode="url" placeholder="Or paste a product link" aria-label="Product link" value={link} disabled={scanning || saving} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (link.trim()) void fromLink(); } }} /></label>
+                <button type="button" className="btn btn-light" disabled={scanning || saving || !link.trim()} onClick={() => void fromLink()}>Generate</button>
+              </div>
               <div className="admin-ingredient-divider" role="separator" style={{ display: "block", height: 1, width: "100%", background: "rgba(239,205,170,.4)", margin: "6px 0 10px" }} />
               <label className="field"><span>Name</span><input placeholder="Unsalted butter" maxLength={60} autoFocus value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
               <label className="field"><span>Supplier</span><input placeholder="ALDI" maxLength={80} value={form.supplier} onChange={(e) => set({ supplier: e.target.value })} /></label>
