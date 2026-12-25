@@ -49,7 +49,7 @@ export async function POST(req: Request) {
 	if (!parsed.success) return NextResponse.json({ error: "Check the order details and try again" }, { status: 400 });
 	const input = parsed.data;
 
-	const [products, pickupDates, deliveryDates] = await Promise.all([getProducts(), getPickupDates(), getDeliveryDates()]);
+	const [products, pickupDates, deliveryDates] = await Promise.all([getProducts({ includeArchived: true }), getPickupDates(), getDeliveryDates()]);
 
 	let deliverySlot: { date: string; window: string } | null = null;
 	if (input.fulfilment === "delivery") {

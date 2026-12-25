@@ -12,6 +12,8 @@ export default function PremiumSelect({
   placeholder,
   disabled = false,
   searchable = false,
+  defaultOpen = false,
+  onClose,
   onChange,
 }: {
   labelId: string;
@@ -20,9 +22,12 @@ export default function PremiumSelect({
   placeholder: string;
   disabled?: boolean;
   searchable?: boolean;
+  defaultOpen?: boolean;
+  onClose?: () => void;
   onChange: (value: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
+  const wasOpen = useRef(defaultOpen);
   const [query, setQuery] = useState("");
   const selectedIndex = options.findIndex((option) => option.value === value);
   const [highlightedIndex, setHighlightedIndex] = useState(Math.max(0, selectedIndex));
@@ -34,6 +39,11 @@ export default function PremiumSelect({
   const needle = query.trim().toLowerCase();
   const visible = options.map((option, index) => ({ option, index })).filter(({ option }) => !needle || option.label.toLowerCase().includes(needle));
   const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (wasOpen.current && !open) onClose?.();
+    wasOpen.current = open;
+  }, [open, onClose]);
 
   useEffect(() => {
     if (open && searchable) searchRef.current?.focus();

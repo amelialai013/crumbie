@@ -1,7 +1,7 @@
 "use client";
 
 import { DatePicker } from "./date-picker";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PremiumSelect from "./premium-select";
 import { formatAdminDate } from "@/lib/format-date";
 
@@ -126,6 +126,14 @@ export default function AdminCreateOrder({
   const [email, setEmail] = useState(initial?.email ?? "");
   const [phone, setPhone] = useState(initial?.phone ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [addingRecipe, setAddingRecipe] = useState<number | null>(null);
+  const [recipeNames, setRecipeNames] = useState<string[]>([]);
+  useEffect(() => {
+    fetch("/api/admin/recipes")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (data?.recipes) setRecipeNames((data.recipes as { name: string }[]).map((r) => r.name).filter(Boolean)); })
+      .catch(() => undefined);
+  }, []);
   const [fulfilment, setFulfilment] = useState<Fulfilment>(initial?.fulfilment ?? "pickup");
   const [postageDate, setPostageDate] = useState(initial?.postageDate ?? "");
   const [lines, setLines] = useState<Line[]>(initial?.lines.length ? initial.lines : [emptyLine()]);
@@ -195,6 +203,7 @@ export default function AdminCreateOrder({
     setPostcode("");
   }
 
+  const selectable = [...products, ...archivedProducts];
   const boxSizes = Array.from(new Set(products.flatMap((p) => p.variants.map((v) => v.quantity ?? Number(/\d+/.exec(v.label)?.[0] ?? 0))).filter((n) => n > 0))).sort((a, b) => a - b);
   const autoName = (size: string, contents: Record<string, string>) => {
     if (!size) return "";
@@ -213,7 +222,7 @@ export default function AdminCreateOrder({
 
   const subtotal = lines.reduce((sum, line) => {
     if (line.productId === CUSTOM) return sum + Math.max(0, Number(line.customPrice) || 0) * (Number(line.quantity) || 0);
-    const variant = products.find((p) => p.id === line.productId)?.variants.find((v) => v.id === line.variantId);
+    const variant = selectable.find((p) => p.id === line.productId)?.variants.find((v) => v.id === line.variantId);
     return sum + (variant ? variant.price * (Number(line.quantity) || 0) : 0);
   }, 0);
   const fee = Math.max(0, Number(fulfilment === "pickup" ? 0 : deliveryFee) || 0);
@@ -483,7 +492,7 @@ export default function AdminCreateOrder({
 
         <div className="admin-create-order-items">
           {lines.map((line, index) => {
-            const product = products.find((p) => p.id === line.productId);
+            const product = selectable.find((p) => p.id === line.productId);
             return (
               <div className="admin-create-order-line" key={index}>
                 <div className={fc(`product-${index}`)}>
@@ -491,7 +500,7 @@ export default function AdminCreateOrder({
                   <PremiumSelect
                     labelId={`co-product-${index}`}
                     value={line.productId}
-                    options={[...products.map((p) => ({ value: p.id, label: p.name })), { value: CUSTOM, label: "Custom product…" }]}
+                    options={[...selectable.map((p) => ({ value: p.id, label: archivedProducts.some((a) => a.id === p.id) ? `${p.name} (archived)` : p.name })), { value: CUSTOM, label: "Custom product…" }]}
                     placeholder="Choose a product"
                     onChange={(value) => patchLine(index, { productId: value, variantId: "" })}
                   />
@@ -543,13 +552,34 @@ export default function AdminCreateOrder({
                 )}
                 {line.productId === CUSTOM && line.boxSize && (
                   <div className={fc(`contents-${index}`, "admin-create-order-date admin-box-contents")}>
-                    {[...products, ...archivedProducts].map((p) => (
-                      <div className="admin-box-contents-row" key={p.id}>
-                        <span>{p.name}{archivedProducts.some((a) => a.id === p.id) ? " (archived)" : ""}</span>
-                        <div className="field"><NumberInput id={`co-contents-${index}-${p.id}`} min={0} max={Number(line.boxSize)} value={line.contents[p.name] ?? "0"} onChange={(v) => patchLine(index, withAutoName(line, line.boxSize, { ...line.contents, [p.name]: v }))} /></div>
+                    {Object.keys(line.contents).map((recipe) => (
+                      <div className="admin-box-contents-row" key={recipe}>
+                        <span>{recipe}</span>
+                        <div className="field"><NumberInput id={`co-contents-${index}-${recipe}`} min={1} max={Number(line.boxSize)} value={line.contents[recipe]} onChange={(v) => patchLine(index, withAutoName(line, line.boxSize, { ...line.contents, [recipe]: v }))} /></div>
+                        <button type="button" className="admin-box-contents-delete" aria-label={`Remove ${recipe}`} title="Delete" onClick={() => patchLine(index, withAutoName(line, line.boxSize, Object.fromEntries(Object.entries(line.contents).filter(([n]) => n !== recipe))))}><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M5.5 5.5l.7 10a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-10M8.5 9v5M11.5 9v5" /></svg></button>
                       </div>
                     ))}
-                    {submitted && invalid.has(`contents-${index}`) && <p className="field-error" role="alert">Choose exactly {line.boxSize} products</p>}
+                    {addingRecipe === index ? (
+                      <div className="field">
+                        <label id={`co-addrecipe-${index}`}>Recipe</label>
+                        <PremiumSelect
+                          searchable
+                          defaultOpen
+                          onClose={() => setAddingRecipe(null)}
+                          labelId={`co-addrecipe-${index}`}
+                          value=""
+                          placeholder="Search for a recipe"
+                          options={recipeNames.filter((n) => !(n in line.contents)).map((n) => ({ value: n, label: n }))}
+                          onChange={(value) => { if (value) patchLine(index, withAutoName(line, line.boxSize, { ...line.contents, [value]: "1" })); setAddingRecipe(null); }}
+                        />
+                      </div>
+                    ) : (
+                      <button type="button" className="admin-text-button admin-create-order-add" onClick={() => setAddingRecipe(index)}>
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M10 6.75v6.5M6.75 10h6.5" /></svg>
+                        Add recipe
+                      </button>
+                    )}
+                    {submitted && invalid.has(`contents-${index}`) && <p className="field-error" role="alert">Choose exactly {line.boxSize} recipes</p>}
                   </div>
                 )}
                 {lines.length > 1 && (

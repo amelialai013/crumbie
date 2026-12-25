@@ -11482,7 +11482,7 @@ table.admin-sched-delivery td.admin-items-col, table.admin-sched-delivery td.adm
 }
 
 .admin-box-contents { display: grid; gap: 12px; }
-.admin-box-contents-row { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 16px; align-items: center; }
+.admin-box-contents-row { display: grid; grid-template-columns: minmax(0, 1fr) 110px auto; gap: 16px; align-items: center; }
 .admin-newsletter-modal.admin-gift-modal:has(.drop-recipe-row) { height: auto !important; max-height: calc(100dvh - 48px) !important; }
 .admin-newsletter-modal.admin-gift-modal:has(.drop-recipe-row) .admin-modal-body { flex: 0 1 auto !important; }
 .admin-ingredients .admin-ingredient-scan { justify-self: stretch; width: 100%; }
@@ -11606,3 +11606,17 @@ td:has(.admin-kebab-trigger[aria-expanded="true"]),
 .premium-select-menu .premium-select-empty { padding: 12px 16px; opacity: .6; cursor: default; }
 
 .premium-select-menu .premium-select-search { top: -10px; margin: -10px -10px 4px; padding: 10px 10px 8px; background: #1d1812 !important; border-radius: 16px 16px 0 0; z-index: 2; }
+
+/* Keep an open row menu above later siblings such as the Archived accordion chevron */
+.admin-grid > section:has(.admin-kebab-trigger[aria-expanded="true"]),
+.admin-grid > div:has(.admin-kebab-trigger[aria-expanded="true"]),
+.admin-grid table:has(.admin-kebab-trigger[aria-expanded="true"]) { position: relative; z-index: 60; }
+.admin-accordion summary svg { position: relative; z-index: 0; pointer-events: none; }
+
+.admin-box-contents > .admin-create-order-add { margin: 6px 0 0; justify-self: start; }
+.admin-confirm-modal.admin-create-order .admin-create-order-line:has(.admin-box-contents) { row-gap: 8px !important; }
+.admin-create-order-line .admin-box-contents > .admin-create-order-add { margin: 6px 0 0 !important; }
+.admin-create-order-items > .admin-create-order-add { margin-top: 16px !important; }
+.admin-box-contents-delete { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; opacity: .75; }
+.admin-box-contents-delete:hover, .admin-box-contents-delete:focus-visible { opacity: 1; background: rgba(239,205,170,.12); }
+.admin-box-contents-row { column-gap: 4px; }
