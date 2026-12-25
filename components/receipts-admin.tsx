@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import CrumbLoader from "./crumb-loader";
+import SearchInput from "./search-input";
 import PremiumSelect from "./premium-select";
 import ReceiptEditor from "./receipt-editor";
 import { formatAdminDate } from "@/lib/format-date";
@@ -61,7 +62,7 @@ export default function ReceiptsAdmin({ onDeleted }: { onDeleted?: () => void })
         <>
           <div className="field receipts-search">
             <label htmlFor="receipt-search">Search</label>
-            <input id="receipt-search" placeholder="Search supplier, description, category, date or amount" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <SearchInput id="receipt-search" placeholder="Search supplier, description, category, date or amount" value={query} onChange={setQuery} />
           </div>
           <div className="admin-enquiry-filters">
             <div className="admin-enquiry-filter">

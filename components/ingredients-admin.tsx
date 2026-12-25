@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import CrumbLoader from "./crumb-loader";
+import SearchInput from "./search-input";
 import PremiumSelect from "./premium-select";
 
 type Unit = "g" | "each";
@@ -23,9 +24,16 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
   const [editId, setEditId] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("az");
   const fileRef = useRef<HTMLInputElement>(null);
   const modalOpen = open || !!editId;
-  const visible = items?.filter((i) => `${i.name} ${i.supplier}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+  const visible = items?.filter((i) => `${i.name} ${i.supplier}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => {
+    const byName = a.name.localeCompare(b.name, "en", { sensitivity: "base" });
+    if (sort === "az") return byName;
+    if (sort === "za") return -byName;
+    const key = sort.startsWith("price") ? (x: Stock) => x.packPrice : (x: Stock) => perKg(x) ?? 0;
+    return (sort.endsWith("high") ? key(b) - key(a) : key(a) - key(b)) || byName;
+  });
 
   useEffect(() => {
     fetch("/api/admin/ingredients")
@@ -156,7 +164,21 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
         </div>
       )}
       {error && !modalOpen ? <p>{error}</p> : !error && items === null && <CrumbLoader label="Loading ingredients" />}
-      {items && <label className="field"><input type="search" placeholder="Search ingredients" aria-label="Search ingredients" value={query} onChange={(e) => setQuery(e.target.value)} /></label>}
+      {items && (
+        <>
+          <div className="field admin-orders-search">
+            <label htmlFor="ingredient-search">Search</label>
+            <SearchInput id="ingredient-search" placeholder="Ingredient or supplier" value={query} onChange={setQuery} />
+          </div>
+          <div className="admin-enquiry-filters">
+            <div className="admin-enquiry-filter">
+              <span id="ingredient-sort">Sort by</span>
+              <PremiumSelect labelId="ingredient-sort" placeholder="A to Z" value={sort} options={[{ value: "az", label: "A to Z" }, { value: "za", label: "Z to A" }, { value: "price-high", label: "Price: high to low" }, { value: "price-low", label: "Price: low to high" }, { value: "cost-high", label: "Cost per kg / unit: high to low" }, { value: "cost-low", label: "Cost per kg / unit: low to high" }]} onChange={setSort} />
+            </div>
+            {(sort !== "az" || query) && <button type="button" className="admin-filter-reset" onClick={() => { setSort("az"); setQuery(""); }}>Reset filters</button>}
+          </div>
+        </>
+      )}
       {visible && (
         <table className="table admin-stack-table">
           <thead>

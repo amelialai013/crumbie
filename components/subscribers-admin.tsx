@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import PremiumSelect from "./premium-select";
 import CrumbLoader from "./crumb-loader";
+import SearchInput from "./search-input";
 
 type Subscriber = { id: string; email: string; name: string; subscribedAt: string; unsubscribed: boolean; pending: boolean };
 
@@ -92,7 +93,7 @@ export default function SubscribersAdmin() {
       {subscribers && subscribers.length > 0 && (
         <div className="field">
           <label htmlFor="subscriber-search">Search</label>
-          <input id="subscriber-search" placeholder="Email" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <SearchInput id="subscriber-search" placeholder="Email" value={query} onChange={setQuery} />
         </div>
       )}
       {subscribers && subscribers.length > 0 && (

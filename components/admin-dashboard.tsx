@@ -17,6 +17,7 @@ import { CalendarPopover } from "./calendar-popover";
 import CrumbLoader from "./crumb-loader";
 import AdminCreateOrder from "./admin-create-order";
 import PremiumSelect from "./premium-select";
+import SearchInput from "./search-input";
 import { enquiryMessageDisplay } from "@/lib/enquiry-display";
 import { formatPickupDateYear as formatPickupDate } from "@/lib/format-date";
 import AdminSwitch from "@/components/admin-switch";
@@ -5223,7 +5224,7 @@ export default function AdminDashboard() {
           <>
           <div className="field admin-orders-search">
             <label htmlFor="order-search">Search</label>
-            <input id="order-search" placeholder="Order, name, email or item" value={orderQuery} onChange={(e) => setOrderQuery(e.target.value)} />
+            <SearchInput id="order-search" placeholder="Order, name, email or item" value={orderQuery} onChange={setOrderQuery} />
           </div>
           <div className="admin-enquiry-filters">
             <div className="admin-enquiry-filter">

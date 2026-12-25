@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import CrumbLoader from "./crumb-loader";
+import SearchInput from "./search-input";
 import { formatAdminDate } from "@/lib/format-date";
 
 type OrderOpt = { id: string; date: string; who: string; description?: string; amount: number };
@@ -39,7 +40,7 @@ function PickStep({ noun, label, rows, selected, onChange }: { noun: string; lab
   return (
     <div className="field drop-pick">
       <span>{selected.size} selected · {money(total)}</span>
-      <input type="search" placeholder={`Search ${noun}`} value={query} onChange={(e) => setQuery(e.target.value)} />
+      <SearchInput placeholder={`Search ${noun}`} value={query} onChange={setQuery} />
       <div className="drop-pick-box">
         <div className="drop-pick-head">
           <table className="drop-table">
