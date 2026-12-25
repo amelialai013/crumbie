@@ -2748,7 +2748,7 @@ export default function AdminDashboard() {
   const [savedProduct, setSavedProduct] = useState<string | null>(null);
   const contentChanged = JSON.stringify(content) !== savedContent;
   const productChanged =
-    !editingProductId || JSON.stringify({ newProduct, productImages, galleryImages, galleryFiles: galleryFiles.map((file) => file.name + file.size), heroMode, heroWeight, hideGallery, heroImages, heroFiles: heroFiles.map((file) => file.name + file.size), cardImage, cardFile: cardFile ? cardFile.name + cardFile.size : "" }) !== savedProduct;
+    !editingProductId || JSON.stringify({ newProduct, productKind, singleRecipeId, productImages, galleryImages, galleryFiles: galleryFiles.map((file) => file.name + file.size), heroMode, heroWeight, hideGallery, heroImages, heroFiles: heroFiles.map((file) => file.name + file.size), cardImage, cardFile: cardFile ? cardFile.name + cardFile.size : "" }) !== savedProduct;
 
   function loadContent(next: Content) {
     setContent(next);
@@ -3862,7 +3862,7 @@ export default function AdminDashboard() {
     setHeroFiles([]);
     setCardImage(product.cardImage || "");
     setCardFile(null);
-    setSavedProduct(JSON.stringify({ newProduct: productForm, productImages: product.images, galleryImages: product.galleryImages || [], galleryFiles: [], heroMode: product.heroMode === "carousel" || product.heroMode === "dimensions" ? product.heroMode : "cookie", heroWeight: product.heroWeight || "", hideGallery: !!product.hideGallery, heroImages: product.heroImages || [], heroFiles: [], cardImage: product.cardImage || "", cardFile: "" }));
+    setSavedProduct(JSON.stringify({ newProduct: productForm, productKind: isSingle ? "single" : "collection", singleRecipeId: isSingle ? firstId : "", productImages: product.images, galleryImages: product.galleryImages || [], galleryFiles: [], heroMode: product.heroMode === "carousel" || product.heroMode === "dimensions" ? product.heroMode : "cookie", heroWeight: product.heroWeight || "", hideGallery: !!product.hideGallery, heroImages: product.heroImages || [], heroFiles: [], cardImage: product.cardImage || "", cardFile: "" }));
     setReferenceImageFiles([]);
     setImageDirection("");
     setGenerationStatus("");
