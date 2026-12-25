@@ -10,7 +10,7 @@ type Body = { name?: string; makes?: unknown; ingredients?: { ingredientId?: unk
 export async function GET() {
 	if (!(await isAdmin())) return unauthorized();
 	const [recipes, products, stock] = await Promise.all([listRecipes(), getProducts({ includeArchived: true }).catch(() => []), listStock()]);
-	return NextResponse.json({ recipes, products: products.map((p) => p.name), ingredients: stock.map((i) => ({ id: i.id, name: i.name, costPerKg: stockCostPerKg(i) })) });
+	return NextResponse.json({ recipes, products: products.map((p) => p.name), ingredients: stock.map((i) => ({ id: i.id, name: i.name, unit: i.unit ?? "g", costPerKg: stockCostPerKg(i) })) });
 }
 
 export async function PUT(request: Request) {
@@ -23,8 +23,8 @@ export async function PUT(request: Request) {
 		.slice(0, 40)
 		.map((i) => ({ item: stock.get(String(i.ingredientId ?? "")), grams: Number(i.grams) }))
 		.filter((i) => i.item && Number.isFinite(i.grams) && i.grams > 0)
-		.map((i) => ({ ingredientId: i.item!.id, name: i.item!.name, grams: i.grams, costPerKg: stockCostPerKg(i.item!) }));
-	if (!ingredients.length) return NextResponse.json({ error: "Choose at least one ingredient and a gram amount" }, { status: 400 });
+		.map((i) => ({ ingredientId: i.item!.id, name: i.item!.name, unit: i.item!.unit ?? "g", grams: i.grams, costPerKg: stockCostPerKg(i.item!) }));
+	if (!ingredients.length) return NextResponse.json({ error: "Choose at least one ingredient and an amount" }, { status: 400 });
 	const makes = Math.floor(Number(body.makes));
 	if (!(makes >= 1 && makes <= 10000)) return NextResponse.json({ error: "Enter how many this recipe makes" }, { status: 400 });
 	await saveRecipe(name, ingredients, makes, body.id ? String(body.id) : undefined);

@@ -4,8 +4,8 @@ import { deleteRecord, getRecord, listRecords, saveRecord, setRecord } from "@/l
 import { getProducts } from "@/lib/catalog-store";
 import { squareConfigured, squareSales, type Receipt } from "@/lib/finance";
 
-export type Ingredient = { ingredientId?: string; name: string; grams: number; costPerKg: number | null; batchGrams?: number };
-export type Stock = { id: string; name: string; supplier: string; packSize: number; packPrice: number; notes: string };
+export type Ingredient = { ingredientId?: string; name: string; unit?: "g" | "each"; grams: number; costPerKg: number | null; batchGrams?: number };
+export type Stock = { id: string; name: string; supplier: string; unit?: "g" | "each"; packSize: number; packPrice: number; notes: string };
 export const stockCostPerKg = (s: Pick<Stock, "packSize" | "packPrice">) => (s.packSize > 0 ? Math.round((s.packPrice / s.packSize) * 1000 * 100) / 100 : null);
 export type Recipe = { id: string; name: string; makes?: number; ingredients: Ingredient[] };
 export type Insights = {
@@ -14,7 +14,7 @@ export type Insights = {
 	spend: { category: string; amount: number }[];
 	costPerCookie: number | null;
 	avgPrice: number | null;
-	ingredients: { name: string; kg: number; cost: number | null }[];
+	ingredients: { name: string; kg: number; unit?: "g" | "each"; cost: number | null }[];
 	missingRecipes: string[];
 };
 export type Drop = { id: string; name: string; orderIds: string[]; receiptIds: string[]; createdAt: string };
@@ -84,20 +84,20 @@ export async function dropData() {
 				if (r?.total != null) spendMap.set(r.category || "Other", (spendMap.get(r.category || "Other") ?? 0) + r.total);
 			}
 			const spend = [...spendMap].map(([category, amount]) => ({ category, amount: round(amount) })).sort((a, b) => b.amount - a.amount);
-			const totals = new Map<string, { name: string; kg: number; cost: number | null }>();
+			const totals = new Map<string, { name: string; kg: number; unit?: "g" | "each"; cost: number | null }>();
 			const missingRecipes: string[] = [];
 			for (const f of byFlavour) {
 				const recipe = recipeByName.get(f.name.toLowerCase());
 				if (!recipe?.ingredients.length) { missingRecipes.push(f.name); continue; }
 				for (const ing of recipe.ingredients) {
 					const kg = (ing.grams * f.count) / 1000;
-					const cur = totals.get(ing.name.toLowerCase()) ?? { name: ing.name, kg: 0, cost: null };
+					const cur = totals.get(ing.name.toLowerCase()) ?? { name: ing.name, kg: 0, unit: ing.unit, cost: null };
 					cur.kg += kg;
 					if (ing.costPerKg != null) cur.cost = (cur.cost ?? 0) + kg * ing.costPerKg;
 					totals.set(ing.name.toLowerCase(), cur);
 				}
 			}
-			const ingredients = [...totals.values()].map((i) => ({ name: i.name, kg: Math.round(i.kg * 100) / 100, cost: i.cost == null ? null : round(i.cost) })).sort((a, b) => b.kg - a.kg);
+			const ingredients = [...totals.values()].map((i) => ({ name: i.name, unit: i.unit, kg: Math.round(i.kg * 1000) / 1000, cost: i.cost == null ? null : round(i.cost) })).sort((a, b) => b.kg - a.kg);
 			const insights: Insights = { cookies, byFlavour, spend, costPerCookie: cookies ? round(costs / cookies) : null, avgPrice: cookies && itemRevenue ? round(itemRevenue / cookies) : null, ingredients, missingRecipes };
 			return { ...d, revenue, costs, profit: round(revenue - costs), insights };
 		});
@@ -144,7 +144,7 @@ export async function listRecipes() {
 			makes,
 			ingredients: r.ingredients.map((i) => {
 				const live = i.ingredientId ? byId.get(i.ingredientId) : undefined;
-				const merged = live ? { ...i, name: live.name, costPerKg: stockCostPerKg(live) } : i;
+				const merged = live ? { ...i, name: live.name, unit: live.unit ?? "g", costPerKg: stockCostPerKg(live) } : i;
 				return { ...merged, batchGrams: i.grams, grams: i.grams / makes };
 			}),
 		};

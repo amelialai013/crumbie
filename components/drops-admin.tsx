@@ -6,7 +6,7 @@ import { formatAdminDate } from "@/lib/format-date";
 
 type OrderOpt = { id: string; date: string; who: string; description?: string; amount: number };
 type ReceiptOpt = { id: string; date: string; supplier: string; description?: string; amount: number };
-type Insights = { cookies: number; byFlavour: { name: string; count: number }[]; spend: { category: string; amount: number }[]; costPerCookie: number | null; avgPrice: number | null; ingredients: { name: string; kg: number; cost: number | null }[]; missingRecipes: string[] };
+type Insights = { cookies: number; byFlavour: { name: string; count: number }[]; spend: { category: string; amount: number }[]; costPerCookie: number | null; avgPrice: number | null; ingredients: { name: string; kg: number; unit?: "g" | "each"; cost: number | null }[]; missingRecipes: string[] };
 type Drop = { id: string; name: string; orderIds: string[]; receiptIds: string[]; revenue: number; costs: number; profit: number; insights: Insights };
 type Data = { drops: Drop[]; orders: OrderOpt[]; receipts: ReceiptOpt[] };
 const SPEND_SHADES = ["#efcdaa", "#c9a77f", "#a58762", "#7d664b", "#5a4a37"];
@@ -288,7 +288,7 @@ export default function DropsAdmin({ open, onClose }: { open: boolean; onClose: 
                 {i.ingredients.length ? (
                   <table className="table admin-stack-table drop-detail-table drop-t-ingredients">
                     <thead><tr><th>Ingredient</th><th>Quantity</th><th>Est. cost</th></tr></thead>
-                    <tbody>{i.ingredients.map((g) => <tr key={g.name}><td data-label="Ingredient">{g.name}</td><td data-label="Quantity">{g.kg.toLocaleString("en-AU")} kg</td><td data-label="Est. cost">{g.cost == null ? "—" : money(g.cost)}</td></tr>)}</tbody>
+                    <tbody>{i.ingredients.map((g) => <tr key={g.name}><td data-label="Ingredient">{g.name}</td><td data-label="Quantity">{g.unit === "each" ? `${Math.round(g.kg * 1000).toLocaleString("en-AU")} servings` : `${g.kg.toLocaleString("en-AU")} kg`}</td><td data-label="Est. cost">{g.cost == null ? "—" : money(g.cost)}</td></tr>)}</tbody>
                   </table>
                 ) : <p className="drop-insight-note">{i.cookies ? "Add recipes under Catalogue → Recipes to see what this event used." : "No cookies sold yet."}</p>}
                 {i.missingRecipes.length > 0 && i.ingredients.length > 0 && <p className="drop-insight-note">No recipe yet for {i.missingRecipes.join(", ")}, so those cookies are not counted here.</p>}

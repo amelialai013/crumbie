@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import CrumbLoader from "./crumb-loader";
 
-type Stock = { id: string; name: string; supplier: string; packSize: number; packPrice: number; notes: string };
-type Form = { name: string; supplier: string; packSize: string; packPrice: string; notes: string };
+type Unit = "g" | "each";
+type Stock = { id: string; name: string; supplier: string; unit?: Unit; packSize: number; packPrice: number; notes: string };
+type Form = { unit: Unit; name: string; supplier: string; packSize: string; packPrice: string; notes: string };
 
 const titleCase = (v: string) => v.replace(/(^|[\s(/-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
-const empty: Form = { name: "", supplier: "", packSize: "", packPrice: "", notes: "" };
+const empty: Form = { unit: "g", name: "", supplier: "", packSize: "", packPrice: "", notes: "" };
 const money = (n: number) => `$${n.toFixed(2)}`;
 const perKg = (s: Pick<Stock, "packSize" | "packPrice">) => (s.packSize > 0 ? (s.packPrice / s.packSize) * 1000 : null);
 
@@ -20,8 +21,10 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
   const [menuId, setMenuId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [query, setQuery] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const modalOpen = open || !!editId;
+  const visible = items?.filter((i) => `${i.name} ${i.supplier}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
 
   useEffect(() => {
     fetch("/api/admin/ingredients")
@@ -51,7 +54,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
 
   function startEdit(i: Stock) {
     setMenuId(null);
-    setForm({ name: i.name, supplier: i.supplier, packSize: String(i.packSize), packPrice: String(i.packPrice), notes: i.notes });
+    setForm({ unit: i.unit ?? "g", name: i.name, supplier: i.supplier, packSize: String(i.packSize), packPrice: String(i.packPrice), notes: i.notes });
     setError("");
     setEditId(i.id);
   }
@@ -72,7 +75,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
     setScanning(false);
     if (fileRef.current) fileRef.current.value = "";
     if (!res?.ok) return setError(data?.error || "Unable to read the image");
-    setForm((f) => ({ name: titleCase(data.name || f.name), supplier: data.supplier || f.supplier, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
+    setForm((f) => ({ ...f, name: titleCase(data.name || f.name), supplier: data.supplier || f.supplier, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
   }
 
   async function fromLink() {
@@ -83,7 +86,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
     const data = await res?.json().catch(() => null);
     setScanning(false);
     if (!res?.ok) return setError(data?.error || "Unable to read that link");
-    setForm((f) => ({ name: titleCase(data.name || f.name), supplier: data.supplier || f.supplier, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
+    setForm((f) => ({ ...f, name: titleCase(data.name || f.name), supplier: data.supplier || f.supplier, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
   }
 
   async function save(event: React.FormEvent) {
@@ -131,9 +134,16 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
               <div className="admin-ingredient-divider" role="separator" style={{ display: "block", height: 1, width: "100%", background: "rgba(239,205,170,.4)", margin: "6px 0 10px" }} />
               <label className="field"><span>Name</span><input placeholder="Unsalted Butter" maxLength={60} autoFocus value={form.name} onChange={(e) => set({ name: titleCase(e.target.value) })} /></label>
               <label className="field"><span>Supplier</span><input placeholder="ALDI" maxLength={80} value={form.supplier} onChange={(e) => set({ supplier: e.target.value })} /></label>
-              <label className="field"><span>Pack size (grams)</span><input placeholder="250" inputMode="decimal" value={form.packSize} onChange={(e) => set({ packSize: e.target.value })} /></label>
+              <div className="field">
+                <span id="ingredient-unit">Measure by</span>
+                <div style={{ display: "flex", gap: 8 }} role="group" aria-labelledby="ingredient-unit">
+                  <button type="button" className={`btn ${form.unit === "g" ? "btn-dark" : "btn-light"}`} aria-pressed={form.unit === "g"} onClick={() => set({ unit: "g" })}>Grams</button>
+                  <button type="button" className={`btn ${form.unit === "each" ? "btn-dark" : "btn-light"}`} aria-pressed={form.unit === "each"} onClick={() => set({ unit: "each" })}>Servings</button>
+                </div>
+              </div>
+              <label className="field"><span>{form.unit === "each" ? "Servings in pack (e.g. 12 eggs)" : "Pack size (grams)"}</span><input placeholder={form.unit === "each" ? "12" : "250"} inputMode="decimal" value={form.packSize} onChange={(e) => set({ packSize: e.target.value })} /></label>
               <label className="field"><span>Pack price ($)</span><input placeholder="3.99" inputMode="decimal" value={form.packPrice} onChange={(e) => set({ packPrice: e.target.value })} /></label>
-              {previewKg != null && form.packPrice !== "" && <p className="drop-step-label">Works out to {money(previewKg)} per kg.</p>}
+              {previewKg != null && form.packPrice !== "" && <p className="drop-step-label">Works out to {form.unit === "each" ? `${money(previewKg / 1000)} per serving` : `${money(previewKg)} per kg`}.</p>}
               <label className="field"><span>Notes</span><textarea className="gift-notes" placeholder="Optional" maxLength={200} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
               {error && <p className="field-error" role="alert">{error}</p>}
             </div>
@@ -148,19 +158,20 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
         </div>
       )}
       {error && !modalOpen ? <p>{error}</p> : !error && items === null && <CrumbLoader label="Loading ingredients" />}
-      {items && (
+      {items && <label className="field"><input type="search" placeholder="Search ingredients" aria-label="Search ingredients" value={query} onChange={(e) => setQuery(e.target.value)} /></label>}
+      {visible && (
         <table className="table admin-stack-table">
           <thead>
-            <tr><th>Ingredient</th><th>Supplier</th><th>Pack</th><th>Price</th><th>Cost per kg</th><th aria-label="Actions" /></tr>
+            <tr><th>Ingredient</th><th>Supplier</th><th>Pack</th><th>Price</th><th>Cost per kg / serving</th><th aria-label="Actions" /></tr>
           </thead>
           <tbody>
-            {items.length ? items.map((i) => (
+            {visible && visible.length ? visible.map((i) => (
               <tr key={i.id}>
                 <td data-label="Ingredient">{titleCase(i.name)}</td>
                 <td data-label="Supplier">{i.supplier || "—"}</td>
-                <td data-label="Pack">{i.packSize} g</td>
+                <td data-label="Pack">{i.unit === "each" ? `${i.packSize} servings` : `${i.packSize} g`}</td>
                 <td data-label="Price">{money(i.packPrice)}</td>
-                <td data-label="Cost per kg">{money(perKg(i) ?? 0)}</td>
+                <td data-label="Cost per kg / serving">{i.unit === "each" ? `${money((perKg(i) ?? 0) / 1000)} / serving` : `${money(perKg(i) ?? 0)} / kg`}</td>
                 <td className="admin-table-action">
                   <div className="admin-kebab">
                     <button aria-expanded={menuId === i.id} aria-haspopup="menu" aria-label="Ingredient actions" className="admin-kebab-trigger" type="button" onClick={() => setMenuId((current) => (current === i.id ? null : i.id))}>
@@ -180,7 +191,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
                 </td>
               </tr>
             )) : (
-              <tr><td colSpan={6}>No ingredients yet</td></tr>
+              <tr><td colSpan={6}>{query.trim() ? "No matching ingredients" : "No ingredients yet"}</td></tr>
             )}
           </tbody>
         </table>

@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import CrumbLoader from "./crumb-loader";
 import PremiumSelect from "./premium-select";
 
-type Ingredient = { ingredientId?: string; name: string; grams: number; costPerKg: number | null; batchGrams?: number };
+type Ingredient = { ingredientId?: string; name: string; unit?: "g" | "each"; grams: number; costPerKg: number | null; batchGrams?: number };
 type Recipe = { id: string; name: string; makes?: number; ingredients: Ingredient[] };
 type Row = { ingredientId: string; grams: string };
-type Option = { id: string; name: string; costPerKg: number | null };
+type Option = { id: string; name: string; unit?: "g" | "each"; costPerKg: number | null };
 
 const blank = (): Row => ({ ingredientId: "", grams: "" });
 const money = (n: number) => `$${n.toFixed(2)}`;
@@ -109,14 +109,14 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
               <label className="field"><span>Recipe name</span><input placeholder="Signature Crumbie dough" maxLength={80} autoFocus value={product} onChange={(e) => setProduct(e.target.value)} /></label>
               <label className="field"><span>Makes (quantity)</span><input inputMode="numeric" placeholder="24" value={makes} onChange={(e) => setMakes(e.target.value.replace(/\D/g, ""))} /></label>
               {options.length === 0 && <p className="drop-step-label">Add ingredients on the Ingredients page first.</p>}
-              <p className="drop-step-label">Enter the grams for the whole batch. Cost and weight per product are worked out by dividing by the quantity it makes.</p>
+              <p className="drop-step-label">Enter the amount for the whole batch (grams, or servings for ingredients measured that way). Cost and weight per product are worked out by dividing by the quantity it makes.</p>
               {rows.map((row, n) => (
                 <div className="admin-create-order-line drop-recipe-row" key={n}>
                   <div className="field">
                     <span id={`recipe-ing-${n}`}>Ingredient</span>
                     <PremiumSelect labelId={`recipe-ing-${n}`} placeholder="Select ingredient" value={row.ingredientId} options={options.map((o) => ({ value: o.id, label: o.name }))} onChange={(v) => update(n, { ingredientId: v })} />
                   </div>
-                  <label className="field"><span>Grams</span><input placeholder="25" inputMode="decimal" value={row.grams} onChange={(e) => update(n, { grams: e.target.value })} /></label>
+                  <label className="field"><span>{options.find((o) => o.id === row.ingredientId)?.unit === "each" ? "Servings" : "Grams"}</span><input placeholder="25" inputMode="decimal" value={row.grams} onChange={(e) => update(n, { grams: e.target.value })} /></label>
                   {rows.length > 1 && (
                     <button type="button" className="admin-text-button admin-create-order-remove" onClick={() => setRows(rows.filter((_, k) => k !== n))}>
                       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M6.75 10h6.5" /></svg>
@@ -154,7 +154,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
                 <tr key={r.id}>
                   <td data-label="Recipe">{r.name}{(r.makes ?? 1) > 1 && <span> · makes {r.makes}</span>}</td>
                   <td data-label="Ingredients">{r.ingredients.map((i) => i.name).join(", ")}</td>
-                  <td data-label="Weight per product">{Math.round(r.ingredients.reduce((t, i) => t + i.grams, 0) * 10) / 10} g</td>
+                  <td data-label="Weight per product">{Math.round(r.ingredients.reduce((t, i) => t + (i.unit === "each" ? 0 : i.grams), 0) * 10) / 10} g</td>
                   <td data-label="Cost per product">{cost == null ? "—" : money(cost)}</td>
                   <td className="admin-table-action">
                     <div className="admin-kebab">
