@@ -5,11 +5,11 @@ import { useRef, useState } from "react";
 import PremiumSelect from "./premium-select";
 import { formatAdminDate } from "@/lib/format-date";
 
-type Variant = { id: string; label: string; price: number };
+type Variant = { id: string; label: string; price: number; quantity?: number };
 type ProductOption = { id: string; name: string; variants: Variant[] };
 type DateOption = { id: string; date: string; window: string };
 type Suggestion = { placeId: string; text: string; street: string; suburb: string; postcode: string };
-type Line = { productId: string; variantId: string; quantity: string; pickupDateId: string; customDate: string; customWindow: string; customName: string; customPrice: string };
+type Line = { productId: string; variantId: string; quantity: string; pickupDateId: string; customDate: string; customWindow: string; customName: string; customPrice: string; boxSize: string; contents: Record<string, string> };
 const todayIso = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -27,7 +27,7 @@ const notPast = (item: DateOption) => {
 };
 const CUSTOM = "custom";
 
-const emptyLine = (): Line => ({ productId: "", variantId: "", quantity: "1", pickupDateId: "", customDate: "", customWindow: "", customName: "", customPrice: "" });
+const emptyLine = (): Line => ({ productId: "", variantId: "", quantity: "1", pickupDateId: "", customDate: "", customWindow: "", customName: "", customPrice: "", boxSize: "", contents: {} });
 const money = (value: number) => `$${value.toFixed(2).replace(/\.00$/, "")}`;
 const dateLabel = (item: DateOption) => `${formatAdminDate(item.date)} · ${item.window}`;
 
@@ -67,6 +67,8 @@ function initialFromOrder(order: AnyRec, pickupDates: DateOption[], deliveryDate
       base.productId = CUSTOM;
       base.customName = line.productName ?? "";
       base.customPrice = String(line.unitPrice ?? "");
+      base.boxSize = line.boxSize ? String(line.boxSize) : "";
+      base.contents = Object.fromEntries(((line.contents ?? []) as { name: string; quantity: number }[]).map((c) => [c.name, String(c.quantity)]));
     } else {
       base.productId = line.productId ?? "";
       base.variantId = line.variantId ?? "";
@@ -103,6 +105,7 @@ function initialFromOrder(order: AnyRec, pickupDates: DateOption[], deliveryDate
 
 export default function AdminCreateOrder({
   products,
+  archivedProducts = [],
   pickupDates,
   deliveryDates,
   order,
@@ -110,6 +113,7 @@ export default function AdminCreateOrder({
   onCreated,
 }: {
   products: ProductOption[];
+  archivedProducts?: ProductOption[];
   pickupDates: DateOption[];
   deliveryDates: DateOption[];
   order?: Record<string, unknown> | null;
@@ -191,6 +195,9 @@ export default function AdminCreateOrder({
     setPostcode("");
   }
 
+  const boxSizes = Array.from(new Set(products.flatMap((p) => p.variants.map((v) => v.quantity ?? Number(/\d+/.exec(v.label)?.[0] ?? 0))).filter((n) => n > 0))).sort((a, b) => a - b);
+  const contentsTotal = (line: Line) => Object.values(line.contents).reduce((sum, v) => sum + (Math.floor(Number(v)) || 0), 0);
+
   const patchLine = (index: number, patch: Partial<Line>) =>
     setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)));
 
@@ -208,6 +215,7 @@ export default function AdminCreateOrder({
     if (line.productId === CUSTOM) {
       if (!line.customName.trim()) invalid.add(`cname-${i}`);
       if (!(Number(line.customPrice) >= 0) || line.customPrice.trim() === "") invalid.add(`cprice-${i}`);
+      if (line.boxSize && contentsTotal(line) !== Number(line.boxSize)) invalid.add(`contents-${i}`);
     } else if (!line.variantId) invalid.add(`variant-${i}`);
     if (!(Number(line.quantity) >= 1)) invalid.add(`qty-${i}`);
   });
@@ -274,7 +282,7 @@ export default function AdminCreateOrder({
         lines: lines.map((line) => ({
           productId: line.productId === CUSTOM ? undefined : line.productId,
           variantId: line.productId === CUSTOM ? undefined : line.variantId,
-          customProduct: line.productId === CUSTOM ? { name: line.customName.trim(), price: Number(line.customPrice) } : undefined,
+          customProduct: line.productId === CUSTOM ? { name: line.customName.trim(), price: Number(line.customPrice), boxSize: line.boxSize ? Number(line.boxSize) : undefined, contents: line.boxSize ? Object.entries(line.contents).map(([name, q]) => ({ name, quantity: Math.floor(Number(q)) || 0 })).filter((c) => c.quantity > 0) : undefined } : undefined,
           quantity: Math.floor(Number(line.quantity)),
           pickupDateId: fulfilment === "pickup" && pickupDateId !== CUSTOM ? pickupDateId : undefined,
           customPickup: fulfilment === "pickup" && pickupDateId === CUSTOM ? { date: pickupCustomDate, window: pickupCustomWindow.trim() } : undefined,
@@ -509,6 +517,29 @@ export default function AdminCreateOrder({
                     <label htmlFor={`co-cname-${index}`}>Product name</label>
                     <input id={`co-cname-${index}`} value={line.customName} maxLength={120} onChange={(e) => patchLine(index, { customName: e.target.value })} autoComplete="off" />
                     {submitted && invalid.has(`cname-${index}`) && <p className="field-error" role="alert">Enter a product name</p>}
+                  </div>
+                )}
+                {line.productId === CUSTOM && (
+                  <div className="field admin-create-order-date">
+                    <label id={`co-box-${index}`}>Box size (optional)</label>
+                    <PremiumSelect
+                      labelId={`co-box-${index}`}
+                      value={line.boxSize}
+                      options={[{ value: "", label: "No box" }, ...boxSizes.map((n) => ({ value: String(n), label: `Box of ${n}` }))]}
+                      placeholder="No box"
+                      onChange={(value) => patchLine(index, { boxSize: value, contents: {} })}
+                    />
+                  </div>
+                )}
+                {line.productId === CUSTOM && line.boxSize && (
+                  <div className={fc(`contents-${index}`, "admin-create-order-date admin-box-contents")}>
+                    {[...products, ...archivedProducts].map((p) => (
+                      <div className="admin-box-contents-row" key={p.id}>
+                        <span>{p.name}{archivedProducts.some((a) => a.id === p.id) ? " (archived)" : ""}</span>
+                        <div className="field"><NumberInput id={`co-contents-${index}-${p.id}`} min={0} max={Number(line.boxSize)} value={line.contents[p.name] ?? "0"} onChange={(v) => patchLine(index, { contents: { ...line.contents, [p.name]: v } })} /></div>
+                      </div>
+                    ))}
+                    {submitted && invalid.has(`contents-${index}`) && <p className="field-error" role="alert">Choose exactly {line.boxSize} products</p>}
                   </div>
                 )}
                 {lines.length > 1 && (

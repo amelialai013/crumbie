@@ -4,6 +4,8 @@ import NewsletterAdmin from "./newsletter-admin";
 import SubscribersAdmin from "./subscribers-admin";
 import GiftCardsAdmin from "./gift-cards-admin";
 import DiscountsAdmin from "./discounts-admin";
+import RecipesAdmin from "./recipes-admin";
+import IngredientsAdmin from "./ingredients-admin";
 import DropsAdmin from "./drops-admin";
 import ReceiptsAdmin from "./receipts-admin";
 import AdminFinance, { FinanceSettings } from "./admin-finance";
@@ -85,6 +87,8 @@ type Order = {
     fulfilment?: "pickup" | "delivery" | "postage";
     giftPhysical?: boolean;
     status?: string;
+    boxSize?: number;
+    contents?: { name: string; quantity: number }[];
   }>;
 };
 const orderTotalLabel = (order: Order) => {
@@ -389,11 +393,13 @@ const adminTabs = [
   "subscribers",
   "gift cards",
   "discounts",
+  "recipes",
+  "ingredients",
   "settings",
 ];
 const adminNavGroups: { label: string; items: string[] }[] = [
   { label: "Sales", items: ["orders", "production", "receipts", "drops", "pickup schedule", "delivery schedule", "postage schedule", "enquiries"] },
-  { label: "Catalogue", items: ["products", "pickup windows", "delivery windows", "gift cards", "discounts"] },
+  { label: "Catalogue", items: ["products", "pickup windows", "delivery windows", "gift cards", "discounts", "recipes", "ingredients"] },
   { label: "Marketing", items: ["email templates", "newsletter", "subscribers"] },
   { label: "Site", items: ["page content", "settings"] },
 ];
@@ -2661,7 +2667,12 @@ export default function AdminDashboard() {
     price12: "",
     customQty: "",
     customPrice: "",
+    recipes: [] as { recipeId: string; quantity: string }[],
   });
+  const [recipeOptions, setRecipeOptions] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    fetch("/api/admin/recipes").then((res) => (res.ok ? res.json() : null)).then((data) => { if (data?.recipes) setRecipeOptions(data.recipes.map((r: { id: string; name: string }) => ({ id: r.id, name: r.name }))); }).catch(() => {});
+  }, []);
   const [productImages, setProductImages] = useState<string[]>([]);
   const [galleryImages, setGalleryImages] = useState<string[]>([]);
   const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
@@ -2737,6 +2748,8 @@ export default function AdminDashboard() {
   const [composingNewsletter, setComposingNewsletter] = useState(false);
   const [composingGift, setComposingGift] = useState(false);
   const [composingDiscount, setComposingDiscount] = useState(false);
+  const [composingRecipe, setComposingRecipe] = useState(false);
+  const [composingIngredient, setComposingIngredient] = useState(false);
   const [composingDrop, setComposingDrop] = useState(false);
 
   async function fetchProductsWithRetry() {
@@ -3686,6 +3699,9 @@ export default function AdminDashboard() {
       description: newProduct.description.trim(),
       ingredients: newProduct.ingredients.trim() || defaultProductIngredients,
       allergens: newProduct.allergens.trim() || defaultProductAllergens,
+      recipes: newProduct.recipes
+        .filter((r) => r.recipeId)
+        .map((r) => ({ recipeId: r.recipeId, name: recipeOptions.find((o) => o.id === r.recipeId)?.name ?? "", quantity: Math.max(1, Math.floor(Number(r.quantity)) || 1) })),
       images: productImages,
       imageMode: productImages.length > 0 ? "gallery" : undefined,
       galleryImages,
@@ -3744,6 +3760,7 @@ export default function AdminDashboard() {
       price12: "",
       customQty: "",
       customPrice: "",
+      recipes: [],
     });
     setEditingProductId(null);
     setProductImages([]);
@@ -3770,6 +3787,7 @@ export default function AdminDashboard() {
       price12: formatPriceInput(String(product.variants.find((variant) => variant.quantity === 12)?.price || "")),
       customQty: String(customVariant?.quantity ?? ""),
       customPrice: formatPriceInput(String(customVariant?.price || "")),
+      recipes: (product.recipes || []).map((r) => ({ recipeId: r.recipeId, quantity: String(r.quantity) })),
     };
     setEditingProductId(product.id);
     setProductFieldErrors({});
@@ -3794,7 +3812,7 @@ export default function AdminDashboard() {
   function startNewProduct() {
     setEditingProductId(null);
     setProductFieldErrors({});
-    setNewProduct({ name: "", description: "", ingredients: defaultProductIngredients, allergens: defaultProductAllergens, price1: "", price4: "", price6: "", price12: "", customQty: "", customPrice: "" });
+    setNewProduct({ name: "", description: "", ingredients: defaultProductIngredients, allergens: defaultProductAllergens, price1: "", price4: "", price6: "", price12: "", customQty: "", customPrice: "", recipes: [] });
     setProductImages([]);
     setGalleryImages([]);
     setGalleryFiles([]);
@@ -4640,6 +4658,7 @@ export default function AdminDashboard() {
         {(creatingOrder || editingOrder) && (
           <AdminCreateOrder
             products={managedProducts}
+            archivedProducts={archivedProducts}
             pickupDates={managedPickupDates}
             deliveryDates={managedDeliveryDates}
             order={editingOrder as unknown as Record<string, unknown> | null}
@@ -5104,7 +5123,7 @@ export default function AdminDashboard() {
                   htmlFor="product-modal-toggle"
                   onClick={startNewProduct}
                 >
-                  Add product
+                  Create product
                 </label>
               </>
             )}
@@ -5152,6 +5171,16 @@ export default function AdminDashboard() {
             {tab === "discounts" && (
               <button className="btn btn-dark admin-pickup-open" type="button" onClick={() => setComposingDiscount(true)}>
                 Create discount
+              </button>
+            )}
+            {tab === "recipes" && (
+              <button className="btn btn-dark admin-pickup-open" type="button" onClick={() => setComposingRecipe(true)}>
+                Create recipe
+              </button>
+            )}
+            {tab === "ingredients" && (
+              <button className="btn btn-dark admin-pickup-open" type="button" onClick={() => setComposingIngredient(true)}>
+                Create ingredient
               </button>
             )}
           </div>
@@ -5435,6 +5464,20 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
               const perBox = cookiesPerBox(line);
               const day = byDay.get(key) ?? new Map<string, Row>();
               const name = line.productName || "Unnamed item";
+              if (line.contents?.length) {
+                for (const item of line.contents) {
+                  const r = day.get(item.name) ?? { boxes: new Map<string, number>(), cookies: 0, unknown: false };
+                  const tag = `In custom box of ${line.boxSize}`;
+                  r.boxes.set(tag, (r.boxes.get(tag) ?? 0) + quantity * item.quantity);
+                  r.cookies += quantity * item.quantity;
+                  day.set(item.name, r);
+                }
+                byDay.set(key, day);
+                const ids = orderIds.get(key) ?? new Set<string>();
+                ids.add(order.id ?? `${index}-${order.createdAt}`);
+                orderIds.set(key, ids);
+                return;
+              }
               const row = day.get(name) ?? { boxes: new Map<string, number>(), cookies: 0, unknown: false };
               const label = line.variantLabel && line.variantLabel !== "Custom" ? line.variantLabel : "Custom";
               row.boxes.set(label, (row.boxes.get(label) ?? 0) + quantity);
@@ -5466,7 +5509,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                   <tr>
                     <th>Flavour</th>
                     <th>Boxes</th>
-                    <th className="admin-production-count">Cookies</th>
+                    <th className="admin-production-count">Products</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -5474,13 +5517,13 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                     <tr key={name}>
                       <td data-label="Flavour"><strong>{name}</strong></td>
                       <td data-label="Boxes">{Array.from(row.boxes.entries()).map(([label, count]) => `${count} × ${label}`).join(", ")}</td>
-                      <td data-label="Cookies" className="admin-production-count">{row.unknown ? `${row.cookies}+` : row.cookies}</td>
+                      <td data-label="Products" className="admin-production-count">{row.unknown ? `${row.cookies}+` : row.cookies}</td>
                     </tr>
                   ))}
                   <tr className="admin-production-total">
                     <td data-label="Flavour"><strong>Total</strong></td>
                     <td data-label="Boxes">{rows.reduce((sum, [, row]) => sum + Array.from(row.boxes.values()).reduce((a, b) => a + b, 0), 0)} boxes</td>
-                    <td data-label="Cookies" className="admin-production-count"><strong>{total}</strong></td>
+                    <td data-label="Products" className="admin-production-count"><strong>{total}</strong></td>
                   </tr>
                 </tbody>
               </table>
@@ -6141,7 +6184,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
           <>
             <form className="admin-modal admin-product-form" onSubmit={addProduct} noValidate>
               <div className="admin-modal-header">
-                <h2>{editingProductId ? "Edit product" : "Add product"}</h2>
+                <h2>{editingProductId ? "Edit product" : "Create product"}</h2>
                 <label
                   className="btn btn-light admin-product-close"
                   htmlFor="product-modal-toggle"
@@ -6425,6 +6468,31 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                   {productFieldErrors.allergens && (
                     <p className="field-error" role="alert">{productFieldErrors.allergens}</p>
                   )}
+                </div>
+                <div className="admin-product-recipes">
+                                    {newProduct.recipes.map((row, n) => (
+                    <div className="admin-create-order-line drop-recipe-row" key={n}>
+                      <div className="field">
+                        <span id={`product-recipe-${n}`}>Link recipe</span>
+                        <PremiumSelect
+                          labelId={`product-recipe-${n}`}
+                          placeholder="Select recipe"
+                          value={row.recipeId}
+                          options={recipeOptions.map((o) => ({ value: o.id, label: o.name }))}
+                          onChange={(value) => setNewProduct({ ...newProduct, recipes: newProduct.recipes.map((r, k) => (k === n ? { ...r, recipeId: value } : r)) })}
+                        />
+                      </div>
+                      <label className="field"><span>Quantity</span><input inputMode="numeric" placeholder="1" value={row.quantity} onChange={(event) => setNewProduct({ ...newProduct, recipes: newProduct.recipes.map((r, k) => (k === n ? { ...r, quantity: event.target.value.replace(/\D/g, "") } : r)) })} /></label>
+                      <button type="button" className="admin-text-button admin-create-order-remove" onClick={() => setNewProduct({ ...newProduct, recipes: newProduct.recipes.filter((_, k) => k !== n) })}>
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M6.75 10h6.5" /></svg>
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                  <button type="button" className="admin-text-button admin-create-order-add" onClick={() => setNewProduct({ ...newProduct, recipes: [...newProduct.recipes, { recipeId: "", quantity: "1" }] })}>
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M10 6.75v6.5M6.75 10h6.5" /></svg>
+                    {newProduct.recipes.length ? "Add another recipe" : "Link recipe"}
+                  </button>
                 </div>
                 <fieldset className="admin-image-generator">
                   <legend>Product imagery</legend>
@@ -7281,6 +7349,8 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
         {tab === "gift cards" && <GiftCardsAdmin open={composingGift} onClose={() => setComposingGift(false)} />}
         {tab === "drops" && <DropsAdmin open={composingDrop} onClose={() => setComposingDrop(false)} />}
         {tab === "discounts" && <DiscountsAdmin open={composingDiscount} onClose={() => setComposingDiscount(false)} />}
+        {tab === "recipes" && <RecipesAdmin open={composingRecipe} onClose={() => setComposingRecipe(false)} />}
+        {tab === "ingredients" && <IngredientsAdmin open={composingIngredient} onClose={() => setComposingIngredient(false)} />}
         {tab === "settings" && config && (
           <div className="admin-config-grid">
             {Object.entries(config).sort(([a], [b]) => (configLabels[a as keyof Config] || a).localeCompare(configLabels[b as keyof Config] || b)).map(([name, ready]) => (

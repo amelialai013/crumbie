@@ -18,7 +18,7 @@ const schema = z.object({
 			z.object({
 				productId: z.string().min(1).optional(),
 				variantId: z.string().min(1).optional(),
-				customProduct: z.object({ name: z.string().trim().min(1).max(120), price: z.number().min(0).max(10000) }).optional(),
+				customProduct: z.object({ name: z.string().trim().min(1).max(120), price: z.number().min(0).max(10000), boxSize: z.number().int().min(1).max(100).optional(), contents: z.array(z.object({ name: z.string().trim().min(1).max(120), quantity: z.number().int().min(1).max(100) })).max(40).optional() }).optional(),
 				quantity: z.number().int().min(1).max(100),
 				pickupDateId: z.string().optional(),
 				customPickup: slotSchema.optional(),
@@ -74,11 +74,16 @@ export async function POST(req: Request) {
 	const giftLines = stripeOrder ? allOldLines.filter((line) => line.fulfilment === "gift") : [];
 	const oldLines = stripeOrder ? allOldLines.filter((line) => line.fulfilment !== "gift") : allOldLines;
 
+	for (const line of input.lines) {
+		const box = line.customProduct;
+		if (box?.boxSize && (box.contents ?? []).reduce((t, c) => t + c.quantity, 0) !== box.boxSize) return NextResponse.json({ error: `A custom box of ${box.boxSize} needs exactly ${box.boxSize} products` }, { status: 400 });
+	}
+
 	const lines = [];
 	for (const [lineIndex, line] of input.lines.entries()) {
 		const product = line.customProduct ? { id: "custom", name: line.customProduct.name } : products.find((item) => item.id === line.productId);
 		const variant = line.customProduct
-			? { id: "custom", label: "Custom", price: line.customProduct.price }
+			? { id: "custom", label: line.customProduct.boxSize ? `Custom box of ${line.customProduct.boxSize}` : "Custom", price: line.customProduct.price }
 			: products.find((item) => item.id === line.productId)?.variants.find((item) => item.id === line.variantId);
 		if (!product || !variant) return NextResponse.json({ error: "One of the products is no longer available" }, { status: 400 });
 		const base = {
@@ -90,6 +95,7 @@ export async function POST(req: Request) {
 			quantity: line.quantity,
 			status: typeof oldLines[lineIndex]?.status === "string" ? (oldLines[lineIndex].status as string) : "paid",
 			readyNotifiedAt: oldLines[lineIndex]?.readyNotifiedAt ?? null,
+			...(line.customProduct?.boxSize ? { boxSize: line.customProduct.boxSize, contents: line.customProduct.contents ?? [] } : {}),
 		};
 		if (input.fulfilment === "delivery") {
 			lines.push({ ...base, fulfilment: "delivery" as const, deliverySlot });

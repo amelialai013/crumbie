@@ -6,8 +6,10 @@ import { formatAdminDate } from "@/lib/format-date";
 
 type OrderOpt = { id: string; date: string; who: string; description?: string; amount: number };
 type ReceiptOpt = { id: string; date: string; supplier: string; description?: string; amount: number };
-type Drop = { id: string; name: string; orderIds: string[]; receiptIds: string[]; revenue: number; costs: number; profit: number };
+type Insights = { cookies: number; byFlavour: { name: string; count: number }[]; spend: { category: string; amount: number }[]; costPerCookie: number | null; avgPrice: number | null; ingredients: { name: string; kg: number; cost: number | null }[]; missingRecipes: string[] };
+type Drop = { id: string; name: string; orderIds: string[]; receiptIds: string[]; revenue: number; costs: number; profit: number; insights: Insights };
 type Data = { drops: Drop[]; orders: OrderOpt[]; receipts: ReceiptOpt[] };
+const SPEND_SHADES = ["#efcdaa", "#c9a77f", "#a58762", "#7d664b", "#5a4a37"];
 
 const money = (n: number) => `${n < 0 ? "−" : ""}$${Math.abs(n).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -83,6 +85,7 @@ export default function DropsAdmin({ open, onClose }: { open: boolean; onClose: 
   const [error, setError] = useState("");
   const [menuId, setMenuId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
+  const [viewId, setViewId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState("");
   const [orderIds, setOrderIds] = useState<Set<string>>(new Set());
@@ -225,7 +228,105 @@ export default function DropsAdmin({ open, onClose }: { open: boolean; onClose: 
         </div>
       )}
       {error && !modalOpen ? <p>{error}</p> : !error && !data && <CrumbLoader label="Loading sales events" />}
-      {data && (
+      {data && viewId && data.drops.find((d) => d.id === viewId) && (() => {
+        const d = data.drops.find((x) => x.id === viewId)!;
+        const i = d.insights;
+        const sold = d.orderIds.map((id) => data.orders.find((o) => o.id === id)).filter((o): o is OrderOpt => !!o).sort((a, b) => b.date.localeCompare(a.date));
+        const spent = d.receiptIds.map((id) => data.receipts.find((r) => r.id === id)).filter((r): r is ReceiptOpt => !!r).sort((a, b) => b.date.localeCompare(a.date));
+        return (
+          <div className="admin-drop-detail">
+            <div className="admin-template-editor-heading">
+              <button className="text-button" type="button" onClick={() => setViewId(null)}><svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="m10 3-5 5 5 5" /></svg>Back to sales events</button>
+              <h2>{d.name}</h2>
+            </div>
+            <div className="drop-insights">
+              <section className="drop-insight-panel">
+                <div className="drop-insight-label">Products sold</div>
+                {i.cookies ? (
+                  <>
+                    <div className="drop-insight-big">{i.cookies.toLocaleString("en-AU")} <span>products</span></div>
+                    {i.byFlavour.map((f) => (
+                      <div className="drop-meter" key={f.name}>
+                        <div><span>{f.name}</span><span>{f.count.toLocaleString("en-AU")} · {Math.round((f.count / i.cookies) * 100)}%</span></div>
+                        <div className="drop-meter-track"><i style={{ width: `${(f.count / i.cookies) * 100}%` }} /></div>
+                      </div>
+                    ))}
+                    <p className="drop-insight-note">Counted from box sizes on website orders. Square sales have no item detail, so they are not included.</p>
+                  </>
+                ) : <p className="drop-insight-note">No website order items tagged yet.</p>}
+              </section>
+              <section className="drop-insight-panel drop-insight-split">
+                <div>
+                  <div className="drop-insight-label">Cost per product</div>
+                  {i.costPerCookie != null ? (
+                    <>
+                      <div className="drop-insight-big">{money(i.costPerCookie)}</div>
+                      <p className="drop-insight-note">{money(d.costs)} across {i.cookies.toLocaleString("en-AU")} products</p>
+                      {i.avgPrice != null && (
+                        <>
+                          <div className="drop-meter"><div><span>Sold for (average)</span><span>{money(i.avgPrice)}</span></div><div className="drop-meter-track"><i style={{ width: "100%" }} /></div></div>
+                          <div className="drop-meter"><div><span>Cost to make</span><span>{money(i.costPerCookie)}</span></div><div className="drop-meter-track"><i style={{ width: `${Math.min(100, (i.costPerCookie / i.avgPrice) * 100)}%` }} /></div></div>
+                        </>
+                      )}
+                    </>
+                  ) : <p className="drop-insight-note">Needs website order items to work out a per-product cost.</p>}
+                </div>
+                <div>
+                  <div className="drop-insight-label">Spend by category</div>
+                  {i.spend.length ? (
+                    <>
+                      <div className="drop-stack">{i.spend.map((c, n) => <i key={c.category} style={{ width: `${(c.amount / d.costs) * 100}%`, background: SPEND_SHADES[Math.min(n, SPEND_SHADES.length - 1)] }} title={c.category} />)}</div>
+                      <ul className="drop-spend">{i.spend.map((c, n) => <li key={c.category}><span><b style={{ background: SPEND_SHADES[Math.min(n, SPEND_SHADES.length - 1)] }} />{c.category}</span><span>{money(c.amount)}</span></li>)}</ul>
+                    </>
+                  ) : <p className="drop-insight-note">No receipts tagged yet.</p>}
+                </div>
+              </section>
+              <section className="drop-insight-panel">
+                <div className="drop-insight-head">
+                  <div className="drop-insight-label">Ingredients used</div>
+                </div>
+                {i.ingredients.length ? (
+                  <table className="table admin-stack-table drop-detail-table drop-t-ingredients">
+                    <thead><tr><th>Ingredient</th><th>Quantity</th><th>Est. cost</th></tr></thead>
+                    <tbody>{i.ingredients.map((g) => <tr key={g.name}><td data-label="Ingredient">{g.name}</td><td data-label="Quantity">{g.kg.toLocaleString("en-AU")} kg</td><td data-label="Est. cost">{g.cost == null ? "—" : money(g.cost)}</td></tr>)}</tbody>
+                  </table>
+                ) : <p className="drop-insight-note">{i.cookies ? "Add recipes under Catalogue → Recipes to see what this event used." : "No cookies sold yet."}</p>}
+                {i.missingRecipes.length > 0 && i.ingredients.length > 0 && <p className="drop-insight-note">No recipe yet for {i.missingRecipes.join(", ")}, so those cookies are not counted here.</p>}
+              </section>
+            </div>
+            <h3 className="drop-detail-title" style={{ marginTop: 0 }}>Summary</h3>
+            <table className="table admin-stack-table drop-detail-table drop-t-summary">
+              <thead><tr><th>Category</th><th>Count</th><th>Amount</th></tr></thead>
+              <tbody>
+                <tr><td data-label="Category">Revenue</td><td data-label="Count">{sold.length}</td><td data-label="Amount">{money(d.revenue)}</td></tr>
+                <tr><td data-label="Category">Costs</td><td data-label="Count">{spent.length}</td><td data-label="Amount">{money(d.costs)}</td></tr>
+                <tr><td data-label="Category">{d.profit < 0 ? "Loss" : "Profit"}</td><td data-label="Count" /><td data-label="Amount" className={d.profit < 0 ? "drop-loss" : "drop-profit"}>{d.profit < 0 ? "−" : "+"}{money(Math.abs(d.profit))}</td></tr>
+              </tbody>
+            </table>
+            {sold.length > 0 && (<>
+            <h3 className="drop-detail-title">Sales</h3>
+            <table className="table admin-stack-table drop-detail-table drop-t-list">
+              <thead><tr><th>Date</th><th>Customer / source</th><th>Items</th><th>Amount</th></tr></thead>
+              <tbody>
+                {sold.map((o) => (
+                  <tr key={o.id}><td data-label="Date">{o.date}</td><td data-label="Customer / source">{o.who || "—"}</td><td data-label="Items">{o.description || "—"}</td><td data-label="Amount">{money(o.amount)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+            </>)}
+            <h3 className="drop-detail-title">Receipts</h3>
+            <table className="table admin-stack-table drop-detail-table drop-t-list">
+              <thead><tr><th>Date</th><th>Supplier</th><th>Description</th><th>Amount</th></tr></thead>
+              <tbody>
+                {spent.length ? spent.map((r) => (
+                  <tr key={r.id}><td data-label="Date">{r.date}</td><td data-label="Supplier">{r.supplier || "Receipt"}</td><td data-label="Description">{r.description || "—"}</td><td data-label="Amount">{money(r.amount)}</td></tr>
+                )) : <tr><td colSpan={4}>No receipts tagged</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        );
+      })()}
+      {data && !(viewId && data.drops.some((d) => d.id === viewId)) && (
         <table className="table admin-stack-table">
           <thead>
             <tr><th>Sales event</th><th>Revenue</th><th>Costs</th><th>Result</th><th aria-label="Actions" /></tr>
@@ -233,7 +334,7 @@ export default function DropsAdmin({ open, onClose }: { open: boolean; onClose: 
           <tbody>
             {data.drops.length ? data.drops.map((d) => (
               <tr key={d.id}>
-                <td data-label="Sales event">{d.name}</td>
+                <td data-label="Sales event"><button className="text-button drop-name-link" type="button" onClick={() => setViewId(d.id)}>{d.name}</button></td>
                 <td data-label="Revenue">{money(d.revenue)} <span className="drop-count">({d.orderIds.length})</span></td>
                 <td data-label="Costs">{money(d.costs)} <span className="drop-count">({d.receiptIds.length})</span></td>
                 <td data-label="Result" className={d.profit < 0 ? "drop-loss" : "drop-profit"}>{d.profit < 0 ? "−" : "+"}{money(Math.abs(d.profit))}</td>
@@ -248,6 +349,7 @@ export default function DropsAdmin({ open, onClose }: { open: boolean; onClose: 
                     </button>
                     {menuId === d.id && (
                       <div className="admin-kebab-menu" role="menu">
+                        <button role="menuitem" type="button" onClick={() => { setMenuId(null); setViewId(d.id); }}>View</button>
                         <button role="menuitem" type="button" onClick={() => startEdit(d)}>Edit</button>
                         <button className="is-danger" role="menuitem" type="button" onClick={() => void remove(d)}>Delete</button>
                       </div>

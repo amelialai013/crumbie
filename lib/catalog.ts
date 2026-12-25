@@ -1,5 +1,5 @@
 export type PickupDate = { id: string; date: string; window: string; soldOut?: boolean; closesAt?: string };
-export type Product = { id:string; slug:string; name:string; description:string; ingredients:string; allergens:string; images:string[]; galleryImages?:string[]; imageMode?: "gallery"; heroMode?: "carousel" | "dimensions"; heroWeight?: string; hideGallery?: boolean; heroImages?: string[]; cardImage?: string; variants:{id:string;label:string;quantity:number;price:number}[]; soldOut?:boolean; soldOutDates?:string[]; archived?:boolean };
+export type Product = { id:string; slug:string; name:string; description:string; ingredients:string; allergens:string; images:string[]; galleryImages?:string[]; imageMode?: "gallery"; heroMode?: "carousel" | "dimensions"; heroWeight?: string; hideGallery?: boolean; heroImages?: string[]; cardImage?: string; variants:{id:string;label:string;quantity:number;price:number}[]; soldOut?:boolean; soldOutDates?:string[]; archived?:boolean; recipes?:{recipeId:string;name:string;quantity:number}[] };
 export function productSlugFromName(name: string) {
   return name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }

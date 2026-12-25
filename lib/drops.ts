@@ -1,15 +1,36 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { deleteRecord, getRecord, listRecords, saveRecord, setRecord } from "@/lib/store";
+import { getProducts } from "@/lib/catalog-store";
 import { squareConfigured, squareSales, type Receipt } from "@/lib/finance";
 
+export type Ingredient = { ingredientId?: string; name: string; grams: number; costPerKg: number | null; batchGrams?: number };
+export type Stock = { id: string; name: string; supplier: string; packSize: number; packPrice: number; notes: string };
+export const stockCostPerKg = (s: Pick<Stock, "packSize" | "packPrice">) => (s.packSize > 0 ? Math.round((s.packPrice / s.packSize) * 1000 * 100) / 100 : null);
+export type Recipe = { id: string; name: string; makes?: number; ingredients: Ingredient[] };
+export type Insights = {
+	cookies: number;
+	byFlavour: { name: string; count: number }[];
+	spend: { category: string; amount: number }[];
+	costPerCookie: number | null;
+	avgPrice: number | null;
+	ingredients: { name: string; kg: number; cost: number | null }[];
+	missingRecipes: string[];
+};
 export type Drop = { id: string; name: string; orderIds: string[]; receiptIds: string[]; createdAt: string };
-type OrderRow = { id?: string; createdAt?: string; paidAt?: string | null; amountTotal?: number | null; customer?: { name?: string }; manual?: boolean; lines?: { productName?: string; variantLabel?: string; quantity?: number }[]; card?: unknown };
+type OrderRow = { id?: string; createdAt?: string; paidAt?: string | null; amountTotal?: number | null; customer?: { name?: string }; manual?: boolean; lines?: { productName?: string; variantLabel?: string; quantity?: number; contents?: { name: string; quantity: number }[] }[]; card?: unknown };
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
 export async function dropData() {
-	const [drops, orders, receipts] = await Promise.all([listRecords<Drop>("drop"), listRecords<OrderRow>("order"), listRecords<Receipt>("receipt")]);
+	const [drops, orders, receipts, recipes, products] = await Promise.all([listRecords<Drop>("drop"), listRecords<OrderRow>("order"), listRecords<Receipt>("receipt"), listRecipes(), getProducts({ includeArchived: true }).catch(() => [])]);
+	const orderById = new Map(orders.filter((o) => o.id).map((o) => [o.id as string, o]));
+	const receiptById = new Map(receipts.map((r) => [r.id, r]));
+	const recipeByName = new Map(recipes.map((r) => [r.name.toLowerCase(), r]));
+	const cookiesIn = (name: string, label: string, boxes: number) => {
+		const variant = products.find((p) => p.name.toLowerCase() === name.toLowerCase())?.variants.find((v) => v.label === label);
+		return boxes * (variant?.quantity ?? Number(label.match(/\d+/)?.[0] ?? 1));
+	};
 	const squareOptions = squareConfigured()
 		? await squareSales(new Date(Date.now() - 400 * 864e5).toISOString())
 				.then((sales) => {
@@ -39,7 +60,46 @@ export async function dropData() {
 		.map((d) => {
 			const revenue = round(d.orderIds.reduce((s, id) => s + (orderMap.get(id)?.amount ?? 0), 0));
 			const costs = round(d.receiptIds.reduce((s, id) => s + (receiptMap.get(id)?.amount ?? 0), 0));
-			return { ...d, revenue, costs, profit: round(revenue - costs) };
+			const flavours = new Map<string, number>();
+			let itemRevenue = 0;
+			for (const id of d.orderIds) {
+				const o = orderById.get(id);
+				if (!o) continue;
+				const lines = o.lines ?? [];
+				if (lines.length) itemRevenue += orderMap.get(id)?.amount ?? 0;
+				for (const l of lines) {
+					if (l.contents?.length) {
+						for (const c of l.contents) flavours.set(c.name, (flavours.get(c.name) ?? 0) + c.quantity * (l.quantity ?? 1));
+						continue;
+					}
+					const n = l.productName ?? "Products";
+					flavours.set(n, (flavours.get(n) ?? 0) + cookiesIn(n, l.variantLabel ?? "", l.quantity ?? 1));
+				}
+			}
+			const byFlavour = [...flavours].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+			const cookies = byFlavour.reduce((t, f) => t + f.count, 0);
+			const spendMap = new Map<string, number>();
+			for (const id of d.receiptIds) {
+				const r = receiptById.get(id);
+				if (r?.total != null) spendMap.set(r.category || "Other", (spendMap.get(r.category || "Other") ?? 0) + r.total);
+			}
+			const spend = [...spendMap].map(([category, amount]) => ({ category, amount: round(amount) })).sort((a, b) => b.amount - a.amount);
+			const totals = new Map<string, { name: string; kg: number; cost: number | null }>();
+			const missingRecipes: string[] = [];
+			for (const f of byFlavour) {
+				const recipe = recipeByName.get(f.name.toLowerCase());
+				if (!recipe?.ingredients.length) { missingRecipes.push(f.name); continue; }
+				for (const ing of recipe.ingredients) {
+					const kg = (ing.grams * f.count) / 1000;
+					const cur = totals.get(ing.name.toLowerCase()) ?? { name: ing.name, kg: 0, cost: null };
+					cur.kg += kg;
+					if (ing.costPerKg != null) cur.cost = (cur.cost ?? 0) + kg * ing.costPerKg;
+					totals.set(ing.name.toLowerCase(), cur);
+				}
+			}
+			const ingredients = [...totals.values()].map((i) => ({ name: i.name, kg: Math.round(i.kg * 100) / 100, cost: i.cost == null ? null : round(i.cost) })).sort((a, b) => b.kg - a.kg);
+			const insights: Insights = { cookies, byFlavour, spend, costPerCookie: cookies ? round(costs / cookies) : null, avgPrice: cookies && itemRevenue ? round(itemRevenue / cookies) : null, ingredients, missingRecipes };
+			return { ...d, revenue, costs, profit: round(revenue - costs), insights };
 		});
 	return { drops: rows, orders: orderOptions, receipts: receiptOptions };
 }
@@ -66,3 +126,35 @@ export async function updateDrop(id: string, patch: Partial<Pick<Drop, "name" | 
 }
 
 export const removeDrop = (id: string) => deleteRecord("drop", id);
+
+export async function saveRecipe(name: string, ingredients: Ingredient[], makes = 1, existingId?: string) {
+	const id = existingId || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || randomUUID();
+	await saveRecord("recipe", { id, name, makes, ingredients } satisfies Recipe);
+}
+
+export const listStock = () => listRecords<Stock>("ingredient");
+
+export async function listRecipes() {
+	const [recipes, stock] = await Promise.all([listRecords<Recipe>("recipe"), listStock()]);
+	const byId = new Map(stock.map((i) => [i.id, i]));
+	return recipes.map((r) => {
+		const makes = r.makes && r.makes > 0 ? r.makes : 1;
+		return {
+			...r,
+			makes,
+			ingredients: r.ingredients.map((i) => {
+				const live = i.ingredientId ? byId.get(i.ingredientId) : undefined;
+				const merged = live ? { ...i, name: live.name, costPerKg: stockCostPerKg(live) } : i;
+				return { ...merged, batchGrams: i.grams, grams: i.grams / makes };
+			}),
+		};
+	});
+}
+export const removeRecipe = (id: string) => deleteRecord("recipe", id);
+
+export async function saveStock(item: Omit<Stock, "id"> & { id?: string }) {
+	const record: Stock = { ...item, id: item.id || randomUUID() };
+	await saveRecord("ingredient", record);
+	return record;
+}
+export const removeStock = (id: string) => deleteRecord("ingredient", id);

@@ -1,0 +1,172 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import CrumbLoader from "./crumb-loader";
+
+type Stock = { id: string; name: string; supplier: string; packSize: number; packPrice: number; notes: string };
+type Form = { name: string; supplier: string; packSize: string; packPrice: string; notes: string };
+
+const empty: Form = { name: "", supplier: "", packSize: "", packPrice: "", notes: "" };
+const money = (n: number) => `$${n.toFixed(2)}`;
+const perKg = (s: Pick<Stock, "packSize" | "packPrice">) => (s.packSize > 0 ? (s.packPrice / s.packSize) * 1000 : null);
+
+export default function IngredientsAdmin({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [items, setItems] = useState<Stock[] | null>(null);
+  const [error, setError] = useState("");
+  const [form, setForm] = useState<Form>(empty);
+  const [saving, setSaving] = useState(false);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const modalOpen = open || !!editId;
+
+  useEffect(() => {
+    fetch("/api/admin/ingredients")
+      .then(async (res) => {
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(data?.error || "Unable to load ingredients");
+        setItems(data.ingredients);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : "Unable to load ingredients"));
+  }, []);
+
+  useEffect(() => {
+    const close = (event: MouseEvent) => {
+      if (!(event.target as Element).closest?.(".admin-kebab")) setMenuId(null);
+    };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, []);
+
+  function cancel() {
+    setForm(empty);
+    setError("");
+    setEditId(null);
+    onClose();
+  }
+
+  function startEdit(i: Stock) {
+    setMenuId(null);
+    setForm({ name: i.name, supplier: i.supplier, packSize: String(i.packSize), packPrice: String(i.packPrice), notes: i.notes });
+    setError("");
+    setEditId(i.id);
+  }
+
+  async function send(method: string, body: object) {
+    const res = await fetch("/api/admin/ingredients", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    return { ok: !!res?.ok, data: await res?.json().catch(() => null) };
+  }
+
+  async function scan(file: File | undefined | null) {
+    if (!file || scanning) return;
+    setScanning(true);
+    setError("");
+    const body = new FormData();
+    body.set("image", file);
+    const res = await fetch("/api/admin/ingredients/scan", { method: "POST", body }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    setScanning(false);
+    if (fileRef.current) fileRef.current.value = "";
+    if (!res?.ok) return setError(data?.error || "Unable to read the image");
+    setForm((f) => ({ name: data.name || f.name, supplier: data.supplier || f.supplier, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
+  }
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    const { ok, data } = await send("PUT", { id: editId ?? undefined, ...form });
+    setSaving(false);
+    if (!ok) return setError(data?.error || "Unable to save ingredient");
+    setItems(data.ingredients);
+    cancel();
+  }
+
+  async function remove(i: Stock) {
+    setMenuId(null);
+    if (!window.confirm(`Delete ${i.name}? Recipes keep their last known cost for it.`)) return;
+    const { ok, data } = await send("DELETE", { id: i.id });
+    if (!ok) return setError(data?.error || "Unable to delete ingredient");
+    setItems(data.ingredients);
+  }
+
+  const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
+  const previewKg = perKg({ packSize: Number(form.packSize), packPrice: Number(form.packPrice) });
+
+  return (
+    <div className="admin-subscribers admin-ingredients">
+      {modalOpen && (
+        <div className="admin-confirm-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) cancel(); }}>
+          <form className="admin-newsletter-modal admin-gift-modal" role="dialog" aria-modal="true" aria-label={editId ? "Edit ingredient" : "Create ingredient"} onSubmit={save} onPaste={(e) => { const img = Array.from(e.clipboardData.files).find((f) => f.type.startsWith("image/")); if (img) { e.preventDefault(); void scan(img); } }}>
+            <div className="admin-modal-header">
+              <h2>{editId ? "Edit ingredient" : "Create ingredient"}</h2>
+              <button className="btn btn-light admin-product-close" type="button" aria-label="Close modal" title="Close" disabled={saving} onClick={() => cancel()}>
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" /></svg>
+              </button>
+            </div>
+            <div className="admin-modal-body">
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void scan(e.target.files?.[0])} />
+              <button type="button" className="btn btn-light admin-ingredient-scan" disabled={scanning || saving} onClick={() => fileRef.current?.click()}>
+                {scanning ? "Reading image…" : "Upload screenshot"}
+              </button>
+              <div className="admin-ingredient-divider" role="separator" style={{ display: "block", height: 1, width: "100%", background: "rgba(239,205,170,.4)", margin: "6px 0 10px" }} />
+              <label className="field"><span>Name</span><input placeholder="Unsalted butter" maxLength={60} autoFocus value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
+              <label className="field"><span>Supplier</span><input placeholder="ALDI" maxLength={80} value={form.supplier} onChange={(e) => set({ supplier: e.target.value })} /></label>
+              <label className="field"><span>Pack size (grams)</span><input placeholder="250" inputMode="decimal" value={form.packSize} onChange={(e) => set({ packSize: e.target.value })} /></label>
+              <label className="field"><span>Pack price ($)</span><input placeholder="3.99" inputMode="decimal" value={form.packPrice} onChange={(e) => set({ packPrice: e.target.value })} /></label>
+              {previewKg != null && form.packPrice !== "" && <p className="drop-step-label">Works out to {money(previewKg)} per kg.</p>}
+              <label className="field"><span>Notes</span><textarea className="gift-notes" placeholder="Optional" maxLength={200} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
+              {error && <p className="field-error" role="alert">{error}</p>}
+            </div>
+            <div className="admin-newsletter-modal-actions">
+              <button className="btn btn-light" type="button" disabled={saving} onClick={() => cancel()}>Cancel</button>
+              <button className={`btn btn-dark${saving ? " btn-loading" : ""}`} disabled={saving}>
+                {saving && <span className="btn-spinner" aria-hidden="true" />}
+                {editId ? "Save changes" : "Create ingredient"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {error && !modalOpen ? <p>{error}</p> : !error && items === null && <CrumbLoader label="Loading ingredients" />}
+      {items && (
+        <table className="table admin-stack-table">
+          <thead>
+            <tr><th>Ingredient</th><th>Supplier</th><th>Pack</th><th>Price</th><th>Cost per kg</th><th aria-label="Actions" /></tr>
+          </thead>
+          <tbody>
+            {items.length ? items.map((i) => (
+              <tr key={i.id}>
+                <td data-label="Ingredient">{i.name}</td>
+                <td data-label="Supplier">{i.supplier || "—"}</td>
+                <td data-label="Pack">{i.packSize} g</td>
+                <td data-label="Price">{money(i.packPrice)}</td>
+                <td data-label="Cost per kg">{money(perKg(i) ?? 0)}</td>
+                <td className="admin-table-action">
+                  <div className="admin-kebab">
+                    <button aria-expanded={menuId === i.id} aria-haspopup="menu" aria-label="Ingredient actions" className="admin-kebab-trigger" type="button" onClick={() => setMenuId((current) => (current === i.id ? null : i.id))}>
+                      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18">
+                        <circle cx="12" cy="5" r="1.8" fill="currentColor" />
+                        <circle cx="12" cy="12" r="1.8" fill="currentColor" />
+                        <circle cx="12" cy="19" r="1.8" fill="currentColor" />
+                      </svg>
+                    </button>
+                    {menuId === i.id && (
+                      <div className="admin-kebab-menu" role="menu">
+                        <button role="menuitem" type="button" onClick={() => startEdit(i)}>Edit</button>
+                        <button className="is-danger" role="menuitem" type="button" onClick={() => void remove(i)}>Delete</button>
+                      </div>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            )) : (
+              <tr><td colSpan={6}>No ingredients yet</td></tr>
+            )}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
