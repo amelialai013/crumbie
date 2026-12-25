@@ -13,9 +13,13 @@ async function pageText(link: string) {
 	if (!/^https?:$/.test(url.protocol)) throw new Error("Enter a valid link");
 	const addresses = isIP(url.hostname) ? [{ address: url.hostname }] : await lookup(url.hostname, { all: true }).catch(() => []);
 	if (!addresses.length || addresses.some((a) => isPrivate(a.address))) throw new Error("That link can't be reached");
-	const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; CrumbieBot/1.0)", Accept: "text/html" }, redirect: "error", signal: AbortSignal.timeout(15000) }).catch(() => null);
-	if (!res?.ok) throw new Error("Couldn't open that link");
-	const html = (await res.text()).slice(0, 1_500_000);
+	const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", Accept: "text/html" }, redirect: "error", signal: AbortSignal.timeout(15000) }).catch(() => null);
+	const html = res?.ok ? (await res.text()).slice(0, 1_500_000) : "";
+	if (!html || /Pardon Our Interruption|Access Denied|Just a moment/i.test(html.slice(0, 6000))) {
+		const slug = decodeURIComponent(url.pathname.split("/").filter(Boolean).pop() ?? "").replace(/[-_]+/g, " ");
+		if (!slug) throw new Error("Couldn't open that link");
+		return `URL: ${url.href}\nThe shop blocked automated access, so only the link is available. Read the product from the link text: "${slug}" on ${url.hostname}. Fill name, supplier and packSize from it if clear, and set packPrice to null (do not guess a price).`;
+	}
 	const structured = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join("\n").slice(0, 6000);
 	const meta = [...html.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:[^"']+|product:[^"']+|description)["'][^>]*>/gi)].map((m) => m[0]).join("\n").slice(0, 2000);
 	const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "";
