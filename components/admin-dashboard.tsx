@@ -5540,6 +5540,21 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                 orderIds.set(key, ids);
                 return;
               }
+              const recipeLines = managedProducts.find((item) => item.id === (line as { productId?: string }).productId)?.variants.find((item) => item.id === (line as { variantId?: string }).variantId)?.recipes;
+              if (recipeLines?.length) {
+                for (const recipe of recipeLines) {
+                  const r = day.get(recipe.name) ?? { boxes: new Map<string, number>(), cookies: 0, unknown: false };
+                  const tag = `${name} (${line.variantLabel || `box of ${perBox}`})`;
+                  r.boxes.set(tag, (r.boxes.get(tag) ?? 0) + quantity);
+                  r.cookies += quantity * recipe.quantity;
+                  day.set(recipe.name, r);
+                }
+                byDay.set(key, day);
+                const ids = orderIds.get(key) ?? new Set<string>();
+                ids.add(order.id ?? `${index}-${order.createdAt}`);
+                orderIds.set(key, ids);
+                return;
+              }
               const row = day.get(name) ?? { boxes: new Map<string, number>(), cookies: 0, unknown: false };
               const label = line.variantLabel && line.variantLabel !== "Custom" ? line.variantLabel : "Custom";
               row.boxes.set(label, (row.boxes.get(label) ?? 0) + quantity);
@@ -6505,7 +6520,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                     value={productKind}
                     options={[
                       { value: "single", label: "Single product", detail: "One recipe in every box size" },
-                      { value: "collection", label: "Collection", detail: "Choose the cookies in each box" },
+                      { value: "collection", label: "Collection", detail: "Choose the recipes in each box" },
                     ]}
                     onChange={(value) => setProductKind(value === "collection" ? "collection" : "single")}
                   />
@@ -7084,6 +7099,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                             </button>
                             {orderMenuId === `product:${product.id}` && (
                               <div className="admin-kebab-menu" role="menu">
+                                <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); editProduct(product); }}>Edit</button>
                                 <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); void setProductArchived(product, false); }}>Restore</button>
                                 <button role="menuitem" type="button" className="is-danger" onClick={() => { setOrderMenuId(null); setDeleteTarget(product); }}>Delete</button>
                               </div>
