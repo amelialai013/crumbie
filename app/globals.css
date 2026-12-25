@@ -11549,3 +11549,14 @@ td:has(.admin-kebab-trigger[aria-expanded="true"]),
 .admin-search-input .admin-search-clear{border:0!important;border-radius:0!important;background:transparent!important;width:32px!important;height:32px!important;right:10px!important;color:#efcdaa!important;opacity:.7}
 .admin-search-input .admin-search-clear:hover{background:transparent!important;color:#efcdaa!important;opacity:1}
 .admin-search-input .admin-search-clear svg{width:18px!important;height:18px!important}
+
+.admin-modal-body > .admin-ingredient-link { grid-template-columns: minmax(0, 1fr) !important; }
+.admin-modal-body > .admin-ingredient-link > .btn { width: 100% !important; margin: 0 !important; }
+@media (min-width: 761px) {
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(1) { width: 20% !important; }
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(3) { width: 90px !important; }
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(4) { width: 150px !important; }
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(5) { width: 130px !important; }
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(6) { width: 64px !important; }
+  .admin-recipes .admin-stack-table th:nth-child(2) { padding-right: 16px; }
+}

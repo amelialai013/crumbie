@@ -20,6 +20,8 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
   const [error, setError] = useState("");
   const [product, setProduct] = useState("");
   const [makes, setMakes] = useState("1");
+  const [qtyMode, setQtyMode] = useState<"quantity" | "grams">("quantity");
+  const [gramsEach, setGramsEach] = useState("");
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [saving, setSaving] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -28,7 +30,11 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
   const fileRef = useRef<HTMLInputElement>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
-  const modalOpen = open || !!editId;
+  const [duplicating, setDuplicating] = useState(false);
+  const totalGrams = rows.reduce((t, r) => (options.find((o) => o.id === r.ingredientId)?.unit === "each" ? t : t + (Number(r.grams) || 0)), 0);
+  const computedQty = Number(gramsEach) > 0 && totalGrams > 0 ? Math.max(1, Math.round(totalGrams / Number(gramsEach))) : 0;
+  const finalQty = qtyMode === "grams" ? String(computedQty) : makes;
+  const modalOpen = open || !!editId || duplicating;
 
   useEffect(() => {
     fetch("/api/admin/recipes")
@@ -53,11 +59,14 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
   function cancel() {
     setProduct("");
     setMakes("1");
+    setQtyMode("quantity");
+    setGramsEach("");
     setRows([blank()]);
     setError("");
     setLink("");
     setNote("");
     setEditId(null);
+    setDuplicating(false);
     onClose();
   }
 
@@ -65,9 +74,18 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
     setMenuId(null);
     setProduct(r.name);
     setMakes(String(r.makes ?? 1));
+    setQtyMode("quantity");
+    setGramsEach("");
     setRows(r.ingredients.map((i) => ({ ingredientId: i.ingredientId ?? "", grams: String(i.batchGrams ?? i.grams) })));
     setError("");
     setEditId(r.id);
+  }
+
+  function startDuplicate(r: Recipe) {
+    startEdit(r);
+    setEditId(null);
+    setProduct(`${r.name} (copy)`);
+    setDuplicating(true);
   }
 
   async function send(method: string, body: object) {
@@ -81,7 +99,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
     if (fileRef.current) fileRef.current.value = "";
     if (!res?.ok) return setError(data?.error || "Unable to read the recipe");
     if (data.name) setProduct(data.name);
-    if (data.makes) setMakes(data.makes);
+    if (data.makes) { setMakes(data.makes); setQtyMode("quantity"); }
     if (data.ingredients?.length) setRows(data.ingredients);
     setNote(data.unmatched?.length ? `Not in your ingredients list, add them first: ${data.unmatched.join(", ")}.` : "");
   }
@@ -107,10 +125,10 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (!product.trim()) return setError("Enter a recipe name");
-    if (!(Math.floor(Number(makes)) >= 1)) return setError("Enter how many this recipe makes");
+    if (!(Math.floor(Number(finalQty)) >= 1)) return setError(qtyMode === "grams" ? "Enter the grams per serving and the ingredient amounts" : "Enter how many this recipe makes");
     setSaving(true);
     setError("");
-    const { ok, data } = await send("PUT", { id: editId ?? undefined, name: product, makes, ingredients: rows });
+    const { ok, data } = await send("PUT", { id: editId ?? undefined, name: product, makes: finalQty, ingredients: rows });
     setSaving(false);
     if (!ok) return setError(data?.error || "Unable to save recipe");
     setRecipes(data.recipes);
@@ -152,7 +170,16 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
               <div className="admin-ingredient-divider" role="separator" style={{ display: "block", height: 1, width: "100%", background: "rgba(239,205,170,.4)", margin: "6px 0 10px" }} />
               {note && <p className="drop-step-label">{note}</p>}
               <label className="field"><span>Recipe name</span><input placeholder="Signature Crumbie dough" maxLength={80} autoFocus value={product} onChange={(e) => setProduct(e.target.value)} /></label>
-              <label className="field"><span>Makes (quantity)</span><input inputMode="numeric" placeholder="24" value={makes} onChange={(e) => setMakes(e.target.value.replace(/\D/g, ""))} /></label>
+              <div className="field">
+                <span id="recipe-qty-mode">Measure by</span>
+                <PremiumSelect labelId="recipe-qty-mode" placeholder="Quantity" value={qtyMode} options={[{ value: "quantity", label: "Quantity" }, { value: "grams", label: "Grams per serving" }]} onChange={(v) => setQtyMode(v === "grams" ? "grams" : "quantity")} />
+              </div>
+              {qtyMode === "quantity" ? (
+                <label className="field"><span>Quantity</span><input inputMode="numeric" placeholder="24" value={makes} onChange={(e) => setMakes(e.target.value.replace(/\D/g, ""))} /></label>
+              ) : (
+                <label className="field"><span>Grams per serving</span><input inputMode="decimal" placeholder="110" value={gramsEach} onChange={(e) => setGramsEach(e.target.value.replace(/[^\d.]/g, ""))} /></label>
+              )}
+              {qtyMode === "grams" && <p className="drop-step-label">{computedQty ? `Total dough ${Math.round(totalGrams * 10) / 10} g ÷ ${gramsEach} g = quantity ${computedQty}` : "Quantity is worked out from the total dough weight below."}</p>}
               {options.length === 0 && <p className="drop-step-label">Add ingredients on the Ingredients page first.</p>}
               <p className="drop-step-label">Enter the amount for the whole batch (grams, or units for ingredients measured that way). Cost and weight per product are worked out by dividing by the quantity it makes.</p>
               {rows.map((row, n) => (
@@ -190,15 +217,16 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
       {recipes && (
         <table className="table admin-stack-table">
           <thead>
-            <tr><th>Recipe</th><th>Ingredients</th><th>Weight per product</th><th>Cost per product</th><th aria-label="Actions" /></tr>
+            <tr><th>Recipe</th><th>Ingredients</th><th>Quantity</th><th>Weight per product</th><th>Cost per product</th><th aria-label="Actions" /></tr>
           </thead>
           <tbody>
             {recipes.length ? recipes.map((r) => {
               const cost = cookieCost(r);
               return (
                 <tr key={r.id}>
-                  <td data-label="Recipe">{r.name}{(r.makes ?? 1) > 1 && <span> · makes {r.makes}</span>}</td>
+                  <td data-label="Recipe">{r.name}</td>
                   <td data-label="Ingredients">{r.ingredients.map((i) => i.name).join(", ")}</td>
+                  <td data-label="Quantity">{r.makes ?? 1}</td>
                   <td data-label="Weight per product">{Math.round(r.ingredients.reduce((t, i) => t + (i.unit === "each" ? 0 : i.grams), 0) * 10) / 10} g</td>
                   <td data-label="Cost per product">{cost == null ? "—" : money(cost)}</td>
                   <td className="admin-table-action">
@@ -213,6 +241,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
                       {menuId === r.id && (
                         <div className="admin-kebab-menu" role="menu">
                           <button role="menuitem" type="button" onClick={() => startEdit(r)}>Edit</button>
+                          <button role="menuitem" type="button" onClick={() => startDuplicate(r)}>Duplicate</button>
                           <button className="is-danger" role="menuitem" type="button" onClick={() => void remove(r)}>Delete</button>
                         </div>
                       )}
@@ -221,7 +250,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
                 </tr>
               );
             }) : (
-              <tr><td colSpan={5}>No recipes yet</td></tr>
+              <tr><td colSpan={6}>No recipes yet</td></tr>
             )}
           </tbody>
         </table>
