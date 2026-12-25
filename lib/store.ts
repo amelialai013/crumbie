@@ -52,6 +52,7 @@ export async function saveRecord<T extends { id: string }>(kind: string, record:
 		return;
 	}
 	await kv.set(key(kind, record.id), record);
+	await kv.lrem(key(kind, "all"), 0, record.id);
 	await kv.lpush(key(kind, "all"), record.id);
 }
 
@@ -73,7 +74,7 @@ export async function listRecords<T>(kind: string): Promise<T[]> {
 		return firstPartyMedia(ids.map((id) => store[key(kind, id)] as T | undefined).filter(isPresent));
 	}
 	const ids = await kv.lrange<string>(key(kind, "all"), 0, -1);
-	const keys = (ids || []).map((id) => key(kind, id));
+	const keys = [...new Set(ids || [])].map((id) => key(kind, id));
 	const chunks: string[][] = [];
 	for (let i = 0; i < keys.length; i += 200) chunks.push(keys.slice(i, i + 200));
 	// One MGET per chunk instead of one GET per record keeps command usage low.

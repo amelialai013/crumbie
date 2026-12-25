@@ -11533,3 +11533,9 @@ table.admin-sched-delivery td.admin-items-col, table.admin-sched-delivery td.adm
 .admin-ingredient-link { align-items: stretch; }
 .admin-ingredient-link .field { margin: 0; }
 .admin-ingredient-link > .btn { align-self: stretch; height: auto; }
+
+/* Open kebab menus sit above all table content */
+tr:has(.admin-kebab-trigger[aria-expanded="true"]),
+td:has(.admin-kebab-trigger[aria-expanded="true"]),
+.admin-kebab:has(.admin-kebab-trigger[aria-expanded="true"]) { position: relative; z-index: 60; }
+.admin-kebab-menu { z-index: 70 !important; background: #1f1a15 !important; isolation: isolate; }
