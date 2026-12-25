@@ -6,6 +6,7 @@ import CrumbLoader from "./crumb-loader";
 type Stock = { id: string; name: string; supplier: string; packSize: number; packPrice: number; notes: string };
 type Form = { name: string; supplier: string; packSize: string; packPrice: string; notes: string };
 
+const titleCase = (v: string) => v.replace(/(^|[\s(/-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 const empty: Form = { name: "", supplier: "", packSize: "", packPrice: "", notes: "" };
 const money = (n: number) => `$${n.toFixed(2)}`;
 const perKg = (s: Pick<Stock, "packSize" | "packPrice">) => (s.packSize > 0 ? (s.packPrice / s.packSize) * 1000 : null);
@@ -71,7 +72,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
     setScanning(false);
     if (fileRef.current) fileRef.current.value = "";
     if (!res?.ok) return setError(data?.error || "Unable to read the image");
-    setForm((f) => ({ name: data.name || f.name, supplier: data.supplier || f.supplier, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
+    setForm((f) => ({ name: titleCase(data.name || f.name), supplier: data.supplier || f.supplier, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
   }
 
   async function fromLink() {
@@ -82,7 +83,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
     const data = await res?.json().catch(() => null);
     setScanning(false);
     if (!res?.ok) return setError(data?.error || "Unable to read that link");
-    setForm((f) => ({ name: data.name || f.name, supplier: data.supplier || f.supplier, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
+    setForm((f) => ({ name: titleCase(data.name || f.name), supplier: data.supplier || f.supplier, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
   }
 
   async function save(event: React.FormEvent) {
@@ -128,7 +129,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
                 <button type="button" className="btn btn-light" disabled={scanning || saving || !link.trim()} onClick={() => void fromLink()}>Generate</button>
               </div>
               <div className="admin-ingredient-divider" role="separator" style={{ display: "block", height: 1, width: "100%", background: "rgba(239,205,170,.4)", margin: "6px 0 10px" }} />
-              <label className="field"><span>Name</span><input placeholder="Unsalted butter" maxLength={60} autoFocus value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
+              <label className="field"><span>Name</span><input placeholder="Unsalted Butter" maxLength={60} autoFocus value={form.name} onChange={(e) => set({ name: titleCase(e.target.value) })} /></label>
               <label className="field"><span>Supplier</span><input placeholder="ALDI" maxLength={80} value={form.supplier} onChange={(e) => set({ supplier: e.target.value })} /></label>
               <label className="field"><span>Pack size (grams)</span><input placeholder="250" inputMode="decimal" value={form.packSize} onChange={(e) => set({ packSize: e.target.value })} /></label>
               <label className="field"><span>Pack price ($)</span><input placeholder="3.99" inputMode="decimal" value={form.packPrice} onChange={(e) => set({ packPrice: e.target.value })} /></label>
@@ -155,7 +156,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
           <tbody>
             {items.length ? items.map((i) => (
               <tr key={i.id}>
-                <td data-label="Ingredient">{i.name}</td>
+                <td data-label="Ingredient">{titleCase(i.name)}</td>
                 <td data-label="Supplier">{i.supplier || "—"}</td>
                 <td data-label="Pack">{i.packSize} g</td>
                 <td data-label="Price">{money(i.packPrice)}</td>

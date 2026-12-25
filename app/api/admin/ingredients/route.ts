@@ -13,7 +13,7 @@ export async function GET() {
 export async function PUT(request: Request) {
 	if (!(await isAdmin())) return unauthorized();
 	const body = (await request.json().catch(() => ({}))) as Body;
-	const name = String(body.name ?? "").trim().slice(0, 60);
+	const name = String(body.name ?? "").trim().slice(0, 60).replace(/(^|[\s(/-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 	const packSize = Number(body.packSize);
 	const packPrice = Number(body.packPrice);
 	if (!name) return NextResponse.json({ error: "Enter an ingredient name" }, { status: 400 });
