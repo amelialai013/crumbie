@@ -27,7 +27,7 @@ import switchStyles from "@/components/admin-switch.module.css";
 import { policyBodyMaxChars } from "@/lib/text-limits";
 import { privacyBodyMaxChars, privacyDefaultTitle, privacyDefaults } from "@/lib/privacy";
 import { termsBodyMaxChars, termsDefaultTitle, termsDefaults, termsDisplayOrder } from "@/lib/terms";
-import { defaultCardOption, defaultGiftFeature, defaultGiftImages, defaultGiftIntro, defaultGiftInvalidMessage, defaultUnavailableMessage } from "@/lib/card";
+import { defaultCardOption, defaultGiftFeature, defaultGiftImages, defaultGiftIntro, defaultProductAllergenInfo, defaultProductOrderInfo, defaultGiftInvalidMessage, defaultUnavailableMessage } from "@/lib/card";
 import { defaultAddressErrorMessage, defaultDeliverableMessage, defaultDeliveryInfo, defaultPostageInfo, defaultUndeliverableMessage } from "@/lib/delivery";
 import { subscribeConfirmDefaults, welcomeDefaults, giftDefaults, defaultEnquiryTypes, enquiryTypeLabels, enquiryTypeMaxLength, pickupAddressToken, withEnquiryType, withPickupAddress } from "@/lib/email-templates";
 
@@ -861,7 +861,7 @@ function normalizeCardSettings(data: { fields?: Record<string, string> } | null)
 }
 
 const CARD_KEYS = ["cardEnabled", "cardPrice", "cardLabel", "cardDescription", "cardNamePlaceholder", "cardNameMaxLength", "cardMessagePlaceholder", "cardMessageMaxLength"];
-const PAGE_KEYS = ["galleryTitle", "galleryBody", "galleryImages"];
+const PAGE_KEYS = ["productOrderInfo", "productAllergens", "galleryTitle", "galleryBody", "galleryImages"];
 const GIFT_KEYS = ["giftIntro", "giftPhysicalFee", "giftImages", "giftFeatureTitle", "giftFeatureBody", "giftFeatureTag", "giftFeatureButton", "giftFeatureImage", "giftFeatureAmount1", "giftFeatureAmount2", "giftFeatureAmount3", "giftFeatureNote1", "giftFeatureNote2", "giftFeatureNote3"];
 const BANNER_KEYS = ["exploreTitle", "exploreSubtext"];
 const CUSTOM_KEYS = ["customTitle", "customSubtext", "customButton", "customLink"];
@@ -1071,6 +1071,32 @@ function CardSettings({
         </fieldset>
         </>)}
         {part === "page" && (<>
+        <div className="field">
+          <label htmlFor="content-productOrderInfo">Order information</label>
+          <textarea
+            id="content-productOrderInfo"
+            className="admin-textarea-lines"
+            style={{ "--lines": 4 } as React.CSSProperties}
+            maxLength={1000}
+            placeholder={defaultProductOrderInfo}
+            value={fields.productOrderInfo ?? ""}
+            onChange={(event) => setFields({ ...fields, productOrderInfo: event.target.value })}
+          />
+          <small className="admin-field-hint">Shown on every product page. Leave empty to use the default.</small>
+        </div>
+        <div className="field">
+          <label htmlFor="content-productAllergens">Allergens</label>
+          <textarea
+            id="content-productAllergens"
+            className="admin-textarea-lines"
+            style={{ "--lines": 4 } as React.CSSProperties}
+            maxLength={1000}
+            placeholder={defaultProductAllergenInfo}
+            value={fields.productAllergens ?? ""}
+            onChange={(event) => setFields({ ...fields, productAllergens: event.target.value })}
+          />
+          <small className="admin-field-hint">Shown on every product page. Leave empty to use the default.</small>
+        </div>
         <div className="field">
           <label htmlFor="content-galleryTitle">Gallery heading</label>
           <input
@@ -2668,7 +2694,7 @@ export default function AdminDashboard() {
     price12: "",
     customQty: "",
     customPrice: "",
-    recipes: [] as { recipeId: string; quantity: string }[],
+    boxRecipes: {} as Record<string, { recipeId: string; quantity: string }[]>,
   });
   const [recipeOptions, setRecipeOptions] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
@@ -3670,10 +3696,6 @@ export default function AdminDashboard() {
     if (!newProduct.name.trim()) fieldErrors.name = "Enter a product name";
     if (!newProduct.description.trim())
       fieldErrors.description = "Enter a description";
-    if (!newProduct.ingredients.trim())
-      fieldErrors.ingredients = "Enter order information";
-    if (!newProduct.allergens.trim())
-      fieldErrors.allergens = "Enter allergen information";
     // A box size with no price isn't offered on the storefront.
     const hasPrice = (value: string) => value.trim() !== "" && Number(value) > 0;
     const customQty = Math.floor(Number(newProduct.customQty));
@@ -3682,6 +3704,24 @@ export default function AdminDashboard() {
       if (!(customQty >= 1 && customQty <= 99)) fieldErrors.customQty = "Enter a box size from 1 to 99";
       else if ([1, 4, 6, 12].includes(customQty)) fieldErrors.customQty = "That size already exists above";
       if (!hasPrice(newProduct.customPrice)) fieldErrors.customPrice = "Enter a price";
+    }
+    const boxSizes = [
+      { key: "1", size: 1, on: hasPrice(newProduct.price1) },
+      { key: "4", size: 4, on: hasPrice(newProduct.price4) },
+      { key: "6", size: 6, on: hasPrice(newProduct.price6) },
+      { key: "12", size: 12, on: hasPrice(newProduct.price12) },
+      { key: "custom", size: customQty, on: hasCustom },
+    ];
+    const linesFor = (key: string) =>
+      (newProduct.boxRecipes[key] || [])
+        .filter((r) => r.recipeId)
+        .map((r) => ({ recipeId: r.recipeId, name: recipeOptions.find((o) => o.id === r.recipeId)?.name ?? "", quantity: Math.max(1, Math.floor(Number(r.quantity)) || 1) }));
+    for (const box of boxSizes) {
+      if (!box.on) continue;
+      const lines = linesFor(box.key);
+      const total = lines.reduce((t, r) => t + r.quantity, 0);
+      if (!lines.length) fieldErrors[`recipes-${box.key}`] = "Link at least one recipe";
+      else if (total > box.size) fieldErrors[`recipes-${box.key}`] = `You've chosen ${total} but the box holds ${box.size}`;
     }
     if (!hasPrice(newProduct.price1) && !hasPrice(newProduct.price4) && !hasPrice(newProduct.price6) && !hasPrice(newProduct.price12) && !hasCustom)
       fieldErrors.price1 = "Enter a price for at least one box size";
@@ -3700,9 +3740,6 @@ export default function AdminDashboard() {
       description: newProduct.description.trim(),
       ingredients: newProduct.ingredients.trim() || defaultProductIngredients,
       allergens: newProduct.allergens.trim() || defaultProductAllergens,
-      recipes: newProduct.recipes
-        .filter((r) => r.recipeId)
-        .map((r) => ({ recipeId: r.recipeId, name: recipeOptions.find((o) => o.id === r.recipeId)?.name ?? "", quantity: Math.max(1, Math.floor(Number(r.quantity)) || 1) })),
       images: productImages,
       imageMode: productImages.length > 0 ? "gallery" : undefined,
       galleryImages,
@@ -3713,19 +3750,19 @@ export default function AdminDashboard() {
       cardImage: heroMode === "dimensions" ? undefined : cardImage || undefined,
       variants: [
         ...(hasPrice(newProduct.price1)
-          ? [{ id: `${slug}-1`, label: "Single serve", quantity: 1, price: Number(newProduct.price1) }]
+          ? [{ id: `${slug}-1`, label: "Single serve", quantity: 1, price: Number(newProduct.price1), recipes: linesFor("1") }]
           : []),
         ...(hasPrice(newProduct.price4)
-          ? [{ id: `${slug}-4`, label: "Box of 4", quantity: 4, price: Number(newProduct.price4) }]
+          ? [{ id: `${slug}-4`, label: "Box of 4", quantity: 4, price: Number(newProduct.price4), recipes: linesFor("4") }]
           : []),
         ...(hasPrice(newProduct.price6)
-          ? [{ id: `${slug}-6`, label: "Box of 6", quantity: 6, price: Number(newProduct.price6) }]
+          ? [{ id: `${slug}-6`, label: "Box of 6", quantity: 6, price: Number(newProduct.price6), recipes: linesFor("6") }]
           : []),
         ...(hasPrice(newProduct.price12)
-          ? [{ id: `${slug}-12`, label: "Box of 12", quantity: 12, price: Number(newProduct.price12) }]
+          ? [{ id: `${slug}-12`, label: "Box of 12", quantity: 12, price: Number(newProduct.price12), recipes: linesFor("12") }]
           : []),
         ...(hasCustom
-          ? [{ id: `${slug}-${customQty}`, label: `Box of ${customQty}`, quantity: customQty, price: Number(newProduct.customPrice) }]
+          ? [{ id: `${slug}-${customQty}`, label: `Box of ${customQty}`, quantity: customQty, price: Number(newProduct.customPrice), recipes: linesFor("custom") }]
           : []),
       ].sort((a, b) => a.quantity - b.quantity),
     };
@@ -3761,7 +3798,7 @@ export default function AdminDashboard() {
       price12: "",
       customQty: "",
       customPrice: "",
-      recipes: [],
+      boxRecipes: {},
     });
     setEditingProductId(null);
     setProductImages([]);
@@ -3788,7 +3825,17 @@ export default function AdminDashboard() {
       price12: formatPriceInput(String(product.variants.find((variant) => variant.quantity === 12)?.price || "")),
       customQty: String(customVariant?.quantity ?? ""),
       customPrice: formatPriceInput(String(customVariant?.price || "")),
-      recipes: (product.recipes || []).map((r) => ({ recipeId: r.recipeId, quantity: String(r.quantity) })),
+      boxRecipes: Object.fromEntries(
+        product.variants.map((variant) => {
+          const key = [1, 4, 6, 12].includes(variant.quantity) ? String(variant.quantity) : "custom";
+          const lines = variant.recipes?.length
+            ? variant.recipes
+            : product.recipes?.length === 1
+              ? [{ ...product.recipes[0], quantity: Math.min(variant.quantity, product.recipes[0].quantity * variant.quantity) }]
+              : [];
+          return [key, lines.map((r) => ({ recipeId: r.recipeId, quantity: String(r.quantity) }))];
+        }),
+      ),
     };
     setEditingProductId(product.id);
     setProductFieldErrors({});
@@ -3813,7 +3860,7 @@ export default function AdminDashboard() {
   function startNewProduct() {
     setEditingProductId(null);
     setProductFieldErrors({});
-    setNewProduct({ name: "", description: "", ingredients: defaultProductIngredients, allergens: defaultProductAllergens, price1: "", price4: "", price6: "", price12: "", customQty: "", customPrice: "", recipes: [] });
+    setNewProduct({ name: "", description: "", ingredients: defaultProductIngredients, allergens: defaultProductAllergens, price1: "", price4: "", price6: "", price12: "", customQty: "", customPrice: "", boxRecipes: {} });
     setProductImages([]);
     setGalleryImages([]);
     setGalleryFiles([]);
@@ -6436,65 +6483,48 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                     <p className="field-error" role="alert">{productFieldErrors.description}</p>
                   )}
                 </div>
-                <div className={`field${productFieldErrors.ingredients ? " has-error" : ""}`}>
-                  <label htmlFor="product-ingredients">Order information</label>
-                  <textarea
-                    id="product-ingredients"
-                    rows={4}
-                    value={newProduct.ingredients}
-                    onChange={(event) =>
-                      setNewProduct({
-                        ...newProduct,
-                        ingredients: event.target.value,
-                      })
-                    }
-                  />
-                  {productFieldErrors.ingredients && (
-                    <p className="field-error" role="alert">{productFieldErrors.ingredients}</p>
-                  )}
-                </div>
-                <div className={`field${productFieldErrors.allergens ? " has-error" : ""}`}>
-                  <label htmlFor="product-allergens">Allergens</label>
-                  <textarea
-                    id="product-allergens"
-                    rows={4}
-                    value={newProduct.allergens}
-                    onChange={(event) =>
-                      setNewProduct({
-                        ...newProduct,
-                        allergens: event.target.value,
-                      })
-                    }
-                  />
-                  {productFieldErrors.allergens && (
-                    <p className="field-error" role="alert">{productFieldErrors.allergens}</p>
-                  )}
-                </div>
-                <div className="admin-product-recipes">
-                                    {newProduct.recipes.map((row, n) => (
-                    <div className="admin-create-order-line drop-recipe-row" key={n}>
-                      <div className="field">
-                        <span id={`product-recipe-${n}`}>Link recipe</span>
-                        <PremiumSelect
-                          labelId={`product-recipe-${n}`}
-                          placeholder="Select recipe"
-                          value={row.recipeId}
-                          options={recipeOptions.map((o) => ({ value: o.id, label: o.name }))}
-                          onChange={(value) => setNewProduct({ ...newProduct, recipes: newProduct.recipes.map((r, k) => (k === n ? { ...r, recipeId: value } : r)) })}
-                        />
+                {[
+                  { key: "1", label: "Single serve", size: 1, price: newProduct.price1 },
+                  { key: "4", label: "Box of 4", size: 4, price: newProduct.price4 },
+                  { key: "6", label: "Box of 6", size: 6, price: newProduct.price6 },
+                  { key: "12", label: "Box of 12", size: 12, price: newProduct.price12 },
+                  { key: "custom", label: `Box of ${Math.floor(Number(newProduct.customQty)) || "…"}`, size: Math.floor(Number(newProduct.customQty)) || 0, price: newProduct.customPrice },
+                ]
+                  .filter((box) => box.price.trim() !== "" && Number(box.price) > 0 && box.size >= 1)
+                  .map((box) => {
+                    const rows = newProduct.boxRecipes[box.key] || [];
+                    const chosen = rows.reduce((t, r) => t + (r.recipeId ? Math.floor(Number(r.quantity)) || 0 : 0), 0);
+                    const setRows = (next: { recipeId: string; quantity: string }[]) => setNewProduct({ ...newProduct, boxRecipes: { ...newProduct.boxRecipes, [box.key]: next } });
+                    return (
+                      <div className="admin-product-recipes" key={box.key}>
+                        <p className="drop-step-label">{box.label}: {chosen} of {box.size} cookies chosen</p>
+                        {rows.map((row, n) => (
+                          <div className="admin-create-order-line drop-recipe-row" key={n}>
+                            <div className="field">
+                              <span id={`product-recipe-${box.key}-${n}`}>Recipe</span>
+                              <PremiumSelect
+                                labelId={`product-recipe-${box.key}-${n}`}
+                                placeholder="Select recipe"
+                                value={row.recipeId}
+                                options={recipeOptions.map((o) => ({ value: o.id, label: o.name }))}
+                                onChange={(value) => setRows(rows.map((r, k) => (k === n ? { ...r, recipeId: value } : r)))}
+                              />
+                            </div>
+                            <label className="field"><span>Quantity</span><input inputMode="numeric" placeholder="1" value={row.quantity} onChange={(event) => setRows(rows.map((r, k) => (k === n ? { ...r, quantity: event.target.value.replace(/\D/g, "") } : r)))} /></label>
+                            <button type="button" className="admin-text-button admin-create-order-remove" onClick={() => setRows(rows.filter((_, k) => k !== n))}>
+                              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M6.75 10h6.5" /></svg>
+                              Remove
+                            </button>
+                          </div>
+                        ))}
+                        {productFieldErrors[`recipes-${box.key}`] && <p className="field-error" role="alert">{productFieldErrors[`recipes-${box.key}`]}</p>}
+                        <button type="button" className="admin-text-button admin-create-order-add" onClick={() => setRows([...rows, { recipeId: "", quantity: "1" }])}>
+                          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M10 6.75v6.5M6.75 10h6.5" /></svg>
+                          {rows.length ? "Add another recipe" : `Link recipe to ${box.label.toLowerCase()}`}
+                        </button>
                       </div>
-                      <label className="field"><span>Quantity</span><input inputMode="numeric" placeholder="1" value={row.quantity} onChange={(event) => setNewProduct({ ...newProduct, recipes: newProduct.recipes.map((r, k) => (k === n ? { ...r, quantity: event.target.value.replace(/\D/g, "") } : r)) })} /></label>
-                      <button type="button" className="admin-text-button admin-create-order-remove" onClick={() => setNewProduct({ ...newProduct, recipes: newProduct.recipes.filter((_, k) => k !== n) })}>
-                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M6.75 10h6.5" /></svg>
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-                  <button type="button" className="admin-text-button admin-create-order-add" onClick={() => setNewProduct({ ...newProduct, recipes: [...newProduct.recipes, { recipeId: "", quantity: "1" }] })}>
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M10 6.75v6.5M6.75 10h6.5" /></svg>
-                    {newProduct.recipes.length ? "Add another recipe" : "Link recipe"}
-                  </button>
-                </div>
+                    );
+                  })}
                 <fieldset className="admin-image-generator">
                   <legend>Product imagery</legend>
                   <div className="field">

@@ -159,11 +159,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       <div className="shell product-facts">
         <section>
           <h2>Order information</h2>
-          <p>{product.ingredients}</p>
+          <p>{galleryCopy.orderInfo}</p>
         </section>
         <section>
           <h2>Allergen information</h2>
-          <p>{product.allergens}</p>
+          <p>{galleryCopy.allergens}</p>
           <p>{sharedKitchenWarning}</p>
         </section>
       </div>

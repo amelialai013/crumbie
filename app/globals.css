@@ -11560,3 +11560,20 @@ td:has(.admin-kebab-trigger[aria-expanded="true"]),
   .admin-recipes .admin-stack-table :is(th, td):nth-child(6) { width: 64px !important; }
   .admin-recipes .admin-stack-table th:nth-child(2) { padding-right: 16px; }
 }
+
+.admin-product-form-grid > .admin-product-recipes { order: 0 !important; }
+.admin-product-recipes > .drop-step-label { margin: 0; font-weight: 500; }
+
+/* Consistent field headings across every admin modal */
+:is(.admin-confirm-modal, .admin-newsletter-modal, .admin-modal) :is(.field, label.field) > :is(label, span:first-child, legend):not(.admin-check):not([class*="check"]):not([class*="toggle"]),
+:is(.admin-confirm-modal, .admin-newsletter-modal, .admin-modal) .admin-product-recipes .field > :is(label, span) {
+  color: #efcdaa !important;
+  font-family: inherit !important;
+  font-size: .78rem !important;
+  font-weight: 500 !important;
+  letter-spacing: .04em !important;
+  line-height: 1.5 !important;
+  text-transform: none !important;
+}
+
+.admin-field-hint { display: block; margin-top: 8px; font-size: .78rem; opacity: .7; }

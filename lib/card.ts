@@ -33,10 +33,15 @@ export const defaultGalleryCopy = {
 	body: "Each box is lined with our tissue, filled with fresh cookies, and finished with a Club Crumbie Card if you'd like to leave someone a crumb.",
 };
 
+export const defaultProductOrderInfo = "Each order is baked fresh and made with care, just for you. Once your order is placed, your confirmation email will guide you through everything you need to know about receiving your cookies.";
+export const defaultProductAllergenInfo = "Contains gluten, dairy, eggs and soy. Made in a kitchen that handles peanuts and tree nuts; cross-contact is possible.";
+
 export function galleryCopyFrom(fields: Record<string, string> | undefined) {
 	return {
 		title: fields?.galleryTitle?.trim() || defaultGalleryCopy.title,
 		body: fields?.galleryBody?.trim() || defaultGalleryCopy.body,
+		orderInfo: fields?.productOrderInfo?.trim() || defaultProductOrderInfo,
+		allergens: fields?.productAllergens?.trim() || defaultProductAllergenInfo,
 	};
 }
 

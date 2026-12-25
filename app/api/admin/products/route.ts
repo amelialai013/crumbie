@@ -65,18 +65,21 @@ export async function POST(request: Request) {
 		const product: Product = {
 			...payload,
 			slug,
+			variants: payload.variants.map((variant) => ({
+				...variant,
+				recipes: Array.isArray(variant.recipes)
+					? variant.recipes
+							.filter((r) => !!r && typeof r.recipeId === "string" && r.recipeId.length > 0)
+							.slice(0, 20)
+							.map((r) => ({ recipeId: r.recipeId.slice(0, 100), name: String(r.name ?? "").slice(0, 120), quantity: Math.min(1000, Math.max(1, Math.floor(Number(r.quantity)) || 1)) }))
+					: undefined,
+			})),
 			ingredients: payload.ingredients.trim() || defaultProductIngredients,
 			allergens: payload.allergens.trim() || defaultProductAllergens,
 			images,
 			galleryImages,
 			heroImages,
 			cardImage,
-			recipes: Array.isArray(payload.recipes)
-				? payload.recipes
-						.filter((r): r is { recipeId: string; name: string; quantity: number } => !!r && typeof r.recipeId === "string" && r.recipeId.length > 0)
-						.slice(0, 20)
-						.map((r) => ({ recipeId: r.recipeId.slice(0, 100), name: String(r.name ?? "").slice(0, 120), quantity: Math.min(1000, Math.max(1, Math.floor(Number(r.quantity)) || 1)) }))
-				: undefined,
 			archived: existing?.archived ? true : undefined,
 			soldOut: existing?.soldOut ? true : undefined,
 			soldOutDates: existing?.soldOutDates,
