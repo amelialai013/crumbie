@@ -5261,6 +5261,8 @@ export default function AdminDashboard() {
             if (orderAddressFilter === "autofill" && o.delivery?.source === "manual") return false;
             if (orderAddressFilter === "autofill" && !o.delivery) return false;
             if (orderAddressFilter === "manual" && o.delivery?.source !== "manual") return false;
+            if (orderCardFilter === "custom" && !o.manual) return false;
+            if (orderCardFilter === "website" && o.manual) return false;
             if (orderCardFilter === "with" && !o.card) return false;
             if (orderCardFilter === "without" && o.card) return false;
             const hasGift = (o.lines ?? []).some((l) => l.fulfilment === ("gift" as string));
@@ -5311,6 +5313,8 @@ export default function AdminDashboard() {
                 value={orderCardFilter}
                 options={[
                   { value: "all", label: "All orders" },
+                  { value: "website", label: "Website orders" },
+                  { value: "custom", label: "Custom orders" },
                   { value: "with", label: "Card" },
                   { value: "without", label: "No card" },
                 ]}
