@@ -367,3 +367,17 @@ export async function deleteReceipt(id: string) {
 	await deleteRecord("receipt", id);
 	return true;
 }
+
+export async function googleDocText(docId: string) {
+	const tokens = await getGoogle().catch(() => null);
+	if (tokens) {
+		const token = await accessToken(tokens).catch(() => null);
+		if (token) {
+			const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(docId)}/export?mimeType=text/plain`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20000) }).catch(() => null);
+			if (response?.ok) return (await response.text()).slice(0, 20000);
+		}
+	}
+	const response = await fetch(`https://docs.google.com/document/d/${encodeURIComponent(docId)}/export?format=txt`, { redirect: "manual", signal: AbortSignal.timeout(20000) }).catch(() => null);
+	if (response?.ok) return (await response.text()).slice(0, 20000);
+	throw new Error("Couldn't open that Google Doc. Share it with Google Drive connected in Finance, or set it to anyone with the link.");
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import CrumbLoader from "./crumb-loader";
 import PremiumSelect from "./premium-select";
 
@@ -22,6 +22,10 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
   const [makes, setMakes] = useState("1");
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [saving, setSaving] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [link, setLink] = useState("");
+  const [note, setNote] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const modalOpen = open || !!editId;
@@ -51,6 +55,8 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
     setMakes("1");
     setRows([blank()]);
     setError("");
+    setLink("");
+    setNote("");
     setEditId(null);
     onClose();
   }
@@ -67,6 +73,35 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
   async function send(method: string, body: object) {
     const res = await fetch("/api/admin/recipes", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     return { ok: !!res?.ok, data: await res?.json().catch(() => null) };
+  }
+
+  async function applyScan(res: Response | null) {
+    const data = await res?.json().catch(() => null);
+    setScanning(false);
+    if (fileRef.current) fileRef.current.value = "";
+    if (!res?.ok) return setError(data?.error || "Unable to read the recipe");
+    if (data.name) setProduct(data.name);
+    if (data.makes) setMakes(data.makes);
+    if (data.ingredients?.length) setRows(data.ingredients);
+    setNote(data.unmatched?.length ? `Not in your ingredients list, add them first: ${data.unmatched.join(", ")}.` : "");
+  }
+
+  async function scan(file: File | undefined | null) {
+    if (!file || scanning) return;
+    setScanning(true);
+    setError("");
+    setNote("");
+    const body = new FormData();
+    body.set("image", file);
+    await applyScan(await fetch("/api/admin/recipes/scan", { method: "POST", body }).catch(() => null));
+  }
+
+  async function fromLink() {
+    if (scanning || !link.trim()) return;
+    setScanning(true);
+    setError("");
+    setNote("");
+    await applyScan(await fetch("/api/admin/recipes/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: link }) }).catch(() => null));
   }
 
   async function save(event: React.FormEvent) {
@@ -98,7 +133,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
     <div className="admin-subscribers admin-recipes">
       {modalOpen && (
         <div className="admin-confirm-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) cancel(); }}>
-          <form className="admin-newsletter-modal admin-gift-modal" role="dialog" aria-modal="true" aria-label={editId ? "Edit recipe" : "Create recipe"} onSubmit={save}>
+          <form className="admin-newsletter-modal admin-gift-modal" role="dialog" aria-modal="true" aria-label={editId ? "Edit recipe" : "Create recipe"} onSubmit={save} onPaste={(e) => { const img = Array.from(e.clipboardData.files).find((f) => f.type.startsWith("image/")); if (img) { e.preventDefault(); void scan(img); } }}>
             <div className="admin-modal-header">
               <h2>{editId ? "Edit recipe" : "Create recipe"}</h2>
               <button className="btn btn-light admin-product-close" type="button" aria-label="Close modal" title="Close" disabled={saving} onClick={() => cancel()}>
@@ -106,6 +141,16 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
               </button>
             </div>
             <div className="admin-modal-body">
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void scan(e.target.files?.[0])} />
+              <button type="button" className="btn btn-light admin-ingredient-scan" disabled={scanning || saving} onClick={() => fileRef.current?.click()}>
+                {scanning ? "Reading recipe…" : "Upload screenshot"}
+              </button>
+              <div className="admin-ingredient-link">
+                <label className="field"><input type="url" inputMode="url" placeholder="Or paste a Google Doc link" aria-label="Google Doc link" value={link} disabled={scanning || saving} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void fromLink(); } }} /></label>
+                <button type="button" className="btn btn-light" disabled={scanning || saving || !link.trim()} onClick={() => void fromLink()}>Generate</button>
+              </div>
+              <div className="admin-ingredient-divider" role="separator" style={{ display: "block", height: 1, width: "100%", background: "rgba(239,205,170,.4)", margin: "6px 0 10px" }} />
+              {note && <p className="drop-step-label">{note}</p>}
               <label className="field"><span>Recipe name</span><input placeholder="Signature Crumbie dough" maxLength={80} autoFocus value={product} onChange={(e) => setProduct(e.target.value)} /></label>
               <label className="field"><span>Makes (quantity)</span><input inputMode="numeric" placeholder="24" value={makes} onChange={(e) => setMakes(e.target.value.replace(/\D/g, ""))} /></label>
               {options.length === 0 && <p className="drop-step-label">Add ingredients on the Ingredients page first.</p>}

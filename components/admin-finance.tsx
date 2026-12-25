@@ -315,7 +315,7 @@ export function FinanceSettings() {
   return (
     <div className="fin">
       <p className="fin-conn">
-        <span>Square: {status.squareError ? <span className="dn">{status.squareError}</span> : <span className="fin-val">{status.squareConfigured ? "connected" : "not connected"}</span>}</span>
+        <span>Square: {status.squareError ? <span className="dn">{status.squareError}</span> : <span className="fin-val">{status.squareConfigured ? "Connected" : "Not connected"}</span>}</span>
       </p>
       {status.openaiConfigured && (
         <p className="fin-conn">
@@ -334,7 +334,7 @@ export function FinanceSettings() {
       {status.googleConfigured && !status.googleConnected && <p className="fin-conn"><a className="fin-link" href="/api/admin/finance/google">Sign in with Google to read receipts</a></p>}
       {status.googleConnected && (
         <p className="fin-conn">
-          <span>Drive: {status.googleEmail || "connected"}</span>
+          <span>Drive: {status.googleEmail || "Connected"}</span>
           <button type="button" className="fin-link" disabled={Boolean(busy)} onClick={() => {
             const folder = window.prompt("Paste a Google Drive folder link (leave empty to use folders with “expenses” in the name)", "");
             if (folder !== null) void act("folder", { folder });
