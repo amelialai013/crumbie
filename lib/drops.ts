@@ -19,7 +19,7 @@ export type Insights = {
 	missingRecipes: string[];
 };
 export type Drop = { id: string; name: string; orderIds: string[]; receiptIds: string[]; createdAt: string };
-type OrderRow = { id?: string; createdAt?: string; paidAt?: string | null; amountTotal?: number | null; customer?: { name?: string }; manual?: boolean; lines?: { productName?: string; variantLabel?: string; quantity?: number; contents?: { name: string; quantity: number }[] }[]; card?: unknown };
+type OrderRow = { id?: string; createdAt?: string; paidAt?: string | null; amountTotal?: number | null; customer?: { name?: string }; manual?: boolean; lines?: { productId?: string; variantId?: string; productName?: string; variantLabel?: string; quantity?: number; contents?: { name: string; quantity: number }[] }[]; card?: unknown };
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -74,12 +74,15 @@ export async function dropData() {
 						continue;
 					}
 					const n = l.productName ?? "Products";
-					const linked = products.find((p) => p.name.toLowerCase() === n.toLowerCase())?.variants.find((v) => v.label === (l.variantLabel ?? ""))?.recipes;
+					const product = products.find((p) => p.id === l.productId) ?? products.find((p) => p.name.toLowerCase() === n.toLowerCase());
+					const variant = product?.variants.find((v) => v.id === l.variantId) ?? product?.variants.find((v) => v.label === (l.variantLabel ?? ""));
+					const linked = variant?.recipes?.length ? variant.recipes : product?.recipes?.length === 1 ? [{ ...product.recipes[0], quantity: variant?.quantity ?? 1 }] : undefined;
 					if (linked?.length) {
 						for (const r of linked) flavours.set(r.name, (flavours.get(r.name) ?? 0) + r.quantity * (l.quantity ?? 1));
 						continue;
 					}
-					flavours.set(n, (flavours.get(n) ?? 0) + cookiesIn(n, l.variantLabel ?? "", l.quantity ?? 1));
+					const shown = product?.name ?? n;
+					flavours.set(shown, (flavours.get(shown) ?? 0) + cookiesIn(shown, l.variantLabel ?? "", l.quantity ?? 1));
 				}
 			}
 			const byFlavour = [...flavours].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
