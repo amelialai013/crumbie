@@ -204,18 +204,18 @@ export default function AdminCreateOrder({
   }
 
   const selectable = [...products, ...archivedProducts];
-  const boxSizes = Array.from(new Set(products.flatMap((p) => p.variants.map((v) => v.quantity ?? Number(/\d+/.exec(v.label)?.[0] ?? 0))).filter((n) => n > 0))).sort((a, b) => a - b);
-  const autoName = (size: string, contents: Record<string, string>) => {
+    const autoName = (size: string, contents: Record<string, string>) => {
     if (!size) return "";
     const picked = Object.entries(contents).map(([name, q]) => [name, Math.floor(Number(q)) || 0] as const).filter(([, q]) => q > 0);
     if (!picked.length) return `Custom box of ${size}`;
     return (picked.length === 1 ? `Box of ${size} ${picked[0][0]}` : `Custom box of ${size} (${picked.map(([name, q]) => `${q} x ${name}`).join(", ")})`);
   };
-  const withAutoName = (line: Line, size: string, contents: Record<string, string>): Partial<Line> => {
+  const withAutoName = (line: Line, _size: string, contents: Record<string, string>): Partial<Line> => {
+    const total = Object.values(contents).reduce((sum, v) => sum + (Math.floor(Number(v)) || 0), 0);
+    const size = total > 0 ? String(total) : "";
     const wasAuto = !line.customName.trim() || line.customName === autoName(line.boxSize, line.contents);
     return { boxSize: size, contents, ...(wasAuto ? { customName: autoName(size, contents) } : {}) };
   };
-  const contentsTotal = (line: Line) => Object.values(line.contents).reduce((sum, v) => sum + (Math.floor(Number(v)) || 0), 0);
 
   const patchLine = (index: number, patch: Partial<Line>) =>
     setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)));
@@ -234,7 +234,6 @@ export default function AdminCreateOrder({
     if (line.productId === CUSTOM) {
       if (!line.customName.trim()) invalid.add(`cname-${i}`);
       if (!(Number(line.customPrice) >= 0) || line.customPrice.trim() === "") invalid.add(`cprice-${i}`);
-      if (line.boxSize && contentsTotal(line) !== Number(line.boxSize)) invalid.add(`contents-${i}`);
     } else if (!line.variantId) invalid.add(`variant-${i}`);
     if (!(Number(line.quantity) >= 1)) invalid.add(`qty-${i}`);
   });
@@ -539,23 +538,11 @@ export default function AdminCreateOrder({
                   </div>
                 )}
                 {line.productId === CUSTOM && (
-                  <div className="field admin-create-order-date">
-                    <label id={`co-box-${index}`}>Box size (optional)</label>
-                    <PremiumSelect
-                      labelId={`co-box-${index}`}
-                      value={line.boxSize}
-                      options={[{ value: "", label: "No box" }, ...boxSizes.map((n) => ({ value: String(n), label: `Box of ${n}` }))]}
-                      placeholder="No box"
-                      onChange={(value) => patchLine(index, withAutoName(line, value, {}))}
-                    />
-                  </div>
-                )}
-                {line.productId === CUSTOM && line.boxSize && (
                   <div className={fc(`contents-${index}`, "admin-create-order-date admin-box-contents")}>
                     {Object.keys(line.contents).map((recipe) => (
                       <div className="admin-box-contents-row" key={recipe}>
                         <span>{recipe}</span>
-                        <div className="field"><NumberInput id={`co-contents-${index}-${recipe}`} min={1} max={Number(line.boxSize)} value={line.contents[recipe]} onChange={(v) => patchLine(index, withAutoName(line, line.boxSize, { ...line.contents, [recipe]: v }))} /></div>
+                        <div className="field"><NumberInput id={`co-contents-${index}-${recipe}`} min={1} value={line.contents[recipe]} onChange={(v) => patchLine(index, withAutoName(line, line.boxSize, { ...line.contents, [recipe]: v }))} /></div>
                         <button type="button" className="admin-box-contents-delete" aria-label={`Remove ${recipe}`} title="Delete" onClick={() => patchLine(index, withAutoName(line, line.boxSize, Object.fromEntries(Object.entries(line.contents).filter(([n]) => n !== recipe))))}><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M5.5 5.5l.7 10a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-10M8.5 9v5M11.5 9v5" /></svg></button>
                       </div>
                     ))}
@@ -579,7 +566,6 @@ export default function AdminCreateOrder({
                         Add recipe
                       </button>
                     )}
-                    {submitted && invalid.has(`contents-${index}`) && <p className="field-error" role="alert">Choose exactly {line.boxSize} recipes</p>}
                   </div>
                 )}
                 {lines.length > 1 && (
