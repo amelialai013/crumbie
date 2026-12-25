@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdmin } from "@/lib/session";
-import { RECEIPT_CATEGORIES, deleteReceipt, updateReceipt } from "@/lib/finance";
+import { RECEIPT_CATEGORIES, deleteReceipt, rereadReceipt, updateReceipt } from "@/lib/finance";
 
 const patch = z.object({
 	date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
@@ -26,5 +26,15 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
 		return (await deleteReceipt((await params).id)) ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Not found" }, { status: 404 });
 	} catch (error) {
 		return NextResponse.json({ error: error instanceof Error ? error.message : "Failed" }, { status: 400 });
+	}
+}
+
+export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+	if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+	try {
+		const receipt = await rereadReceipt((await params).id);
+		return receipt ? NextResponse.json({ receipt }) : NextResponse.json({ error: "Not found" }, { status: 404 });
+	} catch (error) {
+		return NextResponse.json({ error: error instanceof Error ? error.message : "Could not re-read that receipt" }, { status: 502 });
 	}
 }

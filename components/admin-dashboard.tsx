@@ -3,6 +3,8 @@
 import NewsletterAdmin from "./newsletter-admin";
 import SubscribersAdmin from "./subscribers-admin";
 import GiftCardsAdmin from "./gift-cards-admin";
+import DiscountsAdmin from "./discounts-admin";
+import DropsAdmin from "./drops-admin";
 import ReceiptsAdmin from "./receipts-admin";
 import AdminFinance, { FinanceSettings } from "./admin-finance";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -371,6 +373,7 @@ const LAST_TAB_KEY = "admin-last-tab";
 const adminTabs = [
   "dashboard",
   "receipts",
+  "drops",
   "orders",
   "production",
   "pickup schedule",
@@ -385,15 +388,16 @@ const adminTabs = [
   "newsletter",
   "subscribers",
   "gift cards",
+  "discounts",
   "settings",
 ];
 const adminNavGroups: { label: string; items: string[] }[] = [
-  { label: "Sales", items: ["orders", "production", "receipts", "pickup schedule", "delivery schedule", "postage schedule", "enquiries"] },
-  { label: "Catalogue", items: ["products", "pickup windows", "delivery windows", "gift cards"] },
+  { label: "Sales", items: ["orders", "production", "receipts", "drops", "pickup schedule", "delivery schedule", "postage schedule", "enquiries"] },
+  { label: "Catalogue", items: ["products", "pickup windows", "delivery windows", "gift cards", "discounts"] },
   { label: "Marketing", items: ["email templates", "newsletter", "subscribers"] },
   { label: "Site", items: ["page content", "settings"] },
 ];
-const navLabel = (item: string) => (item === "page content" ? "page settings" : item === "settings" ? "global settings" : item);
+const navLabel = (item: string) => (item === "page content" ? "page settings" : item === "settings" ? "global settings" : item === "drops" ? "sales events" : item);
 const pageContentModules: [string, string][] = [
   ["homepage", "Homepage"],
   ["about", "About"],
@@ -1391,9 +1395,9 @@ function DeliverySettings({
             placeholder="Select an option"
             value={mode}
             options={[
-              { value: "off", label: "Don't offer delivery" },
-              { value: "delivery", label: "Offer delivery on all products" },
-              { value: "postage", label: "Offer postage" },
+              { value: "off", label: "None" },
+              { value: "delivery", label: "Delivery" },
+              { value: "postage", label: "Postage" },
             ]}
             onChange={(value) => setFields({ ...fields, deliveryMode: value, deliveryEnabled: value === "off" ? "false" : "true" })}
           />
@@ -2732,6 +2736,8 @@ export default function AdminDashboard() {
 
   const [composingNewsletter, setComposingNewsletter] = useState(false);
   const [composingGift, setComposingGift] = useState(false);
+  const [composingDiscount, setComposingDiscount] = useState(false);
+  const [composingDrop, setComposingDrop] = useState(false);
 
   async function fetchProductsWithRetry() {
     let response = await fetch("/api/admin/products", { cache: "no-store" });
@@ -5138,6 +5144,16 @@ export default function AdminDashboard() {
                 Create gift card
               </button>
             )}
+            {tab === "drops" && (
+              <button className="btn btn-dark admin-pickup-open" type="button" onClick={() => setComposingDrop(true)}>
+                Create sales event
+              </button>
+            )}
+            {tab === "discounts" && (
+              <button className="btn btn-dark admin-pickup-open" type="button" onClick={() => setComposingDiscount(true)}>
+                Create discount
+              </button>
+            )}
           </div>
         </div>
         {tab === "orders" && (() => {
@@ -7263,6 +7279,8 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
         {tab === "dashboard" && <AdminFinance renderSaleMenu={renderSaleMenu} onNavigate={(next) => void selectTab(next)} onDeleted={() => finishAdminAction("Receipt deleted")} />}
         {tab === "receipts" && <ReceiptsAdmin onDeleted={() => finishAdminAction("Receipt deleted")} />}
         {tab === "gift cards" && <GiftCardsAdmin open={composingGift} onClose={() => setComposingGift(false)} />}
+        {tab === "drops" && <DropsAdmin open={composingDrop} onClose={() => setComposingDrop(false)} />}
+        {tab === "discounts" && <DiscountsAdmin open={composingDiscount} onClose={() => setComposingDiscount(false)} />}
         {tab === "settings" && config && (
           <div className="admin-config-grid">
             {Object.entries(config).sort(([a], [b]) => (configLabels[a as keyof Config] || a).localeCompare(configLabels[b as keyof Config] || b)).map(([name, ready]) => (

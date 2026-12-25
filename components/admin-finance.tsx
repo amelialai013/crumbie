@@ -155,6 +155,15 @@ export default function AdminFinance({ onNavigate, onDeleted, renderSaleMenu }: 
     await load();
   }
 
+  async function rereadReceipt(receipt: Receipt) {
+    setError("");
+    setBusy(`reread:${receipt.id}`);
+    const response = await fetch(`/api/admin/finance/receipts/${receipt.id}`, { method: "POST" });
+    if (!response.ok) setError(((await response.json().catch(() => null)) as { error?: string } | null)?.error ?? "Could not re-read that receipt.");
+    setBusy("");
+    await load();
+  }
+
   async function saveReceipt(receipt: Receipt, patch: Partial<Receipt>) {
     const response = await fetch(`/api/admin/finance/receipts/${receipt.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
     if (!response.ok) {
@@ -263,7 +272,7 @@ export default function AdminFinance({ onNavigate, onDeleted, renderSaleMenu }: 
             <thead><tr><th>Date</th><th>Supplier</th><th className="fin-hide">Description</th><th className="fin-hide">Category</th><th>Amount</th><th /></tr></thead>
             <tbody>
               {recent.map((r) => (
-                <tr key={r.id}><td>{formatAdminDate(r.date ?? "")}</td><td>{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.supplier}</a> : r.supplier}</td><td className="fin-hide">{r.description || "—"}</td><td className="fin-hide">{r.category}</td><td>{money(-(r.total ?? 0))}</td><td className="admin-table-action"><ReceiptMenu onEdit={() => { setDeleting(false); setEditing(r.id); }} onDelete={() => { setDeleting(true); setEditing(r.id); }} /></td></tr>
+                <tr key={r.id} style={busy === `reread:${r.id}` ? { opacity: 0.5 } : undefined} aria-busy={busy === `reread:${r.id}`}><td>{formatAdminDate(r.date ?? "")}</td><td>{r.link ? <a href={r.link} target="_blank" rel="noreferrer">{r.supplier}</a> : r.supplier}</td><td className="fin-hide">{r.description || "—"}</td><td className="fin-hide">{r.category}</td><td>{money(-(r.total ?? 0))}</td><td className="admin-table-action"><ReceiptMenu onRetry={busy ? undefined : () => void rereadReceipt(r)} onEdit={() => { setDeleting(false); setEditing(r.id); }} onDelete={() => { setDeleting(true); setEditing(r.id); }} /></td></tr>
               ))}
             </tbody>
           </table>

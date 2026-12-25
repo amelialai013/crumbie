@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export default function ReceiptMenu({ onEdit, onDelete, onView }: { onEdit?: () => void; onDelete?: () => void; onView?: () => void }) {
+export default function ReceiptMenu({ onEdit, onDelete, onView, onRetry }: { onRetry?: () => void; onEdit?: () => void; onDelete?: () => void; onView?: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -36,6 +36,7 @@ export default function ReceiptMenu({ onEdit, onDelete, onView }: { onEdit?: () 
         <div className="admin-kebab-menu" role="menu">
           {onView && <button role="menuitem" type="button" onClick={() => { setOpen(false); onView(); }}>View order</button>}
           {onEdit && <button role="menuitem" type="button" onClick={() => { setOpen(false); onEdit(); }}>Edit</button>}
+          {onRetry && <button role="menuitem" type="button" onClick={() => { setOpen(false); onRetry(); }}>Retry</button>}
           {onDelete && <button className="is-danger" role="menuitem" type="button" onClick={() => { setOpen(false); onDelete(); }}>Delete</button>}
         </div>
       )}

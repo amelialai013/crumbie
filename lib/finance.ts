@@ -184,7 +184,7 @@ async function listFiles(token: string, folderId: string, depth = 0): Promise<Dr
 	return out;
 }
 
-const PROMPT = `You read a business receipt or invoice for a small Australian cookie bakery. Return JSON only: {"date":"YYYY-MM-DD or null","supplier":"string","total":number or null (GST-inclusive total paid, exactly as printed on the receipt, in its ORIGINAL currency; never convert it),"currency":"ISO 4217 code of the printed currency, e.g. AUD, USD, CNY. Infer from symbols, country and supplier; use AUD only if the receipt is truly Australian dollars","category":"one of ${RECEIPT_CATEGORIES.join(", ")}","description":"max 8 words, a plain guess at what was bought, e.g. Flour, butter and sugar","confidence":0-1}. Use null when unreadable. Do not guess.`;
+const PROMPT = `You read a business receipt or invoice for a small Australian cookie bakery. Return JSON only: {"date":"YYYY-MM-DD or null","supplier":"string","total":number or null (GST-inclusive total paid, exactly as printed on the receipt, in its ORIGINAL currency; never convert it),"currency":"ISO 4217 code of the printed currency, e.g. AUD, USD, CNY. Infer from symbols, country and supplier; use AUD only if the receipt is truly Australian dollars","category":"one of ${RECEIPT_CATEGORIES.join(", ")}","itemTotals":[numbers, only when total is null],"extras":number or 0,"description":"max 8 words, a plain guess at what was bought, e.g. Flour, butter and sugar","confidence":0-1}. The total is the amount actually paid, i.e. the "Payment total", "Total amount" or "Amount due" line. A line like "GST included in total" is only the tax portion, never the total. If the total is blacked out, redacted or missing, set total to null and instead list only the purchased product amounts (the Total charged column, one number per product, never fee, bag, delivery or credit lines) in "itemTotals", and put the Fees section total minus the Credits section total in "extras" (use each section's printed total once, do not add its sub-lines again); never use a GST, subtotal or fee-only figure as the total. Use null when unreadable.`;
 
 async function download(token: string, file: DriveFile) {
 	const result = await fetchOriginal(token, file);
@@ -224,29 +224,32 @@ export async function usdToAud() {
 	return toAud(1, "USD", null);
 }
 
-async function readReceipt(token: string, file: DriveFile) {
+async function readReceipt(token: string, file: DriveFile, previous?: Receipt) {
 	const { bytes, mimeType } = await download(token, file);
 	const dataUrl = `data:${mimeType};base64,${bytes.toString("base64")}`;
 	const part =
 		mimeType === "application/pdf"
 			? { type: "file", file: { filename: file.name.replace(/[^\w. -]/g, "_").replace(/(\.pdf)?$/i, ".pdf"), file_data: dataUrl } }
-			: { type: "image_url", image_url: { url: dataUrl } };
+			: { type: "image_url", image_url: { url: dataUrl, ...(previous ? { detail: "high" } : {}) } };
 	const response = await fetch("https://api.openai.com/v1/chat/completions", {
 		method: "POST",
 		headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
 		body: JSON.stringify({
 			model: process.env.RECEIPT_MODEL || "gpt-5.4-mini",
 			response_format: { type: "json_object" },
-			messages: [{ role: "user", content: [{ type: "text", text: PROMPT }, part] }],
+			messages: [{ role: "user", content: [{ type: "text", text: previous ? `${PROMPT}\nA previous read was wrong: ${JSON.stringify({ date: previous.date, supplier: previous.supplier, total: previous.total, category: previous.category })}. Read the receipt again carefully and do not repeat those values unless they are really printed.` : PROMPT }, part] }],
 		}),
 		signal: AbortSignal.timeout(60000),
 	});
 	const data = (await response.json().catch(() => null)) as { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number }; error?: { message?: string } } | null;
 	if (data?.usage) await trackOpenAi(data.usage.prompt_tokens ?? 0, data.usage.completion_tokens ?? 0);
 	if (!response.ok) throw new Error(`Receipt reader failed: ${(data?.error?.message ?? response.status).toString().slice(0, 140)}`);
-	const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}") as { date?: string | null; supplier?: string; total?: number | null; currency?: string; category?: string; description?: string; confidence?: number };
+	const parsed = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}") as { date?: string | null; supplier?: string; total?: number | null; itemTotals?: unknown; extras?: number; currency?: string; category?: string; description?: string; confidence?: number };
 	const date = parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : null;
-	const rawTotal = typeof parsed.total === "number" && Number.isFinite(parsed.total) && parsed.total >= 0 ? parsed.total : null;
+	const items = Array.isArray(parsed.itemTotals) ? parsed.itemTotals.filter((n): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0) : [];
+	// Redacted totals are summed in code, because the model adds long lists unreliably.
+	const summed = items.length ? Math.round((items.reduce((a, b) => a + b, 0) + (Number.isFinite(parsed.extras) ? (parsed.extras as number) : 0)) * 100) / 100 : null;
+	const rawTotal = typeof parsed.total === "number" && Number.isFinite(parsed.total) && parsed.total >= 0 ? parsed.total : summed !== null && summed >= 0 ? summed : null;
 	const currency = /^[A-Za-z]{3}$/.test(parsed.currency ?? "") ? (parsed.currency as string).toUpperCase() : "AUD";
 	const total = rawTotal === null ? null : Math.round((await toAud(rawTotal, currency, date)) * 100) / 100;
 	const category = (RECEIPT_CATEGORIES as readonly string[]).includes(parsed.category ?? "") ? (parsed.category as string) : "Other";
@@ -297,6 +300,21 @@ export async function syncReceipts(limit = 6, retryAll = false) {
 	return { processed, remaining: Math.max(0, queue.length - processed), total: files.length };
 }
 
+// Re-reads one receipt with a single model call, hinting at the earlier wrong values; nothing else is touched.
+export async function rereadReceipt(id: string) {
+	const current = await getRecord<Receipt>("receipt", id);
+	if (!current) return null;
+	if (!openaiConfigured()) throw new Error("OPENAI_API_KEY is not set");
+	const tokens = await getGoogle();
+	if (!tokens) throw new Error("Connect Google Drive first");
+	const token = await accessToken(tokens);
+	const file = await drive<DriveFile>(token, `files/${encodeURIComponent(id)}`, { fields: "id,name,mimeType,modifiedTime,webViewLink,thumbnailLink", supportsAllDrives: "true" });
+	const read = await readReceipt(token, file, current);
+	const next: Receipt = { ...current, ...read, name: file.name, modifiedTime: file.modifiedTime, link: file.webViewLink ?? current.link, edited: false };
+	await setRecord("receipt", id, next);
+	return next;
+}
+
 export async function updateReceipt(id: string, patch: Partial<Pick<Receipt, "date" | "supplier" | "total" | "category" | "status" | "description">>) {
 	const current = await getRecord<Receipt>("receipt", id);
 	if (!current) return null;
@@ -305,7 +323,7 @@ export async function updateReceipt(id: string, patch: Partial<Pick<Receipt, "da
 	return next;
 }
 
-export type SquareSale = { date: string; amount: number; at?: string };
+export type SquareSale = { id?: string; date: string; amount: number; at?: string };
 
 export async function squareSales(fromIso: string): Promise<SquareSale[]> {
 	const out: SquareSale[] = [];
@@ -320,11 +338,11 @@ export async function squareSales(fromIso: string): Promise<SquareSale[]> {
 			cache: "no-store",
 		});
 		if (!response.ok) throw new Error(`Square error (${response.status})`);
-		const data = (await response.json()) as { payments?: { status: string; created_at: string; amount_money?: { amount?: number }; refunded_money?: { amount?: number } }[]; cursor?: string };
+		const data = (await response.json()) as { payments?: { id?: string; status: string; created_at: string; amount_money?: { amount?: number }; refunded_money?: { amount?: number } }[]; cursor?: string };
 		for (const payment of data.payments ?? []) {
 			if (payment.status !== "COMPLETED") continue;
 			const cents = (payment.amount_money?.amount ?? 0) - (payment.refunded_money?.amount ?? 0);
-			out.push({ date: payment.created_at.slice(0, 10), amount: cents / 100, at: payment.created_at });
+			out.push({ id: payment.id, date: payment.created_at.slice(0, 10), amount: cents / 100, at: payment.created_at });
 		}
 		cursor = data.cursor ?? "";
 		if (!cursor) break;
