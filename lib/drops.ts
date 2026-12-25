@@ -7,7 +7,7 @@ import { squareConfigured, squareSales, type Receipt } from "@/lib/finance";
 export type Ingredient = { ingredientId?: string; name: string; unit?: "g" | "each"; grams: number; costPerKg: number | null; batchGrams?: number };
 export type Stock = { id: string; name: string; supplier: string; unit?: "g" | "each"; packSize: number; packPrice: number; notes: string };
 export const stockCostPerKg = (s: Pick<Stock, "packSize" | "packPrice">) => (s.packSize > 0 ? Math.round((s.packPrice / s.packSize) * 1000 * 100) / 100 : null);
-export type Recipe = { id: string; name: string; makes?: number; ingredients: Ingredient[] };
+export type Recipe = { id: string; name: string; makes?: number; measureBy?: "quantity" | "grams"; gramsEach?: number; ingredients: Ingredient[] };
 export type Insights = {
 	cookies: number;
 	byFlavour: { name: string; count: number }[];
@@ -127,9 +127,9 @@ export async function updateDrop(id: string, patch: Partial<Pick<Drop, "name" | 
 
 export const removeDrop = (id: string) => deleteRecord("drop", id);
 
-export async function saveRecipe(name: string, ingredients: Ingredient[], makes = 1, existingId?: string) {
+export async function saveRecipe(name: string, ingredients: Ingredient[], makes = 1, existingId?: string, measure?: { measureBy?: "quantity" | "grams"; gramsEach?: number }) {
 	const id = existingId || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || randomUUID();
-	await saveRecord("recipe", { id, name, makes, ingredients } satisfies Recipe);
+	await saveRecord("recipe", { id, name, makes, ingredients, ...(measure?.measureBy === "grams" && measure.gramsEach ? { measureBy: "grams" as const, gramsEach: measure.gramsEach } : {}) } satisfies Recipe);
 }
 
 export const listStock = () => listRecords<Stock>("ingredient");

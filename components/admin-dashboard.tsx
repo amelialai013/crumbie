@@ -2696,6 +2696,8 @@ export default function AdminDashboard() {
     customPrice: "",
     boxRecipes: {} as Record<string, { recipeId: string; quantity: string }[]>,
   });
+  const [productKind, setProductKind] = useState<"single" | "collection">("single");
+  const [singleRecipeId, setSingleRecipeId] = useState("");
   const [recipeOptions, setRecipeOptions] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     fetch("/api/admin/recipes").then((res) => (res.ok ? res.json() : null)).then((data) => { if (data?.recipes) setRecipeOptions(data.recipes.map((r: { id: string; name: string }) => ({ id: r.id, name: r.name }))); }).catch(() => {});
@@ -3712,13 +3714,18 @@ export default function AdminDashboard() {
       { key: "12", size: 12, on: hasPrice(newProduct.price12) },
       { key: "custom", size: customQty, on: hasCustom },
     ];
-    const linesFor = (key: string) =>
-      (newProduct.boxRecipes[key] || [])
+    const singleName = recipeOptions.find((o) => o.id === singleRecipeId)?.name ?? "";
+    const linesFor = (key: string, size: number) =>
+      productKind === "single"
+        ? singleRecipeId ? [{ recipeId: singleRecipeId, name: singleName, quantity: size }] : []
+        : (newProduct.boxRecipes[key] || [])
         .filter((r) => r.recipeId)
         .map((r) => ({ recipeId: r.recipeId, name: recipeOptions.find((o) => o.id === r.recipeId)?.name ?? "", quantity: Math.max(1, Math.floor(Number(r.quantity)) || 1) }));
-    for (const box of boxSizes) {
+    if (productKind === "single") {
+      if (boxSizes.some((box) => box.on) && !singleRecipeId) fieldErrors.singleRecipe = "Select a recipe";
+    } else for (const box of boxSizes) {
       if (!box.on) continue;
-      const lines = linesFor(box.key);
+      const lines = linesFor(box.key, box.size);
       const total = lines.reduce((t, r) => t + r.quantity, 0);
       if (!lines.length) fieldErrors[`recipes-${box.key}`] = "Link at least one recipe";
       else if (total > box.size) fieldErrors[`recipes-${box.key}`] = `You've chosen ${total} but the box holds ${box.size}`;
@@ -3750,19 +3757,19 @@ export default function AdminDashboard() {
       cardImage: heroMode === "dimensions" ? undefined : cardImage || undefined,
       variants: [
         ...(hasPrice(newProduct.price1)
-          ? [{ id: `${slug}-1`, label: "Single serve", quantity: 1, price: Number(newProduct.price1), recipes: linesFor("1") }]
+          ? [{ id: `${slug}-1`, label: "Single serve", quantity: 1, price: Number(newProduct.price1), recipes: linesFor("1", 1) }]
           : []),
         ...(hasPrice(newProduct.price4)
-          ? [{ id: `${slug}-4`, label: "Box of 4", quantity: 4, price: Number(newProduct.price4), recipes: linesFor("4") }]
+          ? [{ id: `${slug}-4`, label: "Box of 4", quantity: 4, price: Number(newProduct.price4), recipes: linesFor("4", 4) }]
           : []),
         ...(hasPrice(newProduct.price6)
-          ? [{ id: `${slug}-6`, label: "Box of 6", quantity: 6, price: Number(newProduct.price6), recipes: linesFor("6") }]
+          ? [{ id: `${slug}-6`, label: "Box of 6", quantity: 6, price: Number(newProduct.price6), recipes: linesFor("6", 6) }]
           : []),
         ...(hasPrice(newProduct.price12)
-          ? [{ id: `${slug}-12`, label: "Box of 12", quantity: 12, price: Number(newProduct.price12), recipes: linesFor("12") }]
+          ? [{ id: `${slug}-12`, label: "Box of 12", quantity: 12, price: Number(newProduct.price12), recipes: linesFor("12", 12) }]
           : []),
         ...(hasCustom
-          ? [{ id: `${slug}-${customQty}`, label: `Box of ${customQty}`, quantity: customQty, price: Number(newProduct.customPrice), recipes: linesFor("custom") }]
+          ? [{ id: `${slug}-${customQty}`, label: `Box of ${customQty}`, quantity: customQty, price: Number(newProduct.customPrice), recipes: linesFor("custom", customQty) }]
           : []),
       ].sort((a, b) => a.quantity - b.quantity),
     };
@@ -3837,6 +3844,11 @@ export default function AdminDashboard() {
         }),
       ),
     };
+    const variantLines = product.variants.map((variant) => variant.recipes ?? []);
+    const firstId = variantLines.find((lines) => lines.length)?.[0]?.recipeId ?? product.recipes?.[0]?.recipeId ?? "";
+    const isSingle = variantLines.every((lines, i) => !lines.length || (lines.length === 1 && lines[0].recipeId === firstId && lines[0].quantity === product.variants[i].quantity));
+    setProductKind(isSingle ? "single" : "collection");
+    setSingleRecipeId(isSingle ? firstId : "");
     setEditingProductId(product.id);
     setProductFieldErrors({});
     setNewProduct(productForm);
@@ -3858,6 +3870,8 @@ export default function AdminDashboard() {
   }
 
   function startNewProduct() {
+    setProductKind("single");
+    setSingleRecipeId("");
     setEditingProductId(null);
     setProductFieldErrors({});
     setNewProduct({ name: "", description: "", ingredients: defaultProductIngredients, allergens: defaultProductAllergens, price1: "", price4: "", price6: "", price12: "", customQty: "", customPrice: "", boxRecipes: {} });
@@ -6483,7 +6497,34 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                     <p className="field-error" role="alert">{productFieldErrors.description}</p>
                   )}
                 </div>
-                {[
+                <div className="field">
+                  <span id="product-kind-label">Product type</span>
+                  <PremiumSelect
+                    labelId="product-kind-label"
+                    placeholder="Select type"
+                    value={productKind}
+                    options={[
+                      { value: "single", label: "Single product", detail: "One recipe in every box size" },
+                      { value: "collection", label: "Collection", detail: "Choose the cookies in each box" },
+                    ]}
+                    onChange={(value) => setProductKind(value === "collection" ? "collection" : "single")}
+                  />
+                </div>
+                {productKind === "single" && (
+                  <div className="field">
+                    <span id="product-single-recipe-label">Recipe</span>
+                    <PremiumSelect
+                      searchable
+                      labelId="product-single-recipe-label"
+                      placeholder="Select recipe"
+                      value={singleRecipeId}
+                      options={[...recipeOptions].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((o) => ({ value: o.id, label: o.name }))}
+                      onChange={setSingleRecipeId}
+                    />
+                    {productFieldErrors.singleRecipe && <p className="field-error" role="alert">{productFieldErrors.singleRecipe}</p>}
+                  </div>
+                )}
+                {productKind === "collection" && [
                   { key: "1", label: "Single serve", size: 1, price: newProduct.price1 },
                   { key: "4", label: "Box of 4", size: 4, price: newProduct.price4 },
                   { key: "6", label: "Box of 6", size: 6, price: newProduct.price6 },

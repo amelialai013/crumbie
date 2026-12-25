@@ -11,6 +11,7 @@ export default function PremiumSelect({
   options,
   placeholder,
   disabled = false,
+  searchable = false,
   onChange,
 }: {
   labelId: string;
@@ -18,9 +19,11 @@ export default function PremiumSelect({
   options: Option[];
   placeholder: string;
   disabled?: boolean;
+  searchable?: boolean;
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const selectedIndex = options.findIndex((option) => option.value === value);
   const [highlightedIndex, setHighlightedIndex] = useState(Math.max(0, selectedIndex));
   const rootRef = useRef<HTMLDivElement>(null);
@@ -28,6 +31,14 @@ export default function PremiumSelect({
   const [floatingStyle, setFloatingStyle] = useState<CSSProperties | undefined>();
   const listId = `select-${useId().replace(/:/g, "")}`;
   const selected = options[selectedIndex];
+  const needle = query.trim().toLowerCase();
+  const visible = options.map((option, index) => ({ option, index })).filter(({ option }) => !needle || option.label.toLowerCase().includes(needle));
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open && searchable) searchRef.current?.focus();
+    if (!open) setQuery("");
+  }, [open, searchable]);
 
   useEffect(() => {
     const close = (event: PointerEvent) => {
@@ -78,7 +89,7 @@ export default function PremiumSelect({
     setOpen(false);
   }
 
-  function handleKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+  function handleKeyDown(event: React.KeyboardEvent<HTMLElement>) {
     if (disabled) return;
     if (event.key === "Escape") {
       setOpen(false);
@@ -90,14 +101,15 @@ export default function PremiumSelect({
       if (!open) {
         setOpen(true);
         setHighlightedIndex(selectedIndex >= 0 ? selectedIndex : 0);
-      } else {
-        setHighlightedIndex((current) => (current + direction + options.length) % options.length);
+      } else if (visible.length) {
+        const at = visible.findIndex((v) => v.index === highlightedIndex);
+        setHighlightedIndex(visible[(at + direction + visible.length) % visible.length].index);
       }
       return;
     }
-    if ((event.key === "Enter" || event.key === " ") && open) {
+    if ((event.key === "Enter" || (event.key === " " && !searchable)) && open) {
       event.preventDefault();
-      select(highlightedIndex);
+      if (visible.some((v) => v.index === highlightedIndex)) select(highlightedIndex);
     }
   }
 
@@ -125,7 +137,26 @@ export default function PremiumSelect({
       </button>
       {open && wrapMenu(
         <ul id={listId} ref={menuRef} className="premium-select-menu" style={floatingStyle} role="listbox" aria-labelledby={labelId}>
-          {options.map((option, index) => (
+          {searchable && (
+            <li role="presentation" className="premium-select-search">
+              <input
+                ref={searchRef}
+                type="text"
+                value={query}
+                placeholder="Search"
+                aria-label="Search options"
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  const q = e.target.value.trim().toLowerCase();
+                  const first = options.findIndex((o) => !q || o.label.toLowerCase().includes(q));
+                  if (first >= 0) setHighlightedIndex(first);
+                }}
+                onKeyDown={handleKeyDown}
+              />
+            </li>
+          )}
+          {searchable && !visible.length && <li role="presentation" className="premium-select-empty">No matches</li>}
+          {visible.map(({ option, index }) => (
             <li
               id={`${listId}-${index}`}
               key={option.value}

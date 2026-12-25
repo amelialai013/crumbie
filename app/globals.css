@@ -11577,3 +11577,32 @@ td:has(.admin-kebab-trigger[aria-expanded="true"]),
 }
 
 .admin-field-hint { display: block; margin-top: 8px; font-size: .78rem; opacity: .7; }
+
+@media (min-width:761px) {
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(1) { width: auto !important; }
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(2) { width: 140px !important; padding-right: 0; }
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(3) { width: 220px !important; }
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(4) { width: 200px !important; }
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(5) { width: 64px !important; }
+}
+
+.admin-recipe-view { table-layout: auto !important; width: 100%; }
+.admin-recipe-view :is(th, td) { width: auto !important; white-space: nowrap; }
+.admin-recipe-view :is(th, td):first-child { white-space: normal; width: 50% !important; }
+.admin-recipe-view :is(th, td):not(:first-child) { text-align: right; }
+
+@media (min-width:761px) {
+  .admin-recipes .admin-stack-table { width: 100% !important; table-layout: fixed !important; }
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(1) { width: 38% !important; }
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(2) { width: 14% !important; }
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(3) { width: 20% !important; }
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(4) { width: 20% !important; }
+  .admin-recipes .admin-stack-table :is(th, td):nth-child(5) { width: 8% !important; }
+}
+
+.premium-select-menu .premium-select-search { position: sticky; top: 0; z-index: 1; padding: 8px 8px 6px; background: #1d1812; cursor: default; }
+.premium-select-menu .premium-select-search input { width: 100%; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(239, 205, 170, .3); background: transparent; color: #efcdaa; font: inherit; font-size: .9rem; }
+.premium-select-menu .premium-select-search input:focus { outline: none; border-color: #efcdaa; }
+.premium-select-menu .premium-select-empty { padding: 12px 16px; opacity: .6; cursor: default; }
+
+.premium-select-menu .premium-select-search { top: -10px; margin: -10px -10px 4px; padding: 10px 10px 8px; background: #1d1812 !important; border-radius: 16px 16px 0 0; z-index: 2; }

@@ -5,7 +5,7 @@ import { isAdmin } from "@/lib/session";
 
 const unauthorized = () => NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-type Body = { name?: string; makes?: unknown; ingredients?: { ingredientId?: unknown; grams?: unknown }[]; id?: string };
+type Body = { name?: string; makes?: unknown; measureBy?: unknown; gramsEach?: unknown; ingredients?: { ingredientId?: unknown; grams?: unknown }[]; id?: string };
 
 export async function GET() {
 	if (!(await isAdmin())) return unauthorized();
@@ -27,7 +27,7 @@ export async function PUT(request: Request) {
 	if (!ingredients.length) return NextResponse.json({ error: "Choose at least one ingredient and an amount" }, { status: 400 });
 	const makes = Math.floor(Number(body.makes));
 	if (!(makes >= 1 && makes <= 10000)) return NextResponse.json({ error: "Enter how many this recipe makes" }, { status: 400 });
-	await saveRecipe(name, ingredients, makes, body.id ? String(body.id) : undefined);
+	await saveRecipe(name, ingredients, makes, body.id ? String(body.id) : undefined, { measureBy: body.measureBy === "grams" ? "grams" : "quantity", gramsEach: Number(body.gramsEach) > 0 ? Math.min(100000, Number(body.gramsEach)) : undefined });
 	return NextResponse.json({ recipes: await listRecipes() });
 }
 

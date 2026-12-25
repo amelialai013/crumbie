@@ -5,7 +5,7 @@ import CrumbLoader from "./crumb-loader";
 import PremiumSelect from "./premium-select";
 
 type Ingredient = { ingredientId?: string; name: string; unit?: "g" | "each"; grams: number; costPerKg: number | null; batchGrams?: number };
-type Recipe = { id: string; name: string; makes?: number; ingredients: Ingredient[] };
+type Recipe = { id: string; name: string; makes?: number; measureBy?: "quantity" | "grams"; gramsEach?: number; ingredients: Ingredient[] };
 type Row = { ingredientId: string; grams: string };
 type Option = { id: string; name: string; unit?: "g" | "each"; costPerKg: number | null };
 
@@ -20,7 +20,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
   const [error, setError] = useState("");
   const [product, setProduct] = useState("");
   const [makes, setMakes] = useState("1");
-  const [qtyMode, setQtyMode] = useState<"quantity" | "grams">("quantity");
+  const [qtyMode, setQtyMode] = useState<"quantity" | "grams">("grams");
   const [gramsEach, setGramsEach] = useState("");
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [saving, setSaving] = useState(false);
@@ -31,6 +31,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
   const [menuId, setMenuId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [duplicating, setDuplicating] = useState(false);
+  const [viewing, setViewing] = useState<Recipe | null>(null);
   const totalGrams = rows.reduce((t, r) => (options.find((o) => o.id === r.ingredientId)?.unit === "each" ? t : t + (Number(r.grams) || 0)), 0);
   const computedQty = Number(gramsEach) > 0 && totalGrams > 0 ? Math.max(1, Math.round(totalGrams / Number(gramsEach))) : 0;
   const finalQty = qtyMode === "grams" ? String(computedQty) : makes;
@@ -59,7 +60,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
   function cancel() {
     setProduct("");
     setMakes("1");
-    setQtyMode("quantity");
+    setQtyMode("grams");
     setGramsEach("");
     setRows([blank()]);
     setError("");
@@ -74,8 +75,8 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
     setMenuId(null);
     setProduct(r.name);
     setMakes(String(r.makes ?? 1));
-    setQtyMode("quantity");
-    setGramsEach("");
+    setQtyMode(r.measureBy === "grams" && r.gramsEach ? "grams" : "quantity");
+    setGramsEach(r.gramsEach ? String(r.gramsEach) : "");
     setRows(r.ingredients.map((i) => ({ ingredientId: i.ingredientId ?? "", grams: String(i.batchGrams ?? i.grams) })));
     setError("");
     setEditId(r.id);
@@ -128,7 +129,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
     if (!(Math.floor(Number(finalQty)) >= 1)) return setError(qtyMode === "grams" ? "Enter the grams per serving and the ingredient amounts" : "Enter how many this recipe makes");
     setSaving(true);
     setError("");
-    const { ok, data } = await send("PUT", { id: editId ?? undefined, name: product, makes: finalQty, ingredients: rows });
+    const { ok, data } = await send("PUT", { id: editId ?? undefined, name: product, makes: finalQty, measureBy: qtyMode, gramsEach: qtyMode === "grams" ? gramsEach : undefined, ingredients: rows });
     setSaving(false);
     if (!ok) return setError(data?.error || "Unable to save recipe");
     setRecipes(data.recipes);
@@ -186,7 +187,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
                 <div className="admin-create-order-line drop-recipe-row" key={n}>
                   <div className="field">
                     <span id={`recipe-ing-${n}`}>Ingredient</span>
-                    <PremiumSelect labelId={`recipe-ing-${n}`} placeholder="Select ingredient" value={row.ingredientId} options={options.map((o) => ({ value: o.id, label: o.name }))} onChange={(v) => update(n, { ingredientId: v })} />
+                    <PremiumSelect searchable labelId={`recipe-ing-${n}`} placeholder="Select ingredient" value={row.ingredientId} options={[...options].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })).map((o) => ({ value: o.id, label: o.name }))} onChange={(v) => update(n, { ingredientId: v })} />
                   </div>
                   <label className="field"><span>{options.find((o) => o.id === row.ingredientId)?.unit === "each" ? "Units" : "Grams"}</span><input placeholder="25" inputMode="decimal" value={row.grams} onChange={(e) => update(n, { grams: e.target.value })} /></label>
                   {rows.length > 1 && (
@@ -213,11 +214,47 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
           </form>
         </div>
       )}
+      {viewing && (() => {
+        const qty = viewing.makes ?? 1;
+        const weight = Math.round(viewing.ingredients.reduce((t, i) => t + (i.unit === "each" ? 0 : i.grams), 0) * 10) / 10;
+        const cost = cookieCost(viewing);
+        return (
+          <div className="admin-confirm-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setViewing(null); }}>
+            <div className="admin-newsletter-modal admin-gift-modal" role="dialog" aria-modal="true" aria-label="View recipe">
+              <div className="admin-modal-header">
+                <h2>{viewing.name}</h2>
+                <button className="btn btn-light admin-product-close" type="button" aria-label="Close modal" title="Close" onClick={() => setViewing(null)}>
+                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="m5 5 10 10M15 5 5 15" /></svg>
+                </button>
+              </div>
+              <div className="admin-modal-body">
+                <p className="drop-step-label">Quantity {qty} · Total dough {weight} g · Cost per product {cost == null ? "—" : money(cost)}</p>
+                <table className="table admin-recipe-view">
+                  <thead><tr><th>Ingredient</th><th>Amount (batch)</th><th>Cost (batch)</th></tr></thead>
+                  <tbody>
+                    {viewing.ingredients.map((i, n) => (
+                      <tr key={n}>
+                        <td>{i.name}</td>
+                        <td>{`${Math.round(i.grams * qty * 10) / 10} ${i.unit === "each" ? "units" : "g"}`}</td>
+                        <td>{i.costPerKg == null ? "—" : money((i.grams * qty * i.costPerKg) / 1000)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="admin-newsletter-modal-actions">
+                <button className="btn btn-light" type="button" onClick={() => setViewing(null)}>Close</button>
+                <button className="btn btn-dark" type="button" onClick={() => { const r = viewing; setViewing(null); startEdit(r); }}>Edit</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {error && !modalOpen ? <p>{error}</p> : !error && recipes === null && <CrumbLoader label="Loading recipes" />}
       {recipes && (
         <table className="table admin-stack-table">
           <thead>
-            <tr><th>Recipe</th><th>Ingredients</th><th>Quantity</th><th>Weight per product</th><th>Cost per product</th><th aria-label="Actions" /></tr>
+            <tr><th>Recipe</th><th>Quantity</th><th>Weight p/product</th><th>Cost p/product</th><th aria-label="Actions" /></tr>
           </thead>
           <tbody>
             {recipes.length ? recipes.map((r) => {
@@ -225,10 +262,9 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
               return (
                 <tr key={r.id}>
                   <td data-label="Recipe">{r.name}</td>
-                  <td data-label="Ingredients">{r.ingredients.map((i) => i.name).join(", ")}</td>
                   <td data-label="Quantity">{r.makes ?? 1}</td>
-                  <td data-label="Weight per product">{Math.round(r.ingredients.reduce((t, i) => t + (i.unit === "each" ? 0 : i.grams), 0) * 10) / 10} g</td>
-                  <td data-label="Cost per product">{cost == null ? "—" : money(cost)}</td>
+                  <td data-label="Weight p/product">{Math.round(r.ingredients.reduce((t, i) => t + (i.unit === "each" ? 0 : i.grams), 0) * 10) / 10} g</td>
+                  <td data-label="Cost p/product">{cost == null ? "—" : money(cost)}</td>
                   <td className="admin-table-action">
                     <div className="admin-kebab">
                       <button aria-expanded={menuId === r.id} aria-haspopup="menu" aria-label="Recipe actions" className="admin-kebab-trigger" type="button" onClick={() => setMenuId((current) => (current === r.id ? null : r.id))}>
@@ -240,6 +276,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
                       </button>
                       {menuId === r.id && (
                         <div className="admin-kebab-menu" role="menu">
+                          <button role="menuitem" type="button" onClick={() => { setMenuId(null); setViewing(r); }}>View</button>
                           <button role="menuitem" type="button" onClick={() => startEdit(r)}>Edit</button>
                           <button role="menuitem" type="button" onClick={() => startDuplicate(r)}>Duplicate</button>
                           <button className="is-danger" role="menuitem" type="button" onClick={() => void remove(r)}>Delete</button>
@@ -250,7 +287,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
                 </tr>
               );
             }) : (
-              <tr><td colSpan={6}>No recipes yet</td></tr>
+              <tr><td colSpan={5}>No recipes yet</td></tr>
             )}
           </tbody>
         </table>
