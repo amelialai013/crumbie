@@ -32,6 +32,15 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
   const [editId, setEditId] = useState<string | null>(null);
   const [duplicating, setDuplicating] = useState(false);
   const [viewing, setViewing] = useState<Recipe | null>(null);
+  const [sort, setSort] = useState("az");
+  const weightOf = (r: Recipe) => r.ingredients.reduce((t, i) => t + (i.unit === "each" ? 0 : i.grams), 0);
+  const sortedRecipes = [...(recipes ?? [])].sort((a, b) => {
+    const byName = a.name.localeCompare(b.name);
+    if (sort === "az") return byName;
+    if (sort === "za") return -byName;
+    const key = sort.startsWith("weight") ? weightOf : sort.startsWith("cost") ? (r: Recipe) => cookieCost(r) ?? 0 : (r: Recipe) => r.makes ?? 0;
+    return (sort.endsWith("high") ? key(b) - key(a) : key(a) - key(b)) || byName;
+  });
   const totalGrams = rows.reduce((t, r) => (options.find((o) => o.id === r.ingredientId)?.unit === "each" ? t : t + (Number(r.grams) || 0)), 0);
   const computedQty = Number(gramsEach) > 0 && totalGrams > 0 ? Math.max(1, Math.round(totalGrams / Number(gramsEach))) : 0;
   const finalQty = qtyMode === "grams" ? String(computedQty) : makes;
@@ -252,12 +261,21 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
       })()}
       {error && !modalOpen ? <p>{error}</p> : !error && recipes === null && <CrumbLoader label="Loading recipes" />}
       {recipes && (
+        <div className="admin-enquiry-filters">
+          <div className="admin-enquiry-filter">
+            <span id="recipe-sort">Sort by</span>
+            <PremiumSelect labelId="recipe-sort" placeholder="A to Z" value={sort} options={[{ value: "az", label: "A to Z" }, { value: "za", label: "Z to A" }, { value: "weight-high", label: "Weight p/product: high to low" }, { value: "weight-low", label: "Weight p/product: low to high" }, { value: "cost-high", label: "Cost p/product: high to low" }, { value: "cost-low", label: "Cost p/product: low to high" }, { value: "qty-high", label: "Quantity: high to low" }, { value: "qty-low", label: "Quantity: low to high" }]} onChange={setSort} />
+          </div>
+          {sort !== "az" && <button type="button" className="admin-filter-reset" onClick={() => setSort("az")}>Reset filters</button>}
+        </div>
+      )}
+      {recipes && (
         <table className="table admin-stack-table">
           <thead>
             <tr><th>Recipe</th><th>Quantity</th><th>Weight p/product</th><th>Cost p/product</th><th aria-label="Actions" /></tr>
           </thead>
           <tbody>
-            {recipes.length ? recipes.map((r) => {
+            {recipes.length ? sortedRecipes.map((r) => {
               const cost = cookieCost(r);
               return (
                 <tr key={r.id}>
