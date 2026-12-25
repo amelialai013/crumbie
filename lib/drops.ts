@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { deleteRecord, getRecord, listRecords, saveRecord, setRecord } from "@/lib/store";
 import { getProducts } from "@/lib/catalog-store";
+import type { Product } from "@/lib/catalog";
 import { squareConfigured, squareSales, type Receipt } from "@/lib/finance";
 
 export type Ingredient = { ingredientId?: string; name: string; unit?: "g" | "each"; grams: number; costPerKg: number | null; batchGrams?: number };
@@ -73,6 +74,11 @@ export async function dropData() {
 						continue;
 					}
 					const n = l.productName ?? "Products";
+					const linked = products.find((p) => p.name.toLowerCase() === n.toLowerCase())?.variants.find((v) => v.label === (l.variantLabel ?? ""))?.recipes;
+					if (linked?.length) {
+						for (const r of linked) flavours.set(r.name, (flavours.get(r.name) ?? 0) + r.quantity * (l.quantity ?? 1));
+						continue;
+					}
 					flavours.set(n, (flavours.get(n) ?? 0) + cookiesIn(n, l.variantLabel ?? "", l.quantity ?? 1));
 				}
 			}
@@ -129,7 +135,37 @@ export const removeDrop = (id: string) => deleteRecord("drop", id);
 
 export async function saveRecipe(name: string, ingredients: Ingredient[], makes = 1, existingId?: string, measure?: { measureBy?: "quantity" | "grams"; gramsEach?: number }) {
 	const id = existingId || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || randomUUID();
+	const previous = existingId ? (await listRecords<Recipe>("recipe")).find((r) => r.id === existingId) : undefined;
+	if (previous && previous.name !== name) await propagateRecipeRename(id, previous.name, name);
 	await saveRecord("recipe", { id, name, makes, ingredients, ...(measure?.measureBy === "grams" && measure.gramsEach ? { measureBy: "grams" as const, gramsEach: measure.gramsEach } : {}) } satisfies Recipe);
+}
+
+async function propagateRecipeRename(id: string, from: string, to: string) {
+	type Link = { recipeId: string; name: string; quantity: number };
+	const relink = (links?: Link[]) => links?.map((r) => (r.recipeId === id ? { ...r, name: to } : r));
+	const [products, orders] = await Promise.all([listRecords<Product & { removed?: boolean }>("product"), listRecords<Record<string, unknown> & { id: string; lines?: { productName?: string; contents?: { name: string; quantity: number }[] }[] }>("order")]);
+	for (const product of products) {
+		const touched = [product.recipes, ...product.variants.map((v) => v.recipes)].some((links) => links?.some((r) => r.recipeId === id));
+		if (!touched) continue;
+		await saveRecord("product", { ...product, ...(product.recipes ? { recipes: relink(product.recipes) } : {}), variants: product.variants.map((v) => (v.recipes ? { ...v, recipes: relink(v.recipes) } : v)) });
+	}
+	for (const order of orders) {
+		if (!order.lines?.some((l) => l.contents?.some((c) => c.name === from))) continue;
+		const lines = order.lines.map((l) => (l.contents?.some((c) => c.name === from) ? { ...l, productName: l.productName?.split(from).join(to), contents: l.contents.map((c) => (c.name === from ? { ...c, name: to } : c)) } : l));
+		await setRecord("order", order.id, { ...order, lines });
+	}
+}
+
+/** Repairs product recipe links whose cached name is stale after a rename. */
+export async function syncRecipeNames() {
+	const [recipes, products] = await Promise.all([listRecords<Recipe>("recipe"), listRecords<Product & { removed?: boolean }>("product")]);
+	const names = new Map(recipes.map((r) => [r.id, r.name]));
+	const stale = (links?: { recipeId: string; name: string }[]) => !!links?.some((r) => names.has(r.recipeId) && names.get(r.recipeId) !== r.name);
+	const fix = <T extends { recipeId: string; name: string }>(links?: T[]) => links?.map((r) => (names.has(r.recipeId) ? { ...r, name: names.get(r.recipeId)! } : r));
+	for (const product of products) {
+		if (!stale(product.recipes) && !product.variants.some((v) => stale(v.recipes))) continue;
+		await saveRecord("product", { ...product, ...(product.recipes ? { recipes: fix(product.recipes) } : {}), variants: product.variants.map((v) => (v.recipes ? { ...v, recipes: fix(v.recipes) } : v)) });
+	}
 }
 
 export const listStock = () => listRecords<Stock>("ingredient");

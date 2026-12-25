@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getProducts } from "@/lib/catalog-store";
-import { listRecipes, listStock, removeRecipe, saveRecipe, stockCostPerKg } from "@/lib/drops";
+import { listRecipes, listStock, removeRecipe, saveRecipe, stockCostPerKg, syncRecipeNames } from "@/lib/drops";
 import { isAdmin } from "@/lib/session";
 
 const unauthorized = () => NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -9,6 +9,7 @@ type Body = { name?: string; makes?: unknown; measureBy?: unknown; gramsEach?: u
 
 export async function GET() {
 	if (!(await isAdmin())) return unauthorized();
+	await syncRecipeNames().catch(() => {});
 	const [recipes, products, stock] = await Promise.all([listRecipes(), getProducts({ includeArchived: true }).catch(() => []), listStock()]);
 	return NextResponse.json({ recipes, products: products.map((p) => p.name), ingredients: stock.map((i) => ({ id: i.id, name: i.name, unit: i.unit ?? "g", costPerKg: stockCostPerKg(i) })) });
 }
