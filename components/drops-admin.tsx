@@ -288,7 +288,7 @@ export default function DropsAdmin({ open, onClose }: { open: boolean; onClose: 
                 {i.ingredients.length ? (
                   <table className="table admin-stack-table drop-detail-table drop-t-ingredients">
                     <thead><tr><th>Ingredient</th><th>Quantity</th><th>Est. cost</th></tr></thead>
-                    <tbody>{i.ingredients.map((g) => <tr key={g.name}><td data-label="Ingredient">{g.name}</td><td data-label="Quantity">{g.unit === "each" ? `${Math.round(g.kg * 1000).toLocaleString("en-AU")} servings` : `${g.kg.toLocaleString("en-AU")} kg`}</td><td data-label="Est. cost">{g.cost == null ? "—" : money(g.cost)}</td></tr>)}</tbody>
+                    <tbody>{i.ingredients.map((g) => <tr key={g.name}><td data-label="Ingredient">{g.name}</td><td data-label="Quantity">{g.unit === "each" ? `${Math.round(g.kg * 1000).toLocaleString("en-AU")} units` : `${g.kg.toLocaleString("en-AU")} kg`}</td><td data-label="Est. cost">{g.cost == null ? "—" : money(g.cost)}</td></tr>)}</tbody>
                   </table>
                 ) : <p className="drop-insight-note">{i.cookies ? "Add recipes under Catalogue → Recipes to see what this event used." : "No cookies sold yet."}</p>}
                 {i.missingRecipes.length > 0 && i.ingredients.length > 0 && <p className="drop-insight-note">No recipe yet for {i.missingRecipes.join(", ")}, so those cookies are not counted here.</p>}
