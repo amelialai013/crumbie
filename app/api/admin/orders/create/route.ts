@@ -18,7 +18,7 @@ const schema = z.object({
 			z.object({
 				productId: z.string().min(1).optional(),
 				variantId: z.string().min(1).optional(),
-				customProduct: z.object({ name: z.string().trim().min(1).max(120), price: z.number().min(0).max(10000), boxSize: z.number().int().min(1).max(100).optional(), contents: z.array(z.object({ name: z.string().trim().min(1).max(120), quantity: z.number().int().min(1).max(100) })).max(40).optional() }).optional(),
+				customProduct: z.object({ name: z.string().trim().min(1), price: z.number().min(0).max(10000), boxSize: z.number().int().min(1).max(100).optional(), contents: z.array(z.object({ name: z.string().trim().min(1).max(120), quantity: z.number().int().min(1).max(100) })).max(40).optional() }).optional(),
 				quantity: z.number().int().min(1).max(100),
 				pickupDateId: z.string().optional(),
 				customPickup: slotSchema.optional(),

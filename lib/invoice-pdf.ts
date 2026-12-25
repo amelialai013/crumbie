@@ -13,7 +13,7 @@ export type InvoiceInput = {
 	items: InvoiceItem[];
 };
 
-export const bankDetails = { name: "Club Crumbie", bsb: "062 948", account: "75103690" };
+export const bankDetails = { name: "Amelia Lai", bsb: "062 948", account: "75103690" };
 
 const brown = rgb(0.102, 0.078, 0.051);
 const ink = brown;
@@ -100,18 +100,30 @@ export async function renderInvoicePdf(input: InvoiceInput) {
 	};
 
 	let total = 0;
+	const maxName = qtyX - M - 60;
+	const wrap = (value: string) => {
+		const lines: string[] = [];
+		let current = "";
+		for (const word of value.split(/\s+/).filter(Boolean)) {
+			const next = current ? `${current} ${word}` : word;
+			if (current && sans.widthOfTextAtSize(next, 10) > maxName) {
+				lines.push(current);
+				current = word;
+			} else current = next;
+		}
+		if (current) lines.push(current);
+		return lines.length ? lines : [""];
+	};
 	for (const item of input.items) {
-		if (y - (item.note ? 44 : 32) < 60) y = continuePage();
+		const nameLines = wrap(safe(item.name));
+		const step = 32 + 13 * (nameLines.length - 1) + (item.note ? 12 : 0);
+		if (y - step < 60) y = continuePage();
 		const amount = item.cents * item.quantity;
 		total += amount;
-		const name = safe(item.name);
-		let shown = name;
-		while (shown.length > 1 && sans.widthOfTextAtSize(shown, 10) > qtyX - M - 60) shown = shown.slice(0, -1);
-		text(shown === name ? name : `${shown.trimEnd()}...`, M, y, 10, sans);
-		if (item.note) text(item.note, M, y - 13, 8, sans, soft);
+		nameLines.forEach((part, i) => text(part, M, y - 13 * i, 10, sans));
+		if (item.note) text(item.note, M, y - 13 * nameLines.length, 8, sans, soft);
 		right(String(item.quantity), qtyX, y, 10, sans);
 		right(money(amount), W - M, y, 10, sans);
-		const step = item.note ? 44 : 32;
 		rule(y - step + 18);
 		y -= step;
 	}

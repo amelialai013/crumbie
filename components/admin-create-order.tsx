@@ -196,6 +196,16 @@ export default function AdminCreateOrder({
   }
 
   const boxSizes = Array.from(new Set(products.flatMap((p) => p.variants.map((v) => v.quantity ?? Number(/\d+/.exec(v.label)?.[0] ?? 0))).filter((n) => n > 0))).sort((a, b) => a - b);
+  const autoName = (size: string, contents: Record<string, string>) => {
+    if (!size) return "";
+    const picked = Object.entries(contents).map(([name, q]) => [name, Math.floor(Number(q)) || 0] as const).filter(([, q]) => q > 0);
+    if (!picked.length) return `Custom box of ${size}`;
+    return (picked.length === 1 ? `Box of ${size} ${picked[0][0]}` : `Custom box of ${size} (${picked.map(([name, q]) => `${q} x ${name}`).join(", ")})`);
+  };
+  const withAutoName = (line: Line, size: string, contents: Record<string, string>): Partial<Line> => {
+    const wasAuto = !line.customName.trim() || line.customName === autoName(line.boxSize, line.contents);
+    return { boxSize: size, contents, ...(wasAuto ? { customName: autoName(size, contents) } : {}) };
+  };
   const contentsTotal = (line: Line) => Object.values(line.contents).reduce((sum, v) => sum + (Math.floor(Number(v)) || 0), 0);
 
   const patchLine = (index: number, patch: Partial<Line>) =>
@@ -515,7 +525,7 @@ export default function AdminCreateOrder({
                 {line.productId === CUSTOM && (
                   <div className={fc(`cname-${index}`, "admin-create-order-date")}>
                     <label htmlFor={`co-cname-${index}`}>Product name</label>
-                    <input id={`co-cname-${index}`} value={line.customName} maxLength={120} onChange={(e) => patchLine(index, { customName: e.target.value })} autoComplete="off" />
+                    <input id={`co-cname-${index}`} value={line.customName} onChange={(e) => patchLine(index, { customName: e.target.value })} autoComplete="off" />
                     {submitted && invalid.has(`cname-${index}`) && <p className="field-error" role="alert">Enter a product name</p>}
                   </div>
                 )}
@@ -527,7 +537,7 @@ export default function AdminCreateOrder({
                       value={line.boxSize}
                       options={[{ value: "", label: "No box" }, ...boxSizes.map((n) => ({ value: String(n), label: `Box of ${n}` }))]}
                       placeholder="No box"
-                      onChange={(value) => patchLine(index, { boxSize: value, contents: {} })}
+                      onChange={(value) => patchLine(index, withAutoName(line, value, {}))}
                     />
                   </div>
                 )}
@@ -536,7 +546,7 @@ export default function AdminCreateOrder({
                     {[...products, ...archivedProducts].map((p) => (
                       <div className="admin-box-contents-row" key={p.id}>
                         <span>{p.name}{archivedProducts.some((a) => a.id === p.id) ? " (archived)" : ""}</span>
-                        <div className="field"><NumberInput id={`co-contents-${index}-${p.id}`} min={0} max={Number(line.boxSize)} value={line.contents[p.name] ?? "0"} onChange={(v) => patchLine(index, { contents: { ...line.contents, [p.name]: v } })} /></div>
+                        <div className="field"><NumberInput id={`co-contents-${index}-${p.id}`} min={0} max={Number(line.boxSize)} value={line.contents[p.name] ?? "0"} onChange={(v) => patchLine(index, withAutoName(line, line.boxSize, { ...line.contents, [p.name]: v }))} /></div>
                       </div>
                     ))}
                     {submitted && invalid.has(`contents-${index}`) && <p className="field-error" role="alert">Choose exactly {line.boxSize} products</p>}
