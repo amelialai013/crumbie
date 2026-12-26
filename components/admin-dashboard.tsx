@@ -5447,7 +5447,7 @@ export default function AdminDashboard() {
 order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillment email not sent" role="img">–</span> : <svg className="admin-status-tick admin-status-cross" aria-label="No customer email" role="img" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
 )}
 </td>
-                    <td data-label="Order">{order.id ? order.id.slice(0, 8).toUpperCase() : "—"}</td>
+                    <td data-label="Order">{order.id ? <button type="button" className="admin-recipe-name-link" onClick={() => setViewOrderId(order.id ?? null)}>{order.id.slice(0, 8).toUpperCase()}</button> : "—"}</td>
                     <td data-label="Customer" className="admin-order-customer">
                       <strong>{order.customer?.name}</strong>
                       <span>{order.customer?.email}</span>

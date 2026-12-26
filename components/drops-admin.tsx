@@ -308,7 +308,6 @@ export default function DropsAdmin({ open, onClose }: { open: boolean; onClose: 
               {(i.cookies > 0 || i.squareItems.length > 0) && <section className="drop-insight-panel">
                 {i.cookies ? (
                   <>
-                    <div className="drop-insight-big">{i.cookies.toLocaleString("en-AU")} <span>products sold</span></div>
                     <div className="drop-stack drop-flavour-stack">{i.byFlavour.map((f, n) => <i key={f.name} style={{ width: `${(f.count / i.cookies) * 100}%`, background: flavourShade(n, i.byFlavour.length) }} title={`${f.name}: ${f.count}`} />)}</div>
                     <ul className="drop-flavour-legend" style={{ "--legend-rows": Math.ceil(i.byFlavour.length / 2) } as React.CSSProperties}>{i.byFlavour.map((f, n) => <li key={f.name}><span><b style={{ background: flavourShade(n, i.byFlavour.length) }} />{f.name}</span><span>{f.count.toLocaleString("en-AU")} · {Math.round((f.count / i.cookies) * 100)}%</span></li>)}</ul>
                   </>
@@ -316,27 +315,25 @@ export default function DropsAdmin({ open, onClose }: { open: boolean; onClose: 
                 {i.squareItems.length > 0 && <SquareLinks items={i.squareItems} recipes={data.recipeOptions} onSaved={setData} />}
               </section>}
               {(i.costPerCookie != null || i.spend.length > 0) && <section className={`drop-insight-panel drop-insight-split${i.costPerCookie != null && i.spend.length > 0 ? "" : " is-single"}`}>
-                {i.costPerCookie != null && <div>
-                  <div className="drop-insight-label">Cost per product</div>
+                {i.costPerCookie != null && <div className="drop-stats">
                   {i.costPerCookie != null ? (
                     <>
-                      <div className="drop-insight-big">{money(i.costPerCookie)}</div>
-                      <p className="drop-insight-note">{money(d.costs)} across {i.cookies.toLocaleString("en-AU")} products</p>
+                      <div className="drop-insight-big">{i.cookies.toLocaleString("en-AU")} <span>products sold</span></div>
+                      <div className="drop-insight-big">{money(i.costPerCookie)} <span>cost per product</span></div>
                       {i.avgPrice != null && (
                         <>
-                          <div className="drop-meter"><div><span>Sold for (average)</span><span>{money(i.avgPrice)}</span></div><div className="drop-meter-track"><i style={{ width: "100%" }} /></div></div>
-                          <div className="drop-meter"><div><span>Cost to make</span><span>{money(i.costPerCookie)}</span></div><div className="drop-meter-track"><i style={{ width: `${Math.min(100, (i.costPerCookie / i.avgPrice) * 100)}%` }} /></div></div>
+                          <div className="drop-insight-big drop-avg-big">{money(i.avgPrice)} <span>average sale</span></div>
                         </>
                       )}
                     </>
                   ) : null}
                 </div>}
                 {i.spend.length > 0 && <div>
-                  <div className="drop-insight-label">Spend by category</div>
                   {i.spend.length ? (
                     <>
+                      <div className="drop-insight-big">{money(d.costs)} <span>total costs</span></div>
                       <div className="drop-stack">{i.spend.map((c, n) => <i key={c.category} style={{ width: `${(c.amount / d.costs) * 100}%`, background: SPEND_SHADES[Math.min(n, SPEND_SHADES.length - 1)] }} title={c.category} />)}</div>
-                      <ul className="drop-spend">{i.spend.map((c, n) => <li key={c.category}><span><b style={{ background: SPEND_SHADES[Math.min(n, SPEND_SHADES.length - 1)] }} />{c.category}</span><span>{money(c.amount)}</span></li>)}</ul>
+                      <ul className="drop-spend" style={{ "--legend-rows": Math.ceil(i.spend.length / 2) } as React.CSSProperties}>{i.spend.map((c, n) => <li key={c.category}><span><b style={{ background: SPEND_SHADES[Math.min(n, SPEND_SHADES.length - 1)] }} />{c.category}</span><span>{money(c.amount)}</span></li>)}</ul>
                     </>
                   ) : null}
                 </div>}

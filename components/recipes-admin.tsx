@@ -279,7 +279,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
               const cost = cookieCost(r);
               return (
                 <tr key={r.id}>
-                  <td data-label="Recipe">{r.name}</td>
+                  <td data-label="Recipe"><button type="button" className="admin-recipe-name-link" onClick={() => setViewing(r)}>{r.name}</button></td>
                   <td data-label="Quantity">{r.makes ?? 1}</td>
                   <td data-label="Weight p/product">{Math.round(r.ingredients.reduce((t, i) => t + (i.unit === "each" ? 0 : i.grams), 0) * 10) / 10} g</td>
                   <td data-label="Cost p/product">{cost == null ? "—" : money(cost)}</td>
