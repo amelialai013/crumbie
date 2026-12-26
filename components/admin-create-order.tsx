@@ -31,7 +31,7 @@ const emptyLine = (): Line => ({ productId: "", variantId: "", quantity: "1", pi
 const money = (value: number) => `$${value.toFixed(2).replace(/\.00$/, "")}`;
 const dateLabel = (item: DateOption) => `${formatAdminDate(item.date)} · ${item.window}`;
 
-function NumberInput({ id, value, onChange, min, max, step = 1 }: { id: string; value: string; onChange: (value: string) => void; min: number; max?: number; step?: number }) {
+export function NumberInput({ id, value, onChange, min, max, step = 1 }: { id: string; value: string; onChange: (value: string) => void; min: number; max?: number; step?: number }) {
   const nudge = (direction: 1 | -1) => {
     const next = (Number(value) || 0) + direction * step;
     const clamped = Math.min(max ?? Infinity, Math.max(min, next));

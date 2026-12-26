@@ -3,17 +3,80 @@
 import { useEffect, useState } from "react";
 import CrumbLoader from "./crumb-loader";
 import SearchInput from "./search-input";
+import PremiumSelect from "./premium-select";
+import { NumberInput } from "./admin-create-order";
 import { formatAdminDate } from "@/lib/format-date";
 
 type OrderOpt = { id: string; date: string; who: string; description?: string; amount: number };
 type ReceiptOpt = { id: string; date: string; supplier: string; description?: string; amount: number };
-type Insights = { cookies: number; byFlavour: { name: string; count: number }[]; spend: { category: string; amount: number }[]; costPerCookie: number | null; avgPrice: number | null; ingredients: { name: string; kg: number; unit?: "g" | "each"; cost: number | null }[]; missingRecipes: string[] };
+type SquareRow = { key: string; name: string; variation: string; quantity: number; recipes: { recipeId: string; name: string; quantity: number }[]; auto: boolean };
+type Insights = { cookies: number; byFlavour: { name: string; count: number }[]; spend: { category: string; amount: number }[]; costPerCookie: number | null; avgPrice: number | null; ingredients: { name: string; kg: number; unit?: "g" | "each"; cost: number | null }[]; missingRecipes: string[]; squareItems: SquareRow[] };
 type Drop = { id: string; name: string; orderIds: string[]; receiptIds: string[]; revenue: number; costs: number; profit: number; insights: Insights };
-type Data = { drops: Drop[]; orders: OrderOpt[]; receipts: ReceiptOpt[] };
+type Data = { drops: Drop[]; orders: OrderOpt[]; receipts: ReceiptOpt[]; recipeOptions: { id: string; name: string }[] };
+const flavourShade = (n: number, total: number) => { const t = total > 1 ? n / (total - 1) : 0; const mix = (from: number, to: number) => Math.round(from + (to - from) * t); return `rgb(${mix(239, 83)}, ${mix(205, 68)}, ${mix(170, 47)})`; };
+const formatQuantity = (g: { kg: number; unit?: "g" | "each" }) => (g.unit === "each" ? `${Math.round(g.kg * 1000).toLocaleString("en-AU")} units` : g.kg < 1 ? `${Math.round(g.kg * 1000).toLocaleString("en-AU")} g` : `${g.kg.toLocaleString("en-AU")} kg`);
 const SPEND_SHADES = ["#efcdaa", "#c9a77f", "#a58762", "#7d664b", "#5a4a37"];
 
 const money = (n: number) => `${n < 0 ? "−" : ""}$${Math.abs(n).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const titleCase = (v: string) => v.replace(/(^|[\s(/-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
+
+function SquareLinks({ items, recipes, onSaved }: { items: SquareRow[]; recipes: { id: string; name: string }[]; onSaved: (data: Data) => void }) {
+  const [drafts, setDrafts] = useState<Record<string, { recipeId: string; quantity: string }[]>>({});
+  const [busy, setBusy] = useState("");
+  const [open, setOpen] = useState(false);
+  const rowsFor = (it: SquareRow) => drafts[it.key] ?? (it.recipes.length ? it.recipes.map((r) => ({ recipeId: r.recipeId, quantity: String(r.quantity) })) : []);
+  const setRows = (key: string, rows: { recipeId: string; quantity: string }[]) => setDrafts((d) => ({ ...d, [key]: rows }));
+  async function save(it: SquareRow) {
+    setBusy(it.key);
+    const res = await fetch("/api/admin/drops/square-link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: it.name, variation: it.variation, recipes: rowsFor(it).map((r) => ({ recipeId: r.recipeId, quantity: Number(r.quantity) })) }) }).catch(() => null);
+    const json = await res?.json().catch(() => null);
+    setBusy("");
+    if (res?.ok) { setDrafts((d) => { const { [it.key]: _, ...rest } = d; return rest; }); onSaved(json); }
+  }
+  return (
+    <div className="drop-square-links">
+      <button type="button" className="drop-square-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span className="drop-insight-label">Square items</span>
+        <span className="drop-square-toggle-state">{open ? "Show less" : "Show more"}<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></span>
+      </button>
+      {open && <p className="drop-insight-note">Link each Square item to the recipes it contains so its cookies count towards ingredients and cost.</p>}
+      {open && items.map((it) => {
+        const rows = rowsFor(it);
+        const dirty = !!drafts[it.key];
+        const incomplete = rows.some((r) => !r.recipeId || !(Number(r.quantity) > 0));
+        return (
+          <div className="drop-square-item" key={it.key}>
+            <div className="drop-square-head"><strong>{[it.name, it.variation].filter(Boolean).join(" · ")}</strong><span>{it.quantity.toLocaleString("en-AU")} sold</span></div>
+            {rows.length > 0 && (
+              <div className="admin-box-contents">
+                {rows.map((r, n) => (
+                  <div className="admin-box-contents-row" key={n}>
+                    <div className="field">
+                      <label id={`sq-${it.key}-${n}`}>Recipe</label>
+                      <PremiumSelect labelId={`sq-${it.key}-${n}`} value={r.recipeId} searchable placeholder="Search for a recipe" options={recipes.map((x) => ({ value: x.id, label: x.name }))} onChange={(v) => setRows(it.key, rows.map((x, m) => (m === n ? { ...x, recipeId: v } : x)))} />
+                    </div>
+                    <div className="field">
+                      <label htmlFor={`sq-qty-${it.key}-${n}`}>Quantity</label>
+                      <NumberInput id={`sq-qty-${it.key}-${n}`} min={1} value={r.quantity} onChange={(v) => setRows(it.key, rows.map((x, m) => (m === n ? { ...x, quantity: v } : x)))} />
+                    </div>
+                    <button type="button" className="admin-box-contents-delete" aria-label="Remove recipe" title="Delete" onClick={() => setRows(it.key, rows.filter((_, m) => m !== n))}><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M5.5 5.5l.7 10a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-10M8.5 9v5M11.5 9v5" /></svg></button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="drop-square-actions">
+              <button type="button" className="admin-text-button admin-create-order-add" onClick={() => setRows(it.key, [...rows, { recipeId: "", quantity: "1" }])}>
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25" /><path d="M10 6.75v6.5M6.75 10h6.5" /></svg>
+                Add recipe
+              </button>
+              {dirty && <button className={`btn btn-dark${busy === it.key ? " btn-loading" : ""}`} type="button" disabled={busy === it.key || incomplete} onClick={() => save(it)}>{busy === it.key && <span className="btn-spinner" aria-hidden="true" />}Save</button>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 type PaneRow = { id: string; label: string; sub?: string; date: string; amount: number };
 
@@ -242,23 +305,18 @@ export default function DropsAdmin({ open, onClose }: { open: boolean; onClose: 
               <h2>{d.name}</h2>
             </div>
             <div className="drop-insights">
-              <section className="drop-insight-panel">
-                <div className="drop-insight-label">Products sold</div>
+              {(i.cookies > 0 || i.squareItems.length > 0) && <section className="drop-insight-panel">
                 {i.cookies ? (
                   <>
-                    <div className="drop-insight-big">{i.cookies.toLocaleString("en-AU")} <span>products</span></div>
-                    {i.byFlavour.map((f) => (
-                      <div className="drop-meter" key={f.name}>
-                        <div><span>{f.name}</span><span>{f.count.toLocaleString("en-AU")} · {Math.round((f.count / i.cookies) * 100)}%</span></div>
-                        <div className="drop-meter-track"><i style={{ width: `${(f.count / i.cookies) * 100}%` }} /></div>
-                      </div>
-                    ))}
-                    <p className="drop-insight-note">Counted from box sizes on website orders. Square sales have no item detail, so they are not included.</p>
+                    <div className="drop-insight-big">{i.cookies.toLocaleString("en-AU")} <span>products sold</span></div>
+                    <div className="drop-stack drop-flavour-stack">{i.byFlavour.map((f, n) => <i key={f.name} style={{ width: `${(f.count / i.cookies) * 100}%`, background: flavourShade(n, i.byFlavour.length) }} title={`${f.name}: ${f.count}`} />)}</div>
+                    <ul className="drop-flavour-legend" style={{ "--legend-rows": Math.ceil(i.byFlavour.length / 2) } as React.CSSProperties}>{i.byFlavour.map((f, n) => <li key={f.name}><span><b style={{ background: flavourShade(n, i.byFlavour.length) }} />{f.name}</span><span>{f.count.toLocaleString("en-AU")} · {Math.round((f.count / i.cookies) * 100)}%</span></li>)}</ul>
                   </>
-                ) : <p className="drop-insight-note">No website order items tagged yet.</p>}
-              </section>
-              <section className="drop-insight-panel drop-insight-split">
-                <div>
+                ) : <p className="drop-insight-note">{i.squareItems.length ? "Link your Square items to recipes below." : "No website order items tagged yet."}</p>}
+                {i.squareItems.length > 0 && <SquareLinks items={i.squareItems} recipes={data.recipeOptions} onSaved={setData} />}
+              </section>}
+              {(i.costPerCookie != null || i.spend.length > 0) && <section className={`drop-insight-panel drop-insight-split${i.costPerCookie != null && i.spend.length > 0 ? "" : " is-single"}`}>
+                {i.costPerCookie != null && <div>
                   <div className="drop-insight-label">Cost per product</div>
                   {i.costPerCookie != null ? (
                     <>
@@ -271,30 +329,35 @@ export default function DropsAdmin({ open, onClose }: { open: boolean; onClose: 
                         </>
                       )}
                     </>
-                  ) : <p className="drop-insight-note">Needs website order items to work out a per-product cost.</p>}
-                </div>
-                <div>
+                  ) : null}
+                </div>}
+                {i.spend.length > 0 && <div>
                   <div className="drop-insight-label">Spend by category</div>
                   {i.spend.length ? (
                     <>
                       <div className="drop-stack">{i.spend.map((c, n) => <i key={c.category} style={{ width: `${(c.amount / d.costs) * 100}%`, background: SPEND_SHADES[Math.min(n, SPEND_SHADES.length - 1)] }} title={c.category} />)}</div>
                       <ul className="drop-spend">{i.spend.map((c, n) => <li key={c.category}><span><b style={{ background: SPEND_SHADES[Math.min(n, SPEND_SHADES.length - 1)] }} />{c.category}</span><span>{money(c.amount)}</span></li>)}</ul>
                     </>
-                  ) : <p className="drop-insight-note">No receipts tagged yet.</p>}
-                </div>
-              </section>
-              <section className="drop-insight-panel">
+                  ) : null}
+                </div>}
+              </section>}
+              {(i.ingredients.length > 0 || i.missingRecipes.length > 0) && <section className="drop-insight-panel">
                 <div className="drop-insight-head">
                   <div className="drop-insight-label">Ingredients used</div>
                 </div>
                 {i.ingredients.length ? (
-                  <table className="table admin-stack-table drop-detail-table drop-t-ingredients">
-                    <thead><tr><th>Ingredient</th><th>Quantity</th><th>Est. cost</th></tr></thead>
-                    <tbody>{i.ingredients.map((g) => <tr key={g.name}><td data-label="Ingredient">{titleCase(g.name)}</td><td data-label="Quantity">{g.unit === "each" ? `${Math.round(g.kg * 1000).toLocaleString("en-AU")} units` : `${g.kg.toLocaleString("en-AU")} kg`}</td><td data-label="Est. cost">{g.cost == null ? "—" : money(g.cost)}</td></tr>)}</tbody>
-                  </table>
+                  <div className="drop-ingredient-grid" style={{ gridTemplateRows: `repeat(${Math.ceil(i.ingredients.length / 2)}, auto)` }}>
+                    {i.ingredients.map((g, n) => (
+                      <div className={`drop-ingredient-row${n === 0 || n === Math.ceil(i.ingredients.length / 2) ? " is-first" : ""}`} key={g.name}>
+                        <span>{titleCase(g.name)}</span>
+                        <span className="drop-ingredient-qty">{formatQuantity(g)}</span>
+                        <span className="drop-ingredient-cost">{g.cost == null ? "—" : money(g.cost)}</span>
+                      </div>
+                    ))}
+                  </div>
                 ) : <p className="drop-insight-note">{i.cookies ? "Add recipes under Catalogue → Recipes to see what this event used." : "No cookies sold yet."}</p>}
                 {i.missingRecipes.length > 0 && i.ingredients.length > 0 && <p className="drop-insight-note">No recipe yet for {i.missingRecipes.join(", ")}, so those cookies are not counted here.</p>}
-              </section>
+              </section>}
             </div>
             <h3 className="drop-detail-title" style={{ marginTop: 0 }}>Summary</h3>
             <table className="table admin-stack-table drop-detail-table drop-t-summary">

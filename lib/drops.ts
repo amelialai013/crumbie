@@ -17,14 +17,19 @@ export type Insights = {
 	avgPrice: number | null;
 	ingredients: { name: string; kg: number; unit?: "g" | "each"; cost: number | null }[];
 	missingRecipes: string[];
+	squareItems: { key: string; name: string; variation: string; quantity: number; recipes: { recipeId: string; name: string; quantity: number }[]; auto: boolean }[];
 };
+export type SquareLink = { id: string; name: string; variation: string; recipes: { recipeId: string; quantity: number }[] };
+export const squareKey = (name: string, variation: string) => `${name.trim().toLowerCase()}|${variation.trim().toLowerCase()}`;
 export type Drop = { id: string; name: string; orderIds: string[]; receiptIds: string[]; createdAt: string };
 type OrderRow = { id?: string; createdAt?: string; paidAt?: string | null; amountTotal?: number | null; customer?: { name?: string }; manual?: boolean; lines?: { productId?: string; variantId?: string; productName?: string; variantLabel?: string; quantity?: number; contents?: { name: string; quantity: number }[] }[]; card?: unknown };
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
 export async function dropData() {
-	const [drops, orders, receipts, recipes, products] = await Promise.all([listRecords<Drop>("drop"), listRecords<OrderRow>("order"), listRecords<Receipt>("receipt"), listRecipes(), getProducts({ includeArchived: true }).catch(() => [])]);
+	const [drops, orders, receipts, recipes, products, squareLinks] = await Promise.all([listRecords<Drop>("drop"), listRecords<OrderRow>("order"), listRecords<Receipt>("receipt"), listRecipes(), getProducts({ includeArchived: true }).catch(() => []), listRecords<SquareLink>("squarelink")]);
+	const linkByKey = new Map(squareLinks.map((l) => [l.id, l]));
+	const squareDays = new Map<string, Map<string, { key: string; name: string; variation: string; quantity: number }>>();
 	const orderById = new Map(orders.filter((o) => o.id).map((o) => [o.id as string, o]));
 	const receiptById = new Map(receipts.map((r) => [r.id, r]));
 	const recipeByName = new Map(recipes.map((r) => [r.name.toLowerCase(), r]));
@@ -33,15 +38,27 @@ export async function dropData() {
 		return boxes * (variant?.quantity ?? Number(label.match(/\d+/)?.[0] ?? 1));
 	};
 	const squareOptions = squareConfigured()
-		? await squareSales(new Date(Date.now() - 400 * 864e5).toISOString())
+		? await squareSales(new Date(Date.now() - 400 * 864e5).toISOString(), true)
 				.then((sales) => {
 					const days = new Map<string, { count: number; amount: number }>();
 					for (const q of sales) {
 						const day = q.at ? new Date(q.at).toLocaleDateString("en-CA", { timeZone: "Australia/Melbourne" }) : q.date;
 						const cur = days.get(day) ?? { count: 0, amount: 0 };
 						days.set(day, { count: cur.count + 1, amount: cur.amount + q.amount });
+						const items = squareDays.get(day) ?? new Map();
+						for (const it of q.items ?? []) {
+							const variation = /^regular$/i.test(it.variation) ? "" : it.variation;
+							const key = squareKey(it.name, variation);
+							const prev = items.get(key);
+							items.set(key, { key, name: it.name, variation, quantity: (prev?.quantity ?? 0) + it.quantity });
+						}
+						squareDays.set(day, items);
 					}
-					return [...days].map(([day, d]) => ({ id: `square:${day}`, date: day, who: "Square sales", description: `Market · ${d.count} ${d.count === 1 ? "sale" : "sales"}`, amount: round(d.amount) }));
+					return [...days].map(([day, d]) => {
+						const items = [...(squareDays.get(day)?.values() ?? [])].sort((a, b) => b.quantity - a.quantity);
+						const summary = items.map((it) => `${it.quantity} × ${[it.name, it.variation].filter(Boolean).join(" ")}`).join(", ");
+						return { id: `square:${day}`, date: day, who: "Square sales", description: summary || `Market · ${d.count} ${d.count === 1 ? "sale" : "sales"}`, amount: round(d.amount) };
+					});
 				})
 				.catch(() => [])
 		: [];
@@ -63,7 +80,17 @@ export async function dropData() {
 			const costs = round(d.receiptIds.reduce((s, id) => s + (receiptMap.get(id)?.amount ?? 0), 0));
 			const flavours = new Map<string, number>();
 			let itemRevenue = 0;
+			const squareItems = new Map<string, { key: string; name: string; variation: string; quantity: number }>();
 			for (const id of d.orderIds) {
+				if (id.startsWith("square:")) {
+					const day = squareDays.get(id.slice(7));
+					if (day) itemRevenue += orderMap.get(id)?.amount ?? 0;
+					for (const it of day?.values() ?? []) {
+						const prev = squareItems.get(it.key);
+						squareItems.set(it.key, { ...it, quantity: (prev?.quantity ?? 0) + it.quantity });
+					}
+					continue;
+				}
 				const o = orderById.get(id);
 				if (!o) continue;
 				const lines = o.lines ?? [];
@@ -85,6 +112,14 @@ export async function dropData() {
 					flavours.set(shown, (flavours.get(shown) ?? 0) + cookiesIn(shown, l.variantLabel ?? "", l.quantity ?? 1));
 				}
 			}
+			const squareRows = [...squareItems.values()].sort((a, b) => b.quantity - a.quantity).map((it) => {
+				const link = linkByKey.get(it.key);
+				const linked = (link?.recipes ?? []).map((r) => ({ recipeId: r.recipeId, name: recipes.find((x) => x.id === r.recipeId)?.name ?? "", quantity: r.quantity })).filter((r) => r.name);
+				const auto = !linked.length ? recipeByName.get(it.name.toLowerCase()) : undefined;
+				const used = linked.length ? linked : auto ? [{ recipeId: auto.id, name: auto.name, quantity: 1 }] : [];
+				for (const r of used) flavours.set(r.name, (flavours.get(r.name) ?? 0) + r.quantity * it.quantity);
+				return { ...it, recipes: used, auto: !linked.length && !!auto };
+			});
 			const byFlavour = [...flavours].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
 			const cookies = byFlavour.reduce((t, f) => t + f.count, 0);
 			const spendMap = new Map<string, number>();
@@ -107,10 +142,10 @@ export async function dropData() {
 				}
 			}
 			const ingredients = [...totals.values()].map((i) => ({ name: i.name, unit: i.unit, kg: Math.round(i.kg * 1000) / 1000, cost: i.cost == null ? null : round(i.cost) })).sort((a, b) => b.kg - a.kg);
-			const insights: Insights = { cookies, byFlavour, spend, costPerCookie: cookies ? round(costs / cookies) : null, avgPrice: cookies && itemRevenue ? round(itemRevenue / cookies) : null, ingredients, missingRecipes };
+			const insights: Insights = { cookies, byFlavour, spend, costPerCookie: cookies ? round(costs / cookies) : null, avgPrice: cookies && itemRevenue ? round(itemRevenue / cookies) : null, ingredients, missingRecipes, squareItems: squareRows };
 			return { ...d, revenue, costs, profit: round(revenue - costs), insights };
 		});
-	return { drops: rows, orders: orderOptions, receipts: receiptOptions };
+	return { drops: rows, orders: orderOptions, receipts: receiptOptions, recipeOptions: recipes.map((r) => ({ id: r.id, name: r.name })).sort((a, b) => a.name.localeCompare(b.name)) };
 }
 
 export async function tagConflict(orderIds: string[], receiptIds: string[], exceptId?: string) {
@@ -197,3 +232,9 @@ export async function saveStock(item: Omit<Stock, "id"> & { id?: string }) {
 	return record;
 }
 export const removeStock = (id: string) => deleteRecord("ingredient", id);
+
+export async function saveSquareLink(name: string, variation: string, recipes: { recipeId: string; quantity: number }[]) {
+	const id = squareKey(name, variation);
+	if (!recipes.length) return deleteRecord("squarelink", id);
+	await saveRecord("squarelink", { id, name, variation, recipes } satisfies SquareLink);
+}

@@ -323,10 +323,12 @@ export async function updateReceipt(id: string, patch: Partial<Pick<Receipt, "da
 	return next;
 }
 
-export type SquareSale = { id?: string; date: string; amount: number; at?: string };
+export type SquareItem = { name: string; variation: string; quantity: number };
+export type SquareSale = { id?: string; date: string; amount: number; at?: string; items?: SquareItem[] };
 
-export async function squareSales(fromIso: string): Promise<SquareSale[]> {
+export async function squareSales(fromIso: string, withItems = false): Promise<SquareSale[]> {
 	const out: SquareSale[] = [];
+	const orderIds = new Map<string, number>();
 	let cursor = "";
 	for (let page = 0; page < 30; page++) {
 		const params = new URLSearchParams({ begin_time: fromIso, limit: "100", sort_order: "ASC" });
@@ -338,14 +340,35 @@ export async function squareSales(fromIso: string): Promise<SquareSale[]> {
 			cache: "no-store",
 		});
 		if (!response.ok) throw new Error(`Square error (${response.status})`);
-		const data = (await response.json()) as { payments?: { id?: string; status: string; created_at: string; amount_money?: { amount?: number }; refunded_money?: { amount?: number } }[]; cursor?: string };
+		const data = (await response.json()) as { payments?: { id?: string; order_id?: string; status: string; created_at: string; amount_money?: { amount?: number }; refunded_money?: { amount?: number } }[]; cursor?: string };
 		for (const payment of data.payments ?? []) {
 			if (payment.status !== "COMPLETED") continue;
 			const cents = (payment.amount_money?.amount ?? 0) - (payment.refunded_money?.amount ?? 0);
+			if (payment.order_id) orderIds.set(payment.order_id, out.length);
 			out.push({ id: payment.id, date: payment.created_at.slice(0, 10), amount: cents / 100, at: payment.created_at });
 		}
 		cursor = data.cursor ?? "";
 		if (!cursor) break;
+	}
+	if (withItems && orderIds.size) {
+		const base = process.env.SQUARE_ENVIRONMENT === "sandbox" ? "https://connect.squareupsandbox.com" : "https://connect.squareup.com";
+		const entries = [...orderIds];
+		for (let i = 0; i < entries.length; i += 100) {
+			const chunk = entries.slice(i, i + 100);
+			const response = await fetch(`${base}/v2/orders/batch-retrieve`, {
+				method: "POST",
+				headers: { Authorization: `Bearer ${process.env.SQUARE_ACCESS_TOKEN}`, "Square-Version": "2025-10-16", "Content-Type": "application/json" },
+				body: JSON.stringify({ order_ids: chunk.map(([id]) => id) }),
+				cache: "no-store",
+			}).catch(() => null);
+			if (!response?.ok) continue;
+			const data = (await response.json()) as { orders?: { id: string; line_items?: { name?: string; variation_name?: string; quantity?: string }[] }[] };
+			for (const order of data.orders ?? []) {
+				const index = orderIds.get(order.id);
+				if (index === undefined) continue;
+				out[index].items = (order.line_items ?? []).map((l) => ({ name: (l.name ?? "Item").trim(), variation: (l.variation_name ?? "").trim(), quantity: Number(l.quantity) || 1 }));
+			}
+		}
 	}
 	return out;
 }
