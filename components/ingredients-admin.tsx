@@ -6,11 +6,11 @@ import SearchInput from "./search-input";
 import PremiumSelect from "./premium-select";
 
 type Unit = "g" | "each";
-type Stock = { id: string; name: string; supplier: string; unit?: Unit; packSize: number; packPrice: number; notes: string };
-type Form = { unit: Unit; name: string; supplier: string; packSize: string; packPrice: string; notes: string };
+type Stock = { id: string; name: string; supplier: string; brand?: string; unit?: Unit; packSize: number; packPrice: number; notes: string };
+type Form = { unit: Unit; name: string; supplier: string; brand: string; packSize: string; packPrice: string; notes: string };
 
 const titleCase = (v: string) => v.replace(/(^|[\s(/-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
-const empty: Form = { unit: "g", name: "", supplier: "", packSize: "", packPrice: "", notes: "" };
+const empty: Form = { unit: "g", name: "", supplier: "", brand: "", packSize: "", packPrice: "", notes: "" };
 const money = (n: number) => `$${n.toFixed(2)}`;
 const perKg = (s: Pick<Stock, "packSize" | "packPrice">) => (s.packSize > 0 ? (s.packPrice / s.packSize) * 1000 : null);
 
@@ -27,7 +27,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
   const [sort, setSort] = useState("az");
   const fileRef = useRef<HTMLInputElement>(null);
   const modalOpen = open || !!editId;
-  const visible = items?.filter((i) => `${i.name} ${i.supplier}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => {
+  const visible = items?.filter((i) => `${i.name} ${i.supplier} ${i.brand ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a, b) => {
     const byName = a.name.localeCompare(b.name, "en", { sensitivity: "base" });
     if (sort === "az") return byName;
     if (sort === "za") return -byName;
@@ -63,7 +63,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
 
   function startEdit(i: Stock) {
     setMenuId(null);
-    setForm({ unit: i.unit ?? "g", name: i.name, supplier: i.supplier, packSize: String(i.packSize), packPrice: String(i.packPrice), notes: i.notes });
+    setForm({ unit: i.unit ?? "g", name: i.name, supplier: i.supplier, brand: i.brand ?? "", packSize: String(i.packSize), packPrice: String(i.packPrice), notes: i.notes });
     setError("");
     setEditId(i.id);
   }
@@ -84,7 +84,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
     setScanning(false);
     if (fileRef.current) fileRef.current.value = "";
     if (!res?.ok) return setError(data?.error || "Unable to read the image");
-    setForm((f) => ({ ...f, name: titleCase(data.name || f.name), supplier: data.supplier || f.supplier, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
+    setForm((f) => ({ ...f, name: titleCase(data.name || f.name), supplier: data.supplier || f.supplier, brand: data.brand || f.brand, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
   }
 
   async function fromLink() {
@@ -95,7 +95,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
     const data = await res?.json().catch(() => null);
     setScanning(false);
     if (!res?.ok) return setError(data?.error || "Unable to read that link");
-    setForm((f) => ({ ...f, name: titleCase(data.name || f.name), supplier: data.supplier || f.supplier, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
+    setForm((f) => ({ ...f, name: titleCase(data.name || f.name), supplier: data.supplier || f.supplier, brand: data.brand || f.brand, packSize: data.packSize || f.packSize, packPrice: data.packPrice || f.packPrice, notes: data.notes || f.notes }));
   }
 
   async function save(event: React.FormEvent) {
@@ -143,6 +143,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
               <div className="admin-ingredient-divider" role="separator" style={{ display: "block", height: 1, width: "100%", background: "rgba(239,205,170,.4)", margin: "6px 0 10px" }} />
               <label className="field"><span>Name</span><input placeholder="Unsalted Butter" maxLength={60} autoFocus value={form.name} onChange={(e) => set({ name: titleCase(e.target.value) })} /></label>
               <label className="field"><span>Supplier</span><input placeholder="ALDI" maxLength={80} value={form.supplier} onChange={(e) => set({ supplier: e.target.value })} /></label>
+              <label className="field"><span>Brand</span><input placeholder="Western Star" maxLength={80} value={form.brand} onChange={(e) => set({ brand: e.target.value })} /></label>
               <div className="field">
                 <span id="ingredient-unit">Measure by</span>
                 <PremiumSelect labelId="ingredient-unit" placeholder="Grams" value={form.unit} options={[{ value: "g", label: "Grams" }, { value: "each", label: "Units" }]} onChange={(v) => set({ unit: v === "each" ? "each" : "g" })} />
@@ -168,7 +169,7 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
         <>
           <div className="field admin-orders-search">
             <label htmlFor="ingredient-search">Search</label>
-            <SearchInput id="ingredient-search" placeholder="Ingredient or supplier" value={query} onChange={setQuery} />
+            <SearchInput id="ingredient-search" placeholder="Ingredient, supplier or brand" value={query} onChange={setQuery} />
           </div>
           <div className="admin-enquiry-filters">
             <div className="admin-enquiry-filter">
@@ -180,16 +181,16 @@ export default function IngredientsAdmin({ open, onClose }: { open: boolean; onC
         </>
       )}
       {visible && (
-        <table className="table admin-stack-table">
+        <table className="table admin-stack-table admin-ingredients-table">
           <thead>
-            <tr><th>Ingredient</th><th>Supplier</th><th>Pack</th><th>Price</th><th>Cost per kg / unit</th><th aria-label="Actions" /></tr>
+            <tr><th>Ingredient</th><th>Supplier</th><th>Brand</th><th>Price</th><th>Cost per kg / unit</th><th aria-label="Actions" /></tr>
           </thead>
           <tbody>
             {visible && visible.length ? visible.map((i) => (
               <tr key={i.id}>
                 <td data-label="Ingredient">{titleCase(i.name)}</td>
                 <td data-label="Supplier">{i.supplier || "—"}</td>
-                <td data-label="Pack">{i.unit === "each" ? `${i.packSize} units` : `${i.packSize} g`}</td>
+                <td data-label="Brand">{i.brand || "—"}</td>
                 <td data-label="Price">{money(i.packPrice)}</td>
                 <td data-label="Cost per kg / unit">{i.unit === "each" ? `${money((perKg(i) ?? 0) / 1000)} / unit` : `${money(perKg(i) ?? 0)} / kg`}</td>
                 <td className="admin-table-action">

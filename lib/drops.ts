@@ -6,7 +6,7 @@ import type { Product } from "@/lib/catalog";
 import { squareConfigured, squareSales, type Receipt } from "@/lib/finance";
 
 export type Ingredient = { ingredientId?: string; name: string; unit?: "g" | "each"; grams: number; costPerKg: number | null; batchGrams?: number };
-export type Stock = { id: string; name: string; supplier: string; unit?: "g" | "each"; packSize: number; packPrice: number; notes: string };
+export type Stock = { id: string; name: string; supplier: string; brand?: string; unit?: "g" | "each"; packSize: number; packPrice: number; notes: string };
 export const stockCostPerKg = (s: Pick<Stock, "packSize" | "packPrice">) => (s.packSize > 0 ? Math.round((s.packPrice / s.packSize) * 1000 * 100) / 100 : null);
 export type Recipe = { id: string; name: string; makes?: number; measureBy?: "quantity" | "grams"; gramsEach?: number; ingredients: Ingredient[] };
 export type Insights = {

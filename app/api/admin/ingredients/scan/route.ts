@@ -3,7 +3,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { isAdmin } from "@/lib/session";
 
-const PROMPT = 'from a shop listing, receipt or product label. Extract: name (short ingredient name, e.g. "Unsalted butter", no brand padding), supplier (the shop or brand, e.g. "ALDI", "Coles"), packSize (pack weight in GRAMS as a number; convert kg to g, and ml/L to g 1:1 for liquids), packPrice (price of that whole pack in dollars as a number), notes (brief extra detail such as brand or variety, or empty). Use null for anything you cannot find. Reply with JSON only: {"name": string|null, "supplier": string|null, "packSize": number|null, "packPrice": number|null, "notes": string|null}';
+const PROMPT = 'from a shop listing, receipt or product label. Extract: name (short ingredient name, e.g. "Unsalted butter", no brand padding), supplier (the shop, e.g. "ALDI", "Coles"), brand (the product brand, e.g. "Western Star", "Bega"; null for a store-brand/house-brand item or when unknown), packSize (pack weight in GRAMS as a number; convert kg to g, and ml/L to g 1:1 for liquids), packPrice (price of that whole pack in dollars as a number), notes (brief extra detail such as brand or variety, or empty). Use null for anything you cannot find. Reply with JSON only: {"name": string|null, "supplier": string|null, "brand": string|null, "packSize": number|null, "packPrice": number|null, "notes": string|null}';
 
 const isPrivate = (ip: string) => /^(10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|fc|fd|fe80)/i.test(ip) || ip === "::";
 
@@ -18,7 +18,7 @@ async function pageText(link: string) {
 	if (!html || /Pardon Our Interruption|Access Denied|Just a moment/i.test(html.slice(0, 6000))) {
 		const slug = decodeURIComponent(url.pathname.split("/").filter(Boolean).pop() ?? "").replace(/[-_]+/g, " ");
 		if (!slug) throw new Error("Couldn't open that link");
-		return `URL: ${url.href}\nThe shop blocked automated access, so only the link is available. Read the product from the link text: "${slug}" on ${url.hostname}. Fill name, supplier and packSize from it if clear, and set packPrice to null (do not guess a price).`;
+		return `URL: ${url.href}\nThe shop blocked automated access, so only the link is available. Read the product from the link text: "${slug}" on ${url.hostname}. Fill name, supplier, brand and packSize from it if clear, and set packPrice to null (do not guess a price).`;
 	}
 	const structured = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join("\n").slice(0, 6000);
 	const meta = [...html.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:[^"']+|product:[^"']+|description)["'][^>]*>/gi)].map((m) => m[0]).join("\n").slice(0, 2000);
@@ -63,7 +63,7 @@ export async function POST(req: Request) {
 		const raw = JSON.parse(data?.choices?.[0]?.message?.content ?? "{}") as Record<string, unknown>;
 		const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 		const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? String(Math.round(v * 100) / 100) : "");
-		const result = { name: text(raw.name, 60), supplier: text(raw.supplier, 80), packSize: num(raw.packSize), packPrice: num(raw.packPrice), notes: text(raw.notes, 200) };
+		const result = { name: text(raw.name, 60), supplier: text(raw.supplier, 80), brand: text(raw.brand, 80), packSize: num(raw.packSize), packPrice: num(raw.packPrice), notes: text(raw.notes, 200) };
 		if (!Object.values(result).some(Boolean)) return NextResponse.json({ error: "Couldn't find ingredient details there." }, { status: 422 });
 		return NextResponse.json(result);
 	} catch (error) {
