@@ -11851,3 +11851,10 @@ th .admin-kebab-menu, th .admin-kebab-menu button { font-weight: 400 !important;
 .product-order .custom-box-head .field-label { margin: 0; }
 .product-order .custom-box-count { font-size: 13px; padding: 5px 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(239,205,170,.3); white-space: nowrap; }
 .product-order .custom-box-count[data-full] { background: rgba(239,205,170,.16); box-shadow: inset 0 0 0 1px rgba(239,205,170,.7); }
+.product-order .product-order-fields > .field.custom-box-picker { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; column-gap: 56px !important; row-gap: 0 !important; width: 100%; min-width: 0; box-sizing: border-box; }
+.product-order .custom-box-row { gap: 16px; min-width: 0; }
+.product-order .custom-box-stepper { gap: 6px; }
+.product-order .custom-box-stepper output { min-width: 28px; }
+@media (max-width: 640px) { .product-order .product-order-fields > .field.custom-box-picker { grid-template-columns: minmax(0, 1fr) !important; } }
+.product-order .product-order-fields > .field.custom-box-picker { column-gap: 32px !important; border: 0 !important; box-shadow: none !important; padding-bottom: 0 !important; }
+.product-order .custom-box-picker .custom-box-row { border-bottom: 1px solid rgba(239,205,170,.22) !important; }
