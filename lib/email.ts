@@ -234,7 +234,7 @@ function orderRecap(order: Order, currency: string, mixed = false) {
 	const item = (line: Record<string, unknown>) => {
 		const quantity = Number(line.quantity) || 1;
 		const unit = Number(line.unitPrice) || 0;
-		const name = [line.productName, line.variantLabel].filter((part) => typeof part === "string" && part).join(" — ");
+		const name = [line.productName, line.variantLabel, typeof line.picksLabel === "string" && line.picksLabel ? `(${line.picksLabel})` : ""].filter((part) => typeof part === "string" && part).join(" — ");
 		return `${quantity} × ${name || "Cookie box"} (${money.format(quantity * unit)})`;
 	};
 	const cardLines: string[] = [];

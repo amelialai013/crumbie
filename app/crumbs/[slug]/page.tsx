@@ -12,6 +12,7 @@ import { absoluteUrl, siteName } from "@/lib/site";
 import ProductCarousel from "@/components/product-carousel";
 import ProductCookieImage from "@/components/product-cookie-image";
 import ProductOrder from "@/components/product-order";
+import { listRecipes } from "@/lib/drops";
 import { sharedKitchenWarning } from "@/lib/catalog";
 import { getCardOption, getGalleryCopy, getGalleryImages, getProducts, getPickupDates, getPromo, getDelivery, getGiftPage } from "@/lib/catalog-store";
 
@@ -51,6 +52,16 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   }
   if (!product) notFound();
   const card = cardForProduct(defaultCard, promo, product.id);
+  const recipeList = product.customBox ? await listRecipes() : [];
+  const ownImage = productCardImage(product) || product.images[0] || "";
+  const customFlavours = (product.customBox?.flavourIds ?? []).flatMap((id) => {
+    if (id.startsWith("recipe:")) {
+      const recipe = recipeList.find((item) => item.id === id.slice(7));
+      return recipe ? [{ id, name: recipe.name, image: ownImage, soldOut: false, soldOutDates: [] as string[] }] : [];
+    }
+    const item = products.find((entry) => entry.id === id);
+    return item ? [{ id: item.id, name: item.name, image: productCardImage(item) || item.images[0] || "", soldOut: !!item.soldOut, soldOutDates: item.soldOutDates ?? [] }] : [];
+  });
   const otherProducts = products.filter((item) => item.id !== product.id).sort((a, b) => Number(!!a.soldOut) - Number(!!b.soldOut));
   const galleryImages = sharedGallery.length > 0 ? sharedGallery : product.galleryImages || [];
 
@@ -121,6 +132,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <CookieViews key={product.slug} images={product.heroImages ?? []} name={product.name} weight={product.heroWeight} />
         ) : product.heroMode === "carousel" && (product.heroImages?.length ?? 0) > 0 ? (
           <HeroCarousel key={product.slug} images={product.cardImage ? [product.cardImage, ...(product.heroImages ?? []).filter((image) => image !== product.cardImage)] : product.heroImages ?? []} name={product.name} />
+        ) : product.customBox && galleryImages.length > 0 ? (
+          <HeroCarousel key={product.slug} images={galleryImages} name={product.name} />
         ) : product.imageMode !== "gallery" && (product.id === "product-signature" || product.id === "product-seasonal") ? (
           <CookieExplorer
             key={product.slug}
@@ -144,10 +157,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               </div>
             </div>
           </header>
-          <ProductOrder product={product} pickupDates={pickupDates} card={card} delivery={delivery} />
+          <ProductOrder flavours={product.customBox ? customFlavours : undefined} product={product} pickupDates={pickupDates} card={card} delivery={delivery} />
         </div>
       </div>
-      {galleryImages.length > 0 && !product.hideGallery && (
+      {galleryImages.length > 0 && !product.hideGallery && !product.customBox && (
         <div className="shell product-photo-gallery">
           <div className="product-photo-gallery-copy">
             <h2>{galleryCopy.title}</h2>

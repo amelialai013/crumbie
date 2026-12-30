@@ -1,3 +1,4 @@
+import { listRecipes } from "@/lib/drops";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { z } from "zod";
@@ -17,6 +18,7 @@ const lineSchema = z.object({
 	deliverySlot: z.object({ date: z.string(), window: z.string() }).optional(),
 	cardMessages: z.array(z.string().max(500)).max(99).optional(),
 	cardNames: z.array(z.string().max(60)).max(99).optional(),
+	picks: z.array(z.object({ productId: z.string(), quantity: z.number().int().min(1).max(99) })).max(60).optional(),
 });
 const deliverySchema = z.object({
 	name: z.string().trim().min(1).max(80),
@@ -108,6 +110,31 @@ export async function POST(req: Request) {
       return NextResponse.json({ error }, { status: 409 });
 		}
 
+		let contents: { name: string; quantity: number }[] | undefined;
+		let picksLabel = "";
+		if (product.customBox) {
+			const picks = line.picks ?? [];
+			const total = picks.reduce((sum, p) => sum + p.quantity, 0);
+			const merged = new Map<string, number>();
+			let invalid = total !== variant.quantity || new Set(picks.map((p) => p.productId)).size !== picks.length;
+			const names: string[] = [];
+			for (const pick of picks) {
+				const recipeOnly = pick.productId.startsWith("recipe:");
+				const flavour = recipeOnly ? undefined : products.find((item) => item.id === pick.productId);
+				const recipe = recipeOnly ? (await listRecipes()).find((item) => item.id === pick.productId.slice(7)) : undefined;
+				const listed = product.customBox.flavourIds.includes(pick.productId);
+				const blocked = !listed || (!flavour && !recipe) || (!!flavour && product.customBox.soldOut !== "allow" && (flavour.soldOut || (!postageOnly && flavour.soldOutDates?.includes(pickup.id))));
+				if (blocked) { invalid = true; break; }
+				const label = flavour?.name ?? recipe!.name;
+				const recipeName = flavour?.recipes?.[0]?.name || label;
+				merged.set(recipeName, (merged.get(recipeName) ?? 0) + pick.quantity);
+				names.push(`${pick.quantity} × ${label}`);
+			}
+			if (invalid) return NextResponse.json({ error: `${product.name}: please choose exactly ${variant.quantity} available flavours` }, { status: 409 });
+			contents = [...merged].map(([name, quantity]) => ({ name, quantity }));
+			picksLabel = names.join(", ");
+		}
+
 		let freeCards = 0;
 		if (cardOption.enabled) {
 			const lineMessages = (line.cardMessages ?? []).slice(0, line.quantity);
@@ -131,6 +158,7 @@ export async function POST(req: Request) {
 			productName: product.name,
 			variantId: variant.id,
 			variantLabel: variant.label,
+			...(contents ? { contents, boxSize: variant.quantity, picksLabel } : {}),
 			unitPrice: variant.price,
 			quantity: line.quantity,
 			pickupDateId: pickup.id,
@@ -198,7 +226,7 @@ export async function POST(req: Request) {
 				unit_amount: Math.round(line.unitPrice * 100),
 				tax_behavior: tax.enabled ? tax.taxBehavior : undefined,
 				product_data: {
-					name: `${line.productName} — ${line.variantLabel}`,
+					name: `${line.productName} — ${line.variantLabel}${"picksLabel" in line && line.picksLabel ? ` (${line.picksLabel})` : ""}`.slice(0, 250),
 					description: [line.fulfilment === "delivery" ? (line.deliverySlot ? `Delivery ${prettyDate(line.deliverySlot.date)}, ${line.deliverySlot.window}` : "") : `Pickup ${prettyDate(line.pickupDate)}, ${line.pickupWindow}`, line.freeCards > 0 ? (line.freeCards === 1 ? "Includes Free Club Crumbie Card" : `Includes ${line.freeCards} Free Club Crumbie Cards`) : ""].filter(Boolean).join(" · ") || undefined,
 					tax_code: tax.enabled ? tax.productTaxCode : undefined,
 				},

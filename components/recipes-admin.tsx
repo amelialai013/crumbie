@@ -270,7 +270,7 @@ export default function RecipesAdmin({ open, onClose }: { open: boolean; onClose
         </div>
       )}
       {recipes && (
-        <table className="table admin-stack-table">
+        <table className="table admin-stack-table admin-recipes-table">
           <thead>
             <tr><th>Recipe</th><th>Quantity</th><th>Weight p/product</th><th>Cost p/product</th><th aria-label="Actions" /></tr>
           </thead>

@@ -1511,13 +1511,253 @@ function DeliverySettings({
   );
 }
 
+type SaveApi = { changed: boolean; save: () => Promise<void> };
+
+function CustomBoxSettings({ recipes, products, onSaved, begin, finish, bind }: { bind?: (api: SaveApi) => void; recipes: { id: string; name: string }[]; products: Product[]; onSaved: (product: Product) => void; begin: (message: string) => void; finish: (message?: string) => void }) {
+  const existing = products.find((item) => item.customBox);
+  const init = () => ({
+    enabled: !!existing && !existing.archived,
+    name: existing?.name ?? "Build your own box",
+    flavourIds: existing?.customBox?.flavourIds ?? [],
+    soldOut: existing?.customBox?.soldOut ?? "disable",
+    sizes: existing ? existing.variants.map((v) => ({ quantity: String(v.quantity), price: v.price.toFixed(2) })) : [] as { quantity: string; price: string }[],
+  });
+  const [values, setValues] = useState(init);
+  const [saved, setSaved] = useState(() => JSON.stringify(init()));
+  const [status, setStatus] = useState("");
+  const [draft, setDraft] = useState({ quantity: "", price: "" });
+  const [draftErrors, setDraftErrors] = useState<{ quantity?: string; price?: string }>({});
+  const changed = JSON.stringify(values) !== saved;
+  function addSize() {
+    const quantity = Math.floor(Number(draft.quantity));
+    const price = Number(draft.price);
+    const found: { quantity?: string; price?: string } = {};
+    if (!draft.quantity.trim()) found.quantity = "Enter the number of cookies";
+    else if (!(quantity >= 1 && quantity <= 99)) found.quantity = "Enter a number from 1 to 99";
+    else if (values.sizes.some((size) => Number(size.quantity) === quantity)) found.quantity = `A box of ${quantity} is already added`;
+    if (!draft.price.trim()) found.price = "Enter a price";
+    else if (!(price > 0)) found.price = "Enter a price above $0";
+    setDraftErrors(found);
+    if (found.quantity || found.price) return;
+    setValues({ ...values, sizes: [...values.sizes, { quantity: String(quantity), price: price.toFixed(2) }] });
+    setDraft({ quantity: "", price: "" });
+    setStatus("");
+  }
+  const flavourOptions = products.filter((item) => !item.customBox && !item.archived);
+  const tokenFor = (recipeId: string) => {
+    const owner = flavourOptions.find((item) => (item.recipes ?? item.variants.flatMap((v) => v.recipes ?? [])).some((l) => l.recipeId === recipeId));
+    return owner ? owner.id : `recipe:${recipeId}`;
+  };
+  const recipeName = (token: string) => {
+    if (token.startsWith("recipe:")) return recipes.find((r) => r.id === token.slice(7))?.name ?? "Deleted recipe";
+    const owner = products.find((p) => p.id === token);
+    const linked = owner ? (owner.recipes ?? owner.variants.flatMap((v) => v.recipes ?? [])) : [];
+    return recipes.find((r) => linked.some((l) => l.recipeId === r.id))?.name ?? owner?.name ?? token;
+  };
+  const recipeChoices = recipes
+    .map((r) => ({ token: tokenFor(r.id), name: r.name }))
+    .filter((o) => !values.flavourIds.includes(o.token))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragReady, setDragReady] = useState<string | null>(null);
+  const moveFlavour = (from: number, to: number) =>
+    setValues((current) => {
+      const next = [...current.flavourIds];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
+      return { ...current, flavourIds: next };
+    });
+  useEffect(() => { bind?.({ changed, save: () => save() }); });
+
+  async function save(event?: React.FormEvent) {
+    event?.preventDefault();
+    const sizes = values.sizes.map((size) => ({ quantity: Math.floor(Number(size.quantity)), price: Number(size.price) }));
+    if (values.enabled) {
+      if (!values.name.trim()) return setStatus("Enter a product name");
+      if (values.flavourIds.length === 0) return setStatus("Choose at least one flavour");
+      if (sizes.length === 0 || sizes.some((size) => !(size.quantity >= 1 && size.quantity <= 99) || !(size.price > 0))) return setStatus("Every size needs a cookie count (1–99) and a price");
+      if (new Set(sizes.map((size) => size.quantity)).size !== sizes.length) return setStatus("Each cookie count can only be listed once");
+    }
+    setStatus("Saving...");
+    begin("Saving custom box…");
+    const base = existing ?? flavourOptions[0];
+    const product = {
+      ...(existing ?? {}),
+      id: existing?.id ?? `product-custom-${Date.now()}`,
+      slug: existing?.slug ?? "",
+      name: values.name.trim() || "Build your own box",
+      description: existing?.description ?? "Choose your own flavours and build a box that's exactly yours.",
+      ingredients: existing?.ingredients ?? "",
+      allergens: existing?.allergens ?? "",
+      images: existing?.images ?? base?.images ?? [],
+      cardImage: existing?.cardImage ?? base?.cardImage ?? base?.images?.[0],
+      variants: [...sizes].sort((a, b) => a.quantity - b.quantity).map((size) => ({ id: `box-${size.quantity}`, label: `Box of ${size.quantity}`, quantity: size.quantity, price: size.price })),
+      customBox: { flavourIds: values.flavourIds, soldOut: values.soldOut },
+    };
+    if (!values.enabled && !existing) { finish(); setStatus(""); return; }
+    const form = new FormData();
+    form.set("product", JSON.stringify(product));
+    const response = await fetch("/api/admin/products", { method: "POST", body: form });
+    if (!response.ok) {
+      finish();
+      setStatus((await response.json().catch(() => null))?.error || "Unable to save");
+      return;
+    }
+    const savedProduct: Product = await response.json();
+    if (!values.enabled) await fetch("/api/admin/products", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: savedProduct.id, archived: true }) });
+    else if (existing?.archived) await fetch("/api/admin/products", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: savedProduct.id, archived: false }) });
+    onSaved(savedProduct);
+    setSaved(JSON.stringify(values));
+    setStatus("");
+    finish("Changes successfully saved");
+  }
+
+  return (
+    <form className="admin-promo-settings" onSubmit={save}>
+      <div className="admin-promo-fields">
+        <label className={`${switchStyles.root} admin-promo-row`}>
+          <span>
+            <strong>Custom box</strong>
+            <small>A product where customers choose their own flavours</small>
+          </span>
+          <input type="checkbox" role="switch" checked={values.enabled} onChange={(event) => setValues({ ...values, enabled: event.target.checked })} />
+          <span className={switchStyles.track} aria-hidden="true" />
+        </label>
+        {values.enabled && (
+          <div className="enquiry-form admin-editor">
+            <div className="admin-editor-fields">
+              <div className="field admin-custom-name">
+                <label htmlFor="custom-box-name">Product name</label>
+                <input id="custom-box-name" maxLength={60} value={values.name} onChange={(event) => setValues({ ...values, name: event.target.value })} />
+              </div>
+              <>
+                <div className="admin-card-pair admin-card-even">
+                  <div className={`field${draftErrors.quantity ? " has-error" : ""}`}>
+                    <label htmlFor="custom-size-qty">Cookies in box</label>
+                    <input id="custom-size-qty" inputMode="numeric" maxLength={2} placeholder="e.g. 8" aria-invalid={!!draftErrors.quantity} value={draft.quantity} onChange={(event) => { setDraftErrors({ ...draftErrors, quantity: undefined }); setDraft({ ...draft, quantity: event.target.value.replace(/\D/g, "").slice(0, 2) }); }} />
+                    {draftErrors.quantity && <p className="field-error" role="alert">{draftErrors.quantity}</p>}
+                  </div>
+                  <div className={`field admin-card-price${draftErrors.price ? " has-error" : ""}`}>
+                    <label htmlFor="custom-size-price">Price (AUD)</label>
+                    <div className="admin-card-price-input">
+                      {draft.price.trim() && <span aria-hidden="true">$</span>}
+                      <input id="custom-size-price" inputMode="decimal" maxLength={8} placeholder="0.00" aria-invalid={!!draftErrors.price} value={draft.price} onChange={(event) => {
+                        setDraftErrors({ ...draftErrors, price: undefined });
+                        const [whole, ...rest] = event.target.value.replace(/[^0-9.]/g, "").split(".");
+                        setDraft({ ...draft, price: rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole });
+                      }} />
+                    </div>
+                    {draftErrors.price && <p className="field-error" role="alert">{draftErrors.price}</p>}
+                  </div>
+                </div>
+                {values.sizes.length > 0 && (
+                  <ul className="admin-custom-size-list">
+                    {[...values.sizes].sort((a, b) => Number(a.quantity) - Number(b.quantity)).map((size) => (
+                      <li key={size.quantity}>
+                        <strong>Box of {size.quantity}</strong>
+                        <span>${Number(size.price).toFixed(2)}</span>
+                        <button type="button" aria-label={`Remove box of ${size.quantity}`} onClick={() => setValues({ ...values, sizes: values.sizes.filter((item) => item.quantity !== size.quantity) })}>Remove</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button type="button" className="btn btn-light admin-custom-size-add" onClick={addSize}>Add size</button>
+              </>
+              <div className="field">
+                <span id="custom-box-recipe-label">Available recipes</span>
+                <PremiumSelect
+                  labelId="custom-box-recipe-label"
+                  placeholder={recipeChoices.length ? "Add a recipe" : "No more recipes to add"}
+                  value=""
+                  options={recipeChoices.map((o) => ({ value: o.token, label: o.name }))}
+                  onChange={(value) => value && setValues({ ...values, flavourIds: [...values.flavourIds, value] })}
+                />
+              </div>
+              {values.flavourIds.length > 0 && (
+                <ul className="admin-custom-size-list">
+                  {values.flavourIds.map((id, index) => (
+                    <li
+                      key={id}
+                      className={dragFrom === index ? "is-dragging" : undefined}
+                      draggable={dragReady === id}
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = "move";
+                        event.dataTransfer.setData("text/plain", String(index));
+                        setTimeout(() => setDragFrom(index), 0);
+                      }}
+                      onDragEnd={() => { setDragFrom(null); setDragReady(null); }}
+                      onDragOver={(event) => {
+                        if (dragFrom === null) return;
+                        event.preventDefault();
+                        if (dragFrom !== index) {
+                          moveFlavour(dragFrom, index);
+                          setDragFrom(index);
+                        }
+                      }}
+                      onDrop={(event) => { event.preventDefault(); setDragFrom(null); setDragReady(null); }}
+                    >
+                      <button
+                        className="admin-drag-handle"
+                        type="button"
+                        aria-label={`Reorder ${recipeName(id)}. Use arrow keys to move.`}
+                        disabled={values.flavourIds.length <= 1}
+                        onPointerDown={() => setDragReady(id)}
+                        onPointerUp={() => setDragReady(null)}
+                        onKeyDown={(event) => {
+                          const offset = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+                          if (!offset) return;
+                          event.preventDefault();
+                          const target = index + offset;
+                          if (target < 0 || target >= values.flavourIds.length) return;
+                          const list = event.currentTarget.closest("ul");
+                          moveFlavour(index, target);
+                          requestAnimationFrame(() => list?.querySelectorAll<HTMLButtonElement>(".admin-drag-handle")[target]?.focus());
+                        }}
+                      >
+                        <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
+                          <circle cx="6" cy="4" r="1.1" /><circle cx="10" cy="4" r="1.1" />
+                          <circle cx="6" cy="8" r="1.1" /><circle cx="10" cy="8" r="1.1" />
+                          <circle cx="6" cy="12" r="1.1" /><circle cx="10" cy="12" r="1.1" />
+                        </svg>
+                      </button>
+                      <strong>{recipeName(id)}</strong>
+                      <button className="admin-custom-remove" type="button" aria-label={`Remove ${recipeName(id)}`} onClick={() => setValues({ ...values, flavourIds: values.flavourIds.filter((item) => item !== id) })}>Remove</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="field">
+                <label id="custom-box-soldout-label">Sold-out flavours</label>
+                <PremiumSelect
+                  labelId="custom-box-soldout-label"
+                  placeholder="Select"
+                  value={values.soldOut}
+                  options={[
+                    { value: "disable", label: "Show as sold out" },
+                    { value: "hide", label: "Hide" },
+                    { value: "allow", label: "Still allow" },
+                  ]}
+                  onChange={(value) => setValues({ ...values, soldOut: value === "hide" || value === "allow" ? value : "disable" })}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+      {status && status !== "Saving..." && <div className="admin-promo-actions"><span>{status}</span></div>}
+    </form>
+  );
+}
+
 function PromoSettings({
+  bind,
   products,
   initial,
   begin,
   finish,
   onSaved,
 }: {
+  bind?: (api: SaveApi) => void;
   products: Product[];
   initial: Record<string, string>;
   begin: (message: string) => void;
@@ -1541,9 +1781,10 @@ function PromoSettings({
   const enabled = values.promoEnabled === "true";
   const changed = JSON.stringify(values) !== saved;
   const set = (key: keyof typeof values, value: string) => setValues((current) => ({ ...current, [key]: value }));
+  useEffect(() => { bind?.({ changed, save: () => save() }); });
 
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
+  async function save(event?: React.FormEvent) {
+    event?.preventDefault();
     setStatus("Saving...");
     begin("Saving promo…");
     const next = { ...values, promoProductId: values.promoProductId || products[0]?.id || "" };
@@ -1655,14 +1896,34 @@ function PromoSettings({
           </>
         )}
       </div>
+      {status && status !== "Saving..." && <div className="admin-promo-actions"><span>{status}</span></div>}
+    </form>
+  );
+}
+
+function ProductLayoutSettings({ recipes, products, initial, begin, finish, onPromoSaved, onCustomSaved }: { recipes: { id: string; name: string }[]; products: Product[]; initial: Record<string, string>; begin: (message: string) => void; finish: (message?: string) => void; onPromoSaved: (previous: Record<string, string>, next: Record<string, string>) => void; onCustomSaved: (product: Product) => void }) {
+  const promo = useRef<SaveApi | null>(null);
+  const custom = useRef<SaveApi | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const sync = () => setDirty(!!(promo.current?.changed || custom.current?.changed));
+  async function saveAll() {
+    setSaving(true);
+    if (promo.current?.changed) await promo.current.save();
+    if (custom.current?.changed) await custom.current.save();
+    setSaving(false);
+  }
+  return (
+    <div className="admin-promo-settings admin-layout-stack">
+      <PromoSettings bind={(api) => { promo.current = api; sync(); }} products={products} initial={initial} begin={begin} finish={finish} onSaved={onPromoSaved} />
+      <CustomBoxSettings recipes={recipes} bind={(api) => { custom.current = api; sync(); }} products={products} begin={begin} finish={finish} onSaved={onCustomSaved} />
       <div className="admin-promo-actions">
-        <button className={`btn btn-light${status === "Saving..." ? " btn-loading" : ""}`} disabled={status === "Saving..." || !changed}>
-          {status === "Saving..." && <span className="btn-spinner" aria-hidden="true" />}
+        <button type="button" className={`btn btn-light${saving ? " btn-loading" : ""}`} disabled={saving || !dirty} onClick={saveAll}>
+          {saving && <span className="btn-spinner" aria-hidden="true" />}
           Save changes
         </button>
-        {status && status !== "Saving..." && <span>{status}</span>}
       </div>
-    </form>
+    </div>
   );
 }
 
@@ -2696,7 +2957,9 @@ export default function AdminDashboard() {
     customPrice: "",
     boxRecipes: {} as Record<string, { recipeId: string; quantity: string }[]>,
   });
-  const [productKind, setProductKind] = useState<"single" | "collection">("single");
+  const [productKind, setProductKind] = useState<"single" | "collection" | "custom">("single");
+  const [customFlavourIds, setCustomFlavourIds] = useState<string[]>([]);
+  const [customSoldOut, setCustomSoldOut] = useState<"disable" | "hide" | "allow">("disable");
   const [singleRecipeId, setSingleRecipeId] = useState("");
   const [recipeOptions, setRecipeOptions] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
@@ -2748,7 +3011,7 @@ export default function AdminDashboard() {
   const [savedProduct, setSavedProduct] = useState<string | null>(null);
   const contentChanged = JSON.stringify(content) !== savedContent;
   const productChanged =
-    !editingProductId || JSON.stringify({ newProduct, productKind, singleRecipeId, productImages, galleryImages, galleryFiles: galleryFiles.map((file) => file.name + file.size), heroMode, heroWeight, hideGallery, heroImages, heroFiles: heroFiles.map((file) => file.name + file.size), cardImage, cardFile: cardFile ? cardFile.name + cardFile.size : "" }) !== savedProduct;
+    !editingProductId || JSON.stringify({ newProduct, productKind, customFlavourIds, customSoldOut, singleRecipeId, productImages, galleryImages, galleryFiles: galleryFiles.map((file) => file.name + file.size), heroMode, heroWeight, hideGallery, heroImages, heroFiles: heroFiles.map((file) => file.name + file.size), cardImage, cardFile: cardFile ? cardFile.name + cardFile.size : "" }) !== savedProduct;
 
   function loadContent(next: Content) {
     setContent(next);
@@ -3716,12 +3979,14 @@ export default function AdminDashboard() {
     ];
     const singleName = recipeOptions.find((o) => o.id === singleRecipeId)?.name ?? "";
     const linesFor = (key: string, size: number) =>
-      productKind === "single"
+      productKind === "custom" ? [] : productKind === "single"
         ? singleRecipeId ? [{ recipeId: singleRecipeId, name: singleName, quantity: size }] : []
         : (newProduct.boxRecipes[key] || [])
         .filter((r) => r.recipeId)
         .map((r) => ({ recipeId: r.recipeId, name: recipeOptions.find((o) => o.id === r.recipeId)?.name ?? "", quantity: Math.max(1, Math.floor(Number(r.quantity)) || 1) }));
-    if (productKind === "single") {
+    if (productKind === "custom") {
+      if (customFlavourIds.length === 0) fieldErrors.customFlavours = "Choose at least one flavour";
+    } else if (productKind === "single") {
       if (boxSizes.some((box) => box.on) && !singleRecipeId) fieldErrors.singleRecipe = "Select a recipe";
     } else for (const box of boxSizes) {
       if (!box.on) continue;
@@ -3751,6 +4016,7 @@ export default function AdminDashboard() {
       imageMode: productImages.length > 0 ? "gallery" : undefined,
       galleryImages,
       heroMode: heroMode === "dimensions" || (heroMode === "carousel" && (heroImages.length > 0 || heroFiles.length > 0)) ? heroMode : undefined,
+      customBox: productKind === "custom" ? { flavourIds: customFlavourIds, soldOut: customSoldOut } : undefined,
       hideGallery: hideGallery || undefined,
       heroImages,
       heroWeight: heroMode === "dimensions" ? heroWeight.trim() : undefined,
@@ -3847,8 +4113,11 @@ export default function AdminDashboard() {
     const variantLines = product.variants.map((variant) => variant.recipes ?? []);
     const firstId = variantLines.find((lines) => lines.length)?.[0]?.recipeId ?? product.recipes?.[0]?.recipeId ?? "";
     const isSingle = variantLines.every((lines, i) => !lines.length || (lines.length === 1 && lines[0].recipeId === firstId && lines[0].quantity === product.variants[i].quantity));
-    setProductKind(isSingle ? "single" : "collection");
-    setSingleRecipeId(isSingle ? firstId : "");
+    const kind = product.customBox ? "custom" : isSingle ? "single" : "collection";
+    setProductKind(kind);
+    setCustomFlavourIds(product.customBox?.flavourIds ?? []);
+    setCustomSoldOut(product.customBox?.soldOut ?? "disable");
+    setSingleRecipeId(isSingle && !product.customBox ? firstId : "");
     setEditingProductId(product.id);
     setProductFieldErrors({});
     setNewProduct(productForm);
@@ -3862,7 +4131,7 @@ export default function AdminDashboard() {
     setHeroFiles([]);
     setCardImage(product.cardImage || "");
     setCardFile(null);
-    setSavedProduct(JSON.stringify({ newProduct: productForm, productKind: isSingle ? "single" : "collection", singleRecipeId: isSingle ? firstId : "", productImages: product.images, galleryImages: product.galleryImages || [], galleryFiles: [], heroMode: product.heroMode === "carousel" || product.heroMode === "dimensions" ? product.heroMode : "cookie", heroWeight: product.heroWeight || "", hideGallery: !!product.hideGallery, heroImages: product.heroImages || [], heroFiles: [], cardImage: product.cardImage || "", cardFile: "" }));
+    setSavedProduct(JSON.stringify({ newProduct: productForm, productKind: kind, customFlavourIds: product.customBox?.flavourIds ?? [], customSoldOut: product.customBox?.soldOut ?? "disable", singleRecipeId: isSingle && !product.customBox ? firstId : "", productImages: product.images, galleryImages: product.galleryImages || [], galleryFiles: [], heroMode: product.heroMode === "carousel" || product.heroMode === "dimensions" ? product.heroMode : "cookie", heroWeight: product.heroWeight || "", hideGallery: !!product.hideGallery, heroImages: product.heroImages || [], heroFiles: [], cardImage: product.cardImage || "", cardFile: "" }));
     setReferenceImageFiles([]);
     setImageDirection("");
     setGenerationStatus("");
@@ -3871,6 +4140,8 @@ export default function AdminDashboard() {
 
   function startNewProduct() {
     setProductKind("single");
+    setCustomFlavourIds([]);
+    setCustomSoldOut("disable");
     setSingleRecipeId("");
     setEditingProductId(null);
     setProductFieldErrors({});
@@ -3967,6 +4238,33 @@ export default function AdminDashboard() {
     );
     setProductStatus("");
     finishAdminAction("Product successfully removed");
+  }
+
+  function openProductLayout() {
+    const section = Array.from(document.querySelectorAll<HTMLDetailsElement>("details.admin-accordion")).find((item) => item.querySelector("summary h3")?.textContent === "Product layout");
+    if (!section) return;
+    section.open = true;
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function removeBoxSize(product: Product, variantId: string) {
+    if (product.variants.length <= 1) {
+      setProductStatus("A custom box needs at least one size. Turn it off in Product layout instead.");
+      return;
+    }
+    beginAdminAction("Removing size…");
+    const form = new FormData();
+    form.set("product", JSON.stringify({ ...product, variants: product.variants.filter((item) => item.id !== variantId) }));
+    const response = await fetch("/api/admin/products", { method: "POST", body: form });
+    if (!response.ok) {
+      finishAdminAction();
+      setProductStatus((await response.json().catch(() => null))?.error || "Unable to remove size");
+      return;
+    }
+    const saved: Product = await response.json();
+    setManagedProducts((current) => current.map((item) => (item.id === saved.id ? saved : item)));
+    setProductStatus("");
+    finishAdminAction("Size removed");
   }
 
   async function setProductArchived(product: Product, archived: boolean) {
@@ -5042,7 +5340,7 @@ export default function AdminDashboard() {
                     <dt>Items</dt>
                     <dd className="admin-order-items">
                       {order.lines?.map((line, index) => (
-                        <div key={index}><strong>{line.quantity ?? 1} × {line.productName}</strong><span>{line.variantLabel}{typeof line.unitPrice === "number" ? ` · $${line.unitPrice.toFixed(2)} each` : ""}</span></div>
+                        <div key={index}><strong>{line.quantity ?? 1} × {line.productName}</strong><span>{line.variantLabel}{line.contents?.length ? ` (${line.contents.map((c) => `${c.quantity} × ${c.name}`).join(", ")})` : ""}{typeof line.unitPrice === "number" ? ` · $${line.unitPrice.toFixed(2)} each` : ""}</span></div>
                       ))}
                       {order.card && (
                         <div>
@@ -6526,9 +6824,56 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                       { value: "single", label: "Single product", detail: "One recipe in every box size" },
                       { value: "collection", label: "Collection", detail: "Choose the recipes in each box" },
                     ]}
-                    onChange={(value) => setProductKind(value === "collection" ? "collection" : "single")}
+                    onChange={(value) => setProductKind(value === "collection" ? "collection" : value === "custom" ? "custom" : "single")}
                   />
                 </div>
+                {productKind === "custom" && (
+                  <>
+                    {(() => {
+                      const flavourPool = managedProducts.filter((item) => item.id !== editingProductId && !item.customBox && !item.archived);
+                      const choices = flavourPool.filter((item) => !customFlavourIds.includes(item.id)).sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: "base" }));
+                      return (
+                        <>
+                          <div className={`field${productFieldErrors.customFlavours ? " has-error" : ""}`}>
+                            <span id="custom-flavours-label">Available recipes</span>
+                            <PremiumSelect
+                              labelId="custom-flavours-label"
+                              placeholder={choices.length ? "Add a recipe" : "No more recipes to add"}
+                              value=""
+                              options={choices.map((item) => ({ value: item.id, label: item.name }))}
+                              onChange={(value) => value && setCustomFlavourIds((current) => [...current, value])}
+                            />
+                            {productFieldErrors.customFlavours && <p className="field-error" role="alert">{productFieldErrors.customFlavours}</p>}
+                          </div>
+                          {customFlavourIds.length > 0 && (
+                            <ul className="admin-custom-size-list">
+                              {customFlavourIds.map((id) => (
+                                <li key={id}>
+                                  <strong>{flavourPool.find((item) => item.id === id)?.name ?? id}</strong>
+                                  <button className="admin-custom-remove" type="button" onClick={() => setCustomFlavourIds((current) => current.filter((item) => item !== id))}>Remove</button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </>
+                      );
+                    })()}
+                    <div className="field">
+                      <span id="custom-soldout-label">Sold-out flavours</span>
+                      <PremiumSelect
+                        labelId="custom-soldout-label"
+                        placeholder="Select"
+                        value={customSoldOut}
+                        options={[
+                          { value: "disable", label: "Show as sold out", detail: "Greyed out and can't be picked" },
+                          { value: "hide", label: "Hide", detail: "Not shown in the picker" },
+                          { value: "allow", label: "Still allow", detail: "Can be picked even when sold out" },
+                        ]}
+                        onChange={(value) => setCustomSoldOut(value === "hide" || value === "allow" ? value : "disable")}
+                      />
+                    </div>
+                  </>
+                )}
                 {productKind === "single" && (
                   <div className="field">
                     <span id="product-single-recipe-label">Recipe</span>
@@ -6926,23 +7271,47 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
             {!productsLoaded ? (
               <CrumbLoader label="Loading products" />
             ) : (
-            <table className="table admin-pickup-table admin-product-table">
+            (() => {
+              const findVariant = (product: (typeof orderedProducts)[number], key: (typeof sizeColumns)[number]["key"]) =>
+                product.variants.find((item) => (key === "custom" ? ![1, 4, 6, 12].includes(item.quantity) : item.quantity === key));
+              const renderProductTable = (tableProducts: typeof orderedProducts, isCustomTable: boolean) => {
+                const visibleColumns = sizeColumns.filter((column) => tableProducts.some((product) => findVariant(product, column.key)));
+                return (
+            <table className={`table admin-pickup-table admin-product-table${isCustomTable ? " admin-custom-products-table" : ""}`}>
               <thead>
                 <tr>
-                  <th>Product</th>
-                  {sizeColumns.map((column) => (
+                  <th>{isCustomTable ? (tableProducts[0]?.name ?? "Custom box") : "Product"}</th>
+                  {isCustomTable ? <th className="admin-product-price">Price</th> : visibleColumns.map((column) => (
                     <th className="admin-product-price" key={column.key}>{column.label}</th>
                   ))}
                   <th className="admin-table-action">
-                    <span className="sr-only">Actions</span>
+                    {isCustomTable && tableProducts[0] ? (() => {
+                      const product = tableProducts[0];
+                      return (
+                        <div className="admin-kebab">
+                          <button aria-expanded={orderMenuId === `product:${product.id}`} aria-haspopup="menu" aria-label={`${product.name} actions`} className="admin-kebab-trigger" type="button" onClick={() => setOrderMenuId((current) => (current === `product:${product.id}` ? null : `product:${product.id}`))}>
+                            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="5" r="1.8" fill="currentColor" /><circle cx="12" cy="12" r="1.8" fill="currentColor" /><circle cx="12" cy="19" r="1.8" fill="currentColor" /></svg>
+                          </button>
+                          {orderMenuId === `product:${product.id}` && (
+                            <div className="admin-kebab-menu" role="menu">
+                              <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); openProductLayout(); }}>Edit</button>
+                              <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); void setProductSoldOut(product, !product.soldOut); }}>{product.soldOut ? "Mark as available" : "Mark as sold out"}</button>
+                              <button role="menuitem" type="button" onClick={() => { setOrderMenuId(null); void setProductArchived(product, true); }}>Archive</button>
+                              <button role="menuitem" type="button" className="is-danger" onClick={() => { setOrderMenuId(null); setDeleteTarget(product); }}>Delete</button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })() : <span className="sr-only">Actions</span>}
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {orderedProducts.length ? (
-                  orderedProducts.map((product, rowIndex) => (
+                {tableProducts.length ? (
+                  tableProducts.map((product, rowIndex) => (
+                    <Fragment key={product.id}>
+                    {!isCustomTable && (
                     <tr
-                      key={product.id}
                       data-product-id={product.id}
                       className={draggedProduct === product.id ? "is-dragging" : undefined}
                       onDragOver={(event) => {
@@ -6994,7 +7363,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                                 const offset = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
                                 if (!offset) return;
                                 event.preventDefault();
-                                const target = orderedProducts[rowIndex + offset];
+                                const target = tableProducts[rowIndex + offset];
                                 if (!target || target.id === heroProductId) return;
                                 const tbody = event.currentTarget.closest("tbody");
                                 moveProduct(product.id, target.id);
@@ -7026,10 +7395,10 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                           </div>
                         </div>
                       </td>
-                      {sizeColumns.map((column) => {
-                        const variant = product.variants.find((item) =>
-                          column.key === "custom" ? ![1, 4, 6, 12].includes(item.quantity) : item.quantity === column.key,
-                        );
+                      {isCustomTable ? (
+                        <td className="admin-product-price" aria-hidden="true" />
+                      ) : visibleColumns.map((column) => {
+                        const variant = findVariant(product, column.key);
                         return (
                           <td className="admin-product-price" data-label={column.label} key={column.key}>
                             {variant ? (column.key === "custom" ? `${variant.quantity} · $${variant.price}` : `$${variant.price}`) : "—"}
@@ -7066,14 +7435,36 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
                         {product.id === heroProductId && <span aria-hidden="true" className="admin-hero-tag admin-hero-tag-action">Hero</span>}
                       </td>
                     </tr>
+                    )}
+                    {isCustomTable && [...product.variants].sort((x, y) => x.quantity - y.quantity).map((item) => (
+                      <tr className="admin-box-size-row" key={item.id}>
+                        <td><div className="admin-product-name">{item.quantity} cookies</div></td>
+                        <td className="admin-product-price" data-label="Price">${item.price}</td>
+                        <td className="admin-table-action">
+                          <button type="button" className="admin-box-size-remove" onClick={() => void removeBoxSize(product, item.id)}>Remove</button>
+                        </td>
+                      </tr>
+                    ))}
+                    </Fragment>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={sizeColumns.length + 2}>No products</td>
+                    <td colSpan={isCustomTable ? 3 : visibleColumns.length + 2}>No products</td>
                   </tr>
                 )}
               </tbody>
             </table>
+                );
+              };
+              const customProducts = orderedProducts.filter((item) => item.customBox);
+              const regularProducts = orderedProducts.filter((item) => !item.customBox);
+              return (
+                <>
+                  {renderProductTable(regularProducts, false)}
+                  {customProducts.length > 0 && renderProductTable(customProducts, true)}
+                </>
+              );
+            })()
             )}
             {archivedProducts.length > 0 && (
               <AdminAccordion title={`Archived products (${archivedProducts.length})`}>
@@ -7118,7 +7509,7 @@ order.customer?.email ? <span className="admin-status-dash" aria-label="Fulfillm
             )}
             {cardSettings && managedProducts.length > 0 && (
               <AdminAccordion title="Product layout">
-                <PromoSettings products={managedProducts} initial={cardSettings} begin={beginAdminAction} finish={finishAdminAction} onSaved={handlePromoSaved} />
+                <ProductLayoutSettings recipes={recipeOptions} products={managedProducts} initial={cardSettings} begin={beginAdminAction} finish={finishAdminAction} onPromoSaved={handlePromoSaved} onCustomSaved={(saved) => setManagedProducts((current) => (saved.archived ? current.filter((item) => item.id !== saved.id) : [...current.filter((item) => item.id !== saved.id), saved]))} />
               </AdminAccordion>
             )}
             {cardSettings && (

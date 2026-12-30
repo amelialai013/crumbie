@@ -83,6 +83,9 @@ export async function POST(request: Request) {
 			archived: existing?.archived ? true : undefined,
 			soldOut: existing?.soldOut ? true : undefined,
 			soldOutDates: existing?.soldOutDates,
+			customBox: payload.customBox && Array.isArray(payload.customBox.flavourIds)
+				? { flavourIds: payload.customBox.flavourIds.filter((id): id is string => typeof id === "string").slice(0, 60), soldOut: payload.customBox.soldOut === "hide" || payload.customBox.soldOut === "allow" ? payload.customBox.soldOut : "disable" }
+				: undefined,
 			hideGallery: payload.hideGallery === true ? true : undefined,
 			heroWeight: payload.heroMode === "dimensions" && typeof payload.heroWeight === "string" && payload.heroWeight.trim() ? payload.heroWeight.trim().slice(0, 12) : undefined,
 			heroMode: payload.heroMode === "carousel" || payload.heroMode === "dimensions" ? payload.heroMode : undefined,

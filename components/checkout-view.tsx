@@ -356,6 +356,7 @@ export default function CheckoutView({ delivery, card, promo, images, giftImage 
             <strong><Link href={href}>{line.productName}</Link></strong>
             <p className="co-price">${(line.unitPrice * line.quantity).toFixed(2)} AUD</p>
             <small>{line.variantLabel}</small>
+            {line.picks?.map((p) => <small key={p.productId}>{p.quantity} × {p.name}</small>)}
             <button type="button" className="co-link co-remove" aria-label={`Remove ${line.productName}`} disabled={removingLast} onClick={() => (cardsOf(line) > 0 ? setPendingRemoval(line) : removeLine(line.key))}>Remove</button>
           </div>
           <div className="co-actions">

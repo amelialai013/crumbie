@@ -19,6 +19,7 @@ export type CartLine = {
 	deliverySlot?: { date: string; window: string };
 	cardMessages?: string[];
 	cardNames?: string[];
+	picks?: { productId: string; name: string; quantity: number }[];
 };
 
 export type GiftLine = {
@@ -79,6 +80,11 @@ function isCartLine(value: unknown): value is CartLine {
 }
 
 function lineKey(line: Omit<CartLine, "key">) {
+	const picks = line.picks?.length ? `:p:${[...line.picks].sort((a, b) => a.productId.localeCompare(b.productId)).map((p) => `${p.productId}x${p.quantity}`).join(",")}` : "";
+	return `${baseLineKey(line)}${picks}`;
+}
+
+function baseLineKey(line: Omit<CartLine, "key">) {
 	if (line.fulfilment === "delivery") return `${line.variantId}:d:${line.deliverySlot ? `${line.pickupDateId}:${line.deliverySlot.date}|${line.deliverySlot.window}` : "post"}`;
 	return `${line.variantId}:${line.pickupDateId}`;
 }
@@ -113,6 +119,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 					Array.isArray(stored)
 						? mergeLines(stored.filter(isCartLine).map((line) => ({
 								...line,
+								picks: Array.isArray(line.picks)
+									? line.picks.filter((p) => p && typeof p.productId === "string" && typeof p.name === "string" && Number.isFinite(p.quantity) && p.quantity > 0)
+									: undefined,
 								fulfilment: line.fulfilment === "delivery" ? "delivery" : "pickup",
 								cardMessages: Array.isArray(line.cardMessages)
 									? line.cardMessages.filter((m): m is string => typeof m === "string").slice(0, line.quantity)

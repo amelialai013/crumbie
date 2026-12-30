@@ -22,7 +22,9 @@ function optionText(description: string, fee: number) {
   return rest ? `${price} • ${rest}` : price;
 }
 
-export default function ProductOrder({ product, pickupDates, card, delivery }: { product: Product; pickupDates: PickupDate[]; card: CardOption; delivery: DeliveryOption }) {
+export type Flavour = { id: string; name: string; image: string; soldOut: boolean; soldOutDates: string[] };
+
+export default function ProductOrder({ product, pickupDates, card, delivery, flavours }: { flavours?: Flavour[]; product: Product; pickupDates: PickupDate[]; card: CardOption; delivery: DeliveryOption }) {
   const { add, total: cartTotal, count: cartCount } = useCart();
   const [cardSelected, setCard] = useState<CardChoice>(0);
   const [cardMessages, setCardMessages] = useState<string[]>([]);
@@ -34,6 +36,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
   const [variantId, setVariantId] = useState(product.variants[0].id);
   const [dateId, setDateId] = useState(() => available[0]?.id ?? "");
   const [quantity, setQuantity] = useState(1);
+  const [picks, setPicks] = useState<Record<string, number>>({});
   const [fulfilment, setFulfilment] = useState<"pickup" | "delivery">("pickup");
   const postageOnly = delivery.enabled && delivery.mode === "postage" && available.length === 0;
   const delivering = delivery.enabled && (postageOnly || fulfilment === "delivery");
@@ -136,6 +139,12 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
     return () => window.clearTimeout(timeout);
   }, [confirmationClosing]);
 
+  const isCustom = !!product.customBox && !!flavours;
+  const boxSize = product.variants.find((item) => item.id === variantId)?.quantity ?? 0;
+  const pickedCount = Object.values(picks).reduce((total, n) => total + n, 0);
+  const flavourSoldOut = (f: Flavour) => f.soldOut || f.soldOutDates.includes(dateId);
+  const visibleFlavours = (flavours ?? []).filter((f) => !(product.customBox?.soldOut === "hide" && flavourSoldOut(f)));
+
   function submit() {
     const date = pickupDates.find((item) => item.id === dateId) ?? (postageOnly ? { id: "", date: "", window: "" } : undefined);
     if (!date) return;
@@ -150,7 +159,8 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
       document.getElementById(`card-name-${first}`)?.focus();
       return;
     }
-    const addedQuantity = quantity;
+    if (isCustom && pickedCount !== boxSize) return;
+    const addedQuantity = isCustom ? 1 : quantity;
     add({
       productId: product.id,
       productSlug: product.slug,
@@ -167,7 +177,9 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
       ...(chosenSlot ? { deliverySlot: { date: chosenSlot.date, window: chosenSlot.window } } : {}),
       cardMessages: Array.from({ length: cardCount }, (_, i) => (cardMessages[i] ?? "").trim()),
       cardNames: Array.from({ length: cardCount }, (_, i) => (cardNames[i] ?? "").trim()),
+      ...(isCustom ? { picks: (flavours ?? []).filter((f) => (picks[f.id] ?? 0) > 0).map((f) => ({ productId: f.id, name: f.name, quantity: picks[f.id] })) } : {}),
     });
+    setPicks({});
     setCard(0);
     setCardMessages([]);
     setCardNames([]);
@@ -202,10 +214,33 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
             value={variantId}
             options={product.variants.map((item) => ({ value: item.id, label: item.label, detail: `$${item.price}` }))}
             placeholder="Select a box size"
-            onChange={setVariantId}
+            onChange={(id) => { setVariantId(id); setPicks({}); }}
           />
         </div>
-        <QuantityControl value={quantity} inputId="quantity" onChange={setQuantity} />
+        {isCustom ? (
+          <div className="field custom-box-picker">
+            <div className="custom-box-head">
+              <span className="field-label">Choose your flavours</span>
+              <span className="custom-box-count" data-full={pickedCount >= boxSize || undefined}>{pickedCount} / {boxSize} selected</span>
+            </div>
+            {visibleFlavours.map((f) => {
+              const blocked = flavourSoldOut(f) && product.customBox?.soldOut !== "allow";
+              const n = picks[f.id] ?? 0;
+              return (
+                <div className="custom-box-row" key={f.id} data-blocked={blocked || undefined}>
+                  <span>{f.name}{blocked ? " — sold out" : ""}</span>
+                  <div className="custom-box-stepper">
+                    <button type="button" aria-label={`Fewer ${f.name}`} disabled={n <= 0} onClick={() => setPicks({ ...picks, [f.id]: n - 1 })}>−</button>
+                    <output>{n}</output>
+                    <button type="button" aria-label={`More ${f.name}`} disabled={blocked || pickedCount >= boxSize} onClick={() => setPicks({ ...picks, [f.id]: n + 1 })}>+</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <QuantityControl value={quantity} inputId="quantity" onChange={setQuantity} />
+        )}
         {delivery.enabled && (
           <div className="fulfil-toggle" role="radiogroup" aria-label={`Pickup or ${delivery.noun.toLowerCase()}`}>
             {(postageOnly ? (["delivery"] as const) : (["pickup", "delivery"] as const)).map((option) => (
@@ -373,7 +408,7 @@ export default function ProductOrder({ product, pickupDates, card, delivery }: {
       )}
       <div className="product-order-total" aria-live="polite">
         <strong>${Number.isInteger(orderTotal) ? orderTotal : orderTotal.toFixed(2)} <span>AUD</span></strong>
-        <button type="button" className="btn btn-dark" onClick={submit} disabled={soldOut || (!dateId && !postageOnly) || (delivering && !postage && !chosenSlot)}>
+        <button type="button" className="btn btn-dark" onClick={submit} disabled={soldOut || (isCustom && pickedCount !== boxSize) || (!dateId && !postageOnly) || (delivering && !postage && !chosenSlot)}>
           {soldOut ? "Sold out" : "Add to cart"}
         </button>
       </div>
