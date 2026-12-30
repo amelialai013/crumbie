@@ -326,8 +326,9 @@ export default async function Home() {
           )}
           <div className={`product-grid product-grid-${Math.min(4, Math.max(products.length, 1) + 1)}`}>
             {products.length === 0 && !featured && <ComingSoonCard />}
-            {products.map(renderProduct)}
+            {products.filter((product) => !product.soldOut).map(renderProduct)}
             <GiftCardTile image={giftImage} />
+            {products.filter((product) => product.soldOut).map(renderProduct)}
           </div>
         </div>
       </SectionReveal>

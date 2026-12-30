@@ -35,8 +35,12 @@ export async function getProducts(options: { includeArchived?: boolean } = {}): 
 		else products.set(product.id, product);
 	});
 	const visible = Array.from(products.values()).filter((product) => options.includeArchived || !product.archived);
-	return orderProducts(visible, order, options.includeArchived ? undefined : heroId).map((product) => ({
+	const sharedCover = options.includeArchived ? undefined : galleryImagesFrom(settings?.fields)[0];
+	const ordered = orderProducts(visible, order, options.includeArchived ? undefined : heroId);
+	const display = options.includeArchived ? ordered : [...ordered.filter((product) => !product.customBox), ...ordered.filter((product) => product.customBox)];
+	return display.map((product) => ({
 		...product,
+		cardImage: product.customBox ? sharedCover || product.cardImage : product.cardImage,
 		slug: productSlugFromName(product.name),
 		variants: product.variants.map((variant) => (variant.quantity === 1 && /^box of 1$/i.test(variant.label.trim()) ? { ...variant, label: "Single serve" } : variant)),
 		imageMode:
